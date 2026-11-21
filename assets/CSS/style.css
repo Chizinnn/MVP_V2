@@ -1,0 +1,1140 @@
+/**
+ * ====================================================================
+ * ECAR PLATFORM — FULL WORKFLOW DESIGN SYSTEM STYLESHEET
+ * Enterprise.com UK Layout with High-Fidelity Modal Architecture
+ * ====================================================================
+ */
+
+/* ========================================================
+   1. VIEWPORT & CONTAINER ARCHITECTURE (100VH ON DESKTOP)
+   ======================================================== */
+
+/* ========================================================
+   1. VIEWPORT & CONTAINER ARCHITECTURE (ZIPCAR-INSPIRED FLOW)
+   ======================================================== */
+
+.enterprise-hero-viewport {
+  min-height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  scroll-behavior: smooth;
+}
+
+/* ========================================================
+   2. COLOR TOKENS & TYPOGRAPHY
+   ======================================================== */
+
+:root {
+  --enterprise-green: #007A53;
+  --enterprise-green-dark: #00583B;
+  --enterprise-green-mint: #EDF7F0;
+  --enterprise-black: #11161B;
+  --enterprise-dark-slate: #1B252C;
+  --enterprise-border: #D8DCE1;
+}
+
+/* ========================================================
+   3. HERO BACKGROUND: ICONIC LONDON PRIVATE-HIRE & DISPATCH ATMOSPHERE
+   Thay thế ảnh rặng dừa/California bằng Đêm London rực rỡ ánh đèn xe
+   ======================================================== */
+
+.enterprise-hero-backdrop {
+  background-image: 
+    linear-gradient(to bottom, rgba(17, 22, 27, 0.72) 0%, rgba(17, 22, 27, 0.35) 50%, rgba(17, 22, 27, 0.85) 100%),
+    linear-gradient(to right, rgba(17, 22, 27, 0.60) 0%, rgba(17, 22, 27, 0.15) 50%, rgba(17, 22, 27, 0.60) 100%),
+    url('https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?q=80&w=2400&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center 48%;
+  background-repeat: no-repeat;
+}
+
+/* ========================================================
+   4. FLOATING RESERVATION CARD (PRISTINE WHITE)
+   ======================================================== */
+
+.enterprise-card-floating {
+  background: #FFFFFF;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(17, 24, 39, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+/* Mint Green Top Alert Banner */
+.enterprise-alert-banner {
+  background-color: #EDF7F0;
+  border-bottom: 1px solid #D6EBDC;
+  color: #11161B;
+}
+
+/* Enterprise Input Styling */
+.enterprise-field-input {
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: #0F172A;
+  background-color: #FFFFFF;
+  font-size: 14px;
+  line-height: 1.4;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.enterprise-field-input:hover {
+  border-color: #94A3B8;
+}
+
+.enterprise-field-input:focus {
+  outline: none;
+  border-color: #007A53;
+  box-shadow: 0 0 0 3px rgba(0, 122, 83, 0.18);
+}
+
+/* Enterprise Primary CTA Button */
+.btn-enterprise-continue {
+  background-color: #007A53;
+  color: #FFFFFF;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  transition: background-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.btn-enterprise-continue:hover {
+  background-color: #00583B;
+  box-shadow: 0 4px 12px rgba(0, 122, 83, 0.35);
+}
+
+/* High-Contrast Red Guest Buttons in Workflow */
+.btn-workflow-red {
+  background-color: #DC2626;
+  color: #FFFFFF;
+  transition: all 0.15s ease-in-out;
+}
+.btn-workflow-red:hover {
+  background-color: #B91C1C;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+}
+
+/* Modal Backdrop & Animations */
+.modal-backdrop-promax {
+  z-index: 10050 !important;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Universal Scrollbar Elimination Utilities (Promax Clean Interface) */
+.hide-scrollbar,
+.no-scrollbar,
+[data-no-scroll] {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+}
+.hide-scrollbar::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar,
+[data-no-scroll]::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Custom Scrollbar for Autocomplete & Modals */
+#locationAutocompleteBox::-webkit-scrollbar,
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+
+#locationAutocompleteBox::-webkit-scrollbar-track,
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #F4F5F7;
+}
+
+#locationAutocompleteBox::-webkit-scrollbar-thumb,
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+
+#locationAutocompleteBox::-webkit-scrollbar-thumb:hover,
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #007A53;
+}
+
+/* ========================================================
+   FLEET CARD HOVER-REVEAL ARCHITECTURE
+   Unhovered: clean car image + car name + price
+   Hovered: reveals specs, description, badges, and booking CTA
+   ======================================================== */
+
+.car-interactive-card {
+  height: 405px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  background-color: #ffffff;
+  border: 1px solid #E2E8F0;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+.car-interactive-card:hover {
+  border-color: #007A53;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.06);
+  transform: translateY(-2px);
+}
+
+.car-interactive-card .car-image-container {
+  height: 100%;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  background-color: #F1F5F9;
+}
+
+.car-interactive-card .car-image-container img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.5s ease;
+}
+
+.car-interactive-card:hover .car-image-container img {
+  transform: scale(1.05);
+}
+
+/* Floating Drawer at bottom of card */
+.car-card-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #ffffff;
+  border-top: 1px solid #F1F5F9;
+  padding: 1rem 1.25rem;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease;
+  transform: translateY(calc(100% - 76px));
+  z-index: 10;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
+}
+
+.car-interactive-card:hover .car-card-drawer {
+  transform: translateY(0);
+  box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.12);
+}
+
+/* Details container hidden until hover */
+.car-card-hidden-details {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: none;
+}
+
+.car-interactive-card:hover .car-card-hidden-details {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition-delay: 0.05s;
+}
+
+/* Top Feature Badge on Image */
+.car-card-badge {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.car-interactive-card:hover .car-card-badge {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Graceful mobile degradation for touchscreens without hover */
+@media (hover: none) or (pointer: coarse) {
+  .car-interactive-card {
+    height: auto;
+  }
+  .car-interactive-card .car-image-container {
+    height: 190px;
+  }
+  .car-card-drawer {
+    position: relative;
+    transform: none !important;
+    box-shadow: none;
+  }
+  .car-card-hidden-details {
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto !important;
+  }
+  .car-card-badge {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* ========================================================
+   AUREN LUXURY DESIGN TOKENS (FIGMA IMPORT)
+   ======================================================== */
+:root {
+  --auren-ink: #101513;
+  --auren-deep: #0b1210;
+  --auren-paper: #f4f1ea;
+  --auren-champagne: #c9b995;
+  --auren-emerald: #173d31;
+  --auren-emerald-light: #80b9a4;
+  --auren-line: rgba(17, 25, 22, 0.12);
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid currentColor;
+  font-family: "Playfair Display", serif;
+  font-size: 15px;
+  transform: rotate(45deg);
+}
+.brand-mark span {
+  transform: rotate(-45deg);
+  display: block;
+}
+
+.auren-header-glass {
+  background: rgba(11, 18, 16, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.auren-hero-cinematic {
+  position: relative;
+  min-height: 820px;
+  background: #0a0f0e;
+  color: white;
+  overflow: hidden;
+}
+
+.auren-hero-photo {
+  position: absolute;
+  inset: 0;
+  background-image: url("https://images.unsplash.com/photo-1764774630551-86e88317a780?auto=format&fit=crop&w=2200&q=90");
+  background-size: cover;
+  background-position: 50% 52%;
+  transform: scale(1.02);
+}
+
+.auren-hero-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(6, 10, 9, 0.94) 0%, rgba(6, 10, 9, 0.65) 45%, rgba(6, 10, 9, 0.2) 85%),
+    linear-gradient(0deg, rgba(5, 9, 8, 0.9) 0%, transparent 50%, rgba(5, 9, 8, 0.45) 100%);
+}
+
+.auren-console-card {
+  background: rgba(248, 246, 240, 0.98);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 20px;
+  color: var(--auren-ink);
+}
+
+.auren-tab-active {
+  color: var(--auren-ink) !important;
+  border-bottom: 2px solid var(--auren-emerald) !important;
+}
+
+.auren-cta-btn {
+  background: var(--auren-emerald);
+  color: white;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.auren-cta-btn:hover {
+  background: #205242;
+  box-shadow: 0 8px 24px rgba(23, 61, 49, 0.35);
+}
+
+/* ========================================================
+   FIGMA AUREN "THE SUITE" CHECKOUT CSS (FULL SCREEN)
+   ======================================================== */
+.suite-fullscreen-page {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #f4f1ea;
+  color: #101513;
+  width: 100vw;
+  height: 100vh;
+  min-height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: "Manrope", sans-serif;
+}
+
+.suite-header-bar {
+  height: 70px;
+  padding: 0 3.5vw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(17, 25, 22, 0.08);
+  background: #f4f1ea;
+  flex-shrink: 0;
+}
+
+.suite-checkout-heading {
+  padding: 28px 3.5vw 22px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  background: #f4f1ea;
+  flex-shrink: 0;
+}
+
+.suite-back-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-bottom: 12px;
+  font-size: 11px;
+  font-family: "Manrope", sans-serif;
+  color: #747a77;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.15s;
+}
+.suite-back-link:hover {
+  color: #101513;
+}
+
+.suite-kicker {
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: #7b807d;
+  margin: 0 0 5px;
+  text-transform: uppercase;
+}
+
+.suite-title {
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(28px, 2.6vw, 42px);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: #101513;
+  margin: 0;
+}
+
+.suite-journey-summary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.suite-summary-node {
+  display: flex;
+  flex-direction: column;
+}
+
+.suite-summary-code {
+  font-family: "DM Mono", monospace;
+  font-size: 18px;
+  font-weight: 500;
+  color: #101513;
+  line-height: 1.2;
+}
+
+.suite-summary-label {
+  font-size: 9.5px;
+  color: #777d79;
+  margin-top: 2px;
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suite-journey-rule {
+  width: 76px;
+  height: 1px;
+  background: #bcc0bc;
+  position: relative;
+}
+.suite-journey-rule::before,
+.suite-journey-rule::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #173d31;
+}
+.suite-journey-rule::after {
+  right: 0;
+}
+.suite-journey-rule i {
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  background: #f4f1ea;
+  border: 1px solid #8b908c;
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.suite-summary-time {
+  border-left: 1px solid rgba(17, 25, 22, 0.12);
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+}
+.suite-summary-time small {
+  font-size: 9px;
+  color: #777d79;
+}
+.suite-summary-time strong {
+  font-family: "DM Mono", monospace;
+  font-size: 16px;
+  font-weight: 500;
+  color: #101513;
+  margin-top: 2px;
+}
+
+/* 3-Panel Suite Grid (Full-width luxury card) */
+.suite-main-grid {
+  display: grid;
+  grid-template-columns: 1.38fr 0.72fr 0.95fr;
+  background: #ffffff;
+  flex: 1;
+  min-height: calc(100vh - 220px);
+  margin: 0 3.5vw 3vw;
+  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(17, 25, 22, 0.08);
+}
+@media (max-width: 1024px) {
+  .suite-main-grid {
+    grid-template-columns: 1fr;
+    margin: 0 16px 24px;
+    min-height: auto;
+  }
+}
+
+/* Panel 1: Vehicle Showcase */
+.suite-showcase {
+  display: flex;
+  flex-direction: column;
+  background: #141a18;
+  color: #ffffff;
+  position: relative;
+  overflow: hidden;
+  min-height: 480px;
+}
+
+.suite-car-image-container {
+  flex: 1;
+  min-height: 400px;
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  transition: background-image 0.35s ease;
+}
+
+.suite-car-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(5, 9, 8, 0.45) 0%, transparent 45%, rgba(5, 9, 8, 0.82) 100%);
+}
+
+.suite-car-topline {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: "DM Mono", monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.7);
+  text-transform: uppercase;
+  z-index: 2;
+}
+
+.suite-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.suite-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #79a996;
+  box-shadow: 0 0 0 4px rgba(121, 169, 150, 0.25);
+  animation: pulse 2s infinite;
+}
+
+.suite-car-caption {
+  position: absolute;
+  bottom: 28px;
+  left: 28px;
+  right: 28px;
+  z-index: 2;
+}
+
+.suite-car-kicker {
+  font-family: "DM Mono", monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  color: #d1c3a4;
+  text-transform: uppercase;
+  margin: 0 0 8px;
+}
+
+.suite-car-title {
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(28px, 2.5vw, 42px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  margin: 0 0 8px;
+}
+
+.suite-car-tagline {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.suite-spec-strip {
+  min-height: 90px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: #101513;
+}
+
+.suite-spec-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 24px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+.suite-spec-item:last-child {
+  border-right: 0;
+}
+.suite-spec-item small {
+  display: block;
+  font-family: "DM Mono", monospace;
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.45);
+  margin-bottom: 3px;
+}
+.suite-spec-item span {
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* Panel 2: Fleet Class Selection */
+.suite-fleet-panel {
+  padding: 28px 24px;
+  border-right: 1px solid rgba(17, 25, 22, 0.1);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+}
+
+.suite-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: #777d79;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(17, 25, 22, 0.1);
+  text-transform: uppercase;
+}
+
+.suite-fleet-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.suite-fleet-option {
+  width: 100%;
+  min-height: 70px;
+  border: 0;
+  border-bottom: 1px solid rgba(17, 25, 22, 0.08);
+  background: transparent;
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.suite-fleet-option:hover {
+  background: rgba(244, 241, 234, 0.4);
+}
+.suite-fleet-option.selected {
+  background: #f4f1ea;
+  padding-left: 14px;
+}
+
+.suite-radio-dot {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #a7aba8;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.suite-fleet-option.selected .suite-radio-dot,
+.suite-pay-option.selected .suite-radio-dot {
+  border-color: #173d31;
+}
+.suite-fleet-option.selected .suite-radio-dot i,
+.suite-pay-option.selected .suite-radio-dot i {
+  width: 7px;
+  height: 7px;
+  background: #173d31;
+  border-radius: 50%;
+  display: block;
+}
+
+.suite-fleet-option strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #101513;
+}
+.suite-fleet-option small {
+  display: block;
+  font-size: 9.5px;
+  color: #898e8a;
+  margin-top: 3px;
+}
+.suite-fleet-option b {
+  font-family: "DM Mono", monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: #101513;
+}
+
+.suite-amenities {
+  padding: 20px 4px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.suite-amenities p {
+  margin: 0 0 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #101513;
+}
+.suite-amenity-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: #727874;
+}
+.suite-amenity-item span.tick {
+  color: #173d31;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.suite-special-request {
+  border: 0;
+  border-top: 1px solid rgba(17, 25, 22, 0.08);
+  background: none;
+  width: 100%;
+  padding: 16px 4px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 10.5px;
+  color: #4d5551;
+  cursor: pointer;
+  margin-top: auto;
+}
+
+/* Panel 3: Passenger & Payment */
+.suite-concierge-panel {
+  padding: 28px 24px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.suite-input-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.suite-field {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+}
+
+.suite-field-label {
+  font-family: "DM Mono", monospace;
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #7a807c;
+  margin-bottom: 5px;
+}
+
+.suite-underline-input {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid rgba(17, 25, 22, 0.14);
+  padding: 8px 0;
+  outline: 0;
+  font-size: 11.5px;
+  background: transparent;
+  color: #101513;
+  transition: border-color 0.2s;
+}
+.suite-underline-input:focus {
+  border-bottom-color: #173d31;
+}
+
+.suite-phone-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(17, 25, 22, 0.14);
+}
+.suite-phone-row b {
+  font-family: "DM Mono", monospace;
+  font-size: 11px;
+  font-weight: 500;
+  margin-right: 8px;
+  color: #101513;
+}
+.suite-phone-row input {
+  border: 0;
+  padding: 8px 0;
+  outline: 0;
+  font-size: 11.5px;
+  width: 100%;
+  background: transparent;
+}
+
+.suite-pay-selector {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 18px;
+  border: 1px solid rgba(17, 25, 22, 0.12);
+}
+
+.suite-pay-option {
+  border: 0;
+  border-right: 1px solid rgba(17, 25, 22, 0.12);
+  background: transparent;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 5px 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.suite-pay-option:last-child {
+  border-right: 0;
+}
+.suite-pay-option.selected {
+  background: #f4f1ea;
+}
+.suite-pay-option strong {
+  font-size: 10px;
+  font-weight: 500;
+  color: #101513;
+}
+.suite-pay-option small {
+  font-family: "DM Mono", monospace;
+  font-size: 7.5px;
+  color: #7a807c;
+}
+
+.suite-card-input-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(17, 25, 22, 0.14);
+  padding: 12px 0 8px;
+  margin-top: 12px;
+}
+.suite-card-input-box input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  font-size: 11px;
+  font-family: "DM Mono", monospace;
+  background: transparent;
+}
+.suite-card-input-box span {
+  font-family: "DM Mono", monospace;
+  font-size: 9.5px;
+  color: #929693;
+}
+
+.suite-price-table {
+  margin-top: 14px;
+  padding-top: 6px;
+}
+.suite-price-row {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0;
+  color: #747a76;
+  font-size: 10px;
+}
+.suite-price-row strong {
+  color: #101513;
+  font-family: "DM Mono", monospace;
+  font-weight: 400;
+  font-size: 11px;
+}
+.suite-price-total {
+  border-top: 1px solid rgba(17, 25, 22, 0.12);
+  padding-top: 10px;
+  margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: #101513;
+}
+.suite-price-total span {
+  font-size: 12px;
+  font-weight: 600;
+}
+.suite-price-total small {
+  display: block;
+  font-size: 8px;
+  color: #858a87;
+  font-weight: normal;
+}
+.suite-price-total strong {
+  font-size: 22px;
+  font-family: "DM Mono", monospace;
+  font-weight: 600;
+  color: #101513;
+}
+
+.suite-cta-btn {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 14px;
+  background: #173d31;
+  color: #ffffff;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.suite-cta-btn:hover {
+  background: #205242;
+}
+
+.suite-security-subtext {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 8.5px;
+  color: #838985;
+}
+
+/* ========================================================
+   SUITE 3-STEP FLOW STYLES (US-10, 11, 16, 17)
+   ======================================================== */
+.suite-stepper-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 3.5vw;
+  background: #fcfbfa;
+  border-bottom: 1px solid rgba(17, 25, 22, 0.08);
+}
+.suite-step-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0.5;
+  transition: all 0.2s ease;
+}
+.suite-step-pill.active {
+  opacity: 1;
+}
+.suite-step-pill.completed {
+  opacity: 0.85;
+}
+.suite-step-pill.locked {
+  cursor: not-allowed !important;
+  opacity: 0.35 !important;
+}
+.suite-step-pill.locked:hover {
+  opacity: 0.35 !important;
+}
+.suite-step-pill.locked .suite-step-num {
+  background: #f1f5f9 !important;
+  color: #94a3b8 !important;
+}
+.suite-step-pill.locked .suite-step-name {
+  color: #94a3b8 !important;
+}
+.suite-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #475569;
+  font-family: "DM Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+.suite-step-pill.active .suite-step-num {
+  background: #173d31;
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(23, 61, 49, 0.18);
+}
+.suite-step-pill.completed .suite-step-num {
+  background: #059669;
+  color: #ffffff;
+}
+.suite-step-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e293b;
+  letter-spacing: -0.01em;
+}
+.suite-step-pill.active .suite-step-name {
+  color: #173d31;
+}
+
+/* Step 2-Column Grid Layouts */
+.suite-step-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  background: #ffffff;
+  flex: 1;
+  min-height: calc(100vh - 240px);
+  margin: 0 3.5vw 3vw;
+  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(17, 25, 22, 0.08);
+}
+@media (max-width: 1024px) {
+  .suite-step-grid {
+    grid-template-columns: 1fr;
+    margin: 0 16px 24px;
+    min-height: auto;
+  }
+}
+
+/* Licence Upload Dropzone */
+.licence-dropzone {
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 14px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+.licence-dropzone:hover {
+  border-color: #059669;
+  background: #f0fdf4;
+}
+.licence-preview-img {
+  width: 100%;
+  height: 95px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+}
+
+
+
+
+/* ========================================================
+   ACTIVITIES PAGE PRINT STYLES
+   ======================================================== */
+.print-only {
+  display: none;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printArea, #printArea * {
+    visibility: visible;
+  }
+  #printArea {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: white;
+    padding: 20px;
+  }
+}
+
+/* ========================================================
+   CHAUFFEUR HERO BACKDROP
+   ======================================================== */
+.chauffeur-hero-backdrop {
+  background-image: 
+    linear-gradient(to right, rgba(11, 18, 16, 0.94) 0%, rgba(11, 18, 16, 0.6) 50%, rgba(11, 18, 16, 0.85) 100%),
+    linear-gradient(to bottom, rgba(11, 18, 16, 0.7) 0%, rgba(11, 18, 16, 0.3) 60%, rgba(11, 18, 16, 0.95) 100%),
+    url('https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?q=80&w=2400&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center right;
+  background-repeat: no-repeat;
+}

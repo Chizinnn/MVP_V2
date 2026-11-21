@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80" width="240" height="80">
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,900&amp;family=Montserrat:wght@800&amp;family=Space+Mono:wght@700&amp;display=swap');
+      .bg { fill: #262E2C; }
+      .diamond { stroke: #FFFFFF; stroke-width: 1.5; fill: none; }
+      .letter { font-family: 'Bodoni Moda', 'Playfair Display', Georgia, serif; font-size: 20px; font-weight: 900; fill: #FFFFFF; text-anchor: middle; dominant-baseline: central; }
+      .brand { font-family: 'Montserrat', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; font-weight: 800; fill: #FFFFFF; letter-spacing: 4px; }
+      .subtext { font-family: 'Space Mono', 'Consolas', monospace; font-size: 9.5px; font-weight: 700; fill: #6CE2B3; letter-spacing: 1.5px; }
+    </style>
+  </defs>
+  <rect class="bg" width="240" height="80" rx="0" />
+  <!-- Diamond Icon -->
+  <g transform="translate(34, 40)">
+    <rect class="diamond" x="-14" y="-14" width="28" height="28" rx="0.5" transform="rotate(45)" />
+    <text class="letter" x="0.5" y="1">E</text>
+  </g>
+  <!-- Text Elements -->
+  <g transform="translate(64, 0)">
+    <text class="brand" x="0" y="46">ECAR</text>
+    
+  </g>
+</svg>
