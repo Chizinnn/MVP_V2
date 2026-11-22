@@ -42,6 +42,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
     exit;
 }
 
+// Handle Delete Action (Remove from history)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete') {
+    $deleteRef = trim($_POST['booking_ref'] ?? '');
+    foreach ($_SESSION['bookings'] as $index => $b) {
+        if (($b['ref'] ?? '') === $deleteRef) {
+            unset($_SESSION['bookings'][$index]);
+            break;
+        }
+    }
+    $_SESSION['bookings'] = array_values($_SESSION['bookings']);
+    header('Location: activities.php?deleted=1');
+    exit;
+}
+
 // Filter bookings
 $filter = $_GET['filter'] ?? 'ALL';
 $searchRef = trim($_GET['ref'] ?? '');

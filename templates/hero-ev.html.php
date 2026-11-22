@@ -76,35 +76,14 @@ $isSelfDrive = ($activeService === 'self_drive');
         </a>
       </div>
 
-      <!-- Navigation links matching Figma -->
-      <nav class="hidden md:flex items-center gap-8 text-xs font-semibold tracking-wider text-slate-300">
-        <a 
-          href="hero-ev.php" 
-          id="navTabSelfDrive"
-          class="text-white border-b-2 border-emerald-500 pb-1 font-bold"
-        >
-          Car Rental
-        </a>
-        <a 
-          href="chauffeur.php" 
-          id="navTabChauffeur"
-          class="hover:text-white transition-colors"
-        >
-          Chauffeur Drive
-        </a>
-        <a href="search-cars.php" class="hover:text-white transition-colors">
-          Our Vehicles
-        </a>
-        <a href="activities.php" class="hover:text-white transition-colors">
-          Activities & Bookings
-        </a>
-        <a href="hero-ev.php#reviewsSection" class="hover:text-white transition-colors">
+      <!-- Right Actions: Why ECAR, Special Offers, Register & Sign In -->
+      <div class="flex items-center gap-3 shrink-0">
+        <a href="hero-ev.php#reviewsSection" class="hidden md:inline-block text-xs font-semibold tracking-wider text-slate-300 hover:text-white transition-colors pr-2">
           Why ECAR
         </a>
-      </nav>
 
-      <!-- Right Actions: Special Offers, Search & Sign In -->
-      <div class="flex items-center gap-3 shrink-0">
+        <span class="hidden md:inline-block h-4 w-px bg-white/25 mr-1" aria-hidden="true"></span>
+
         <!-- Special Offers: 15% discount -->
         <a 
           href="hero-ev.php#special-offer"
@@ -116,28 +95,84 @@ $isSelfDrive = ($activeService === 'self_drive');
           <span class="text-white">-15%</span>
         </a>
 
-        <!-- Sign In / User Account -->
+        <!-- Sign In / Register / User Account Dropdown -->
         <?php if (!empty($_SESSION['user'])): ?>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="hidden sm:inline text-xs font-semibold text-emerald-300">
-              <?= htmlspecialchars($_SESSION['user']['full_name']) ?>
-            </span>
-            <a 
-              href="login.php?action=logout&redirect=hero-ev.php" 
-              id="btnNavAuth" 
-              class="px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-xs tracking-wider transition-all border border-white/20 shrink-0 cursor-pointer"
+          <?php
+            $u = $_SESSION['user'];
+            $uName = $u['full_name'] ?? 'Member';
+            $uInitial = strtoupper(substr($uName, 0, 1));
+            $uDob = !empty($u['dob']) ? date('d/m/Y', strtotime($u['dob'])) : 'Not set';
+            $bookingCount = isset($_SESSION['bookings']) ? count($_SESSION['bookings']) : 0;
+          ?>
+          <div class="relative shrink-0" id="userMenuWrapper">
+            <button
+              type="button"
+              id="userMenuButton"
+              class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition cursor-pointer"
             >
-              Sign Out
-            </a>
+              <span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[11px] font-extrabold">
+                <?= htmlspecialchars($uInitial) ?>
+              </span>
+              <span class="hidden sm:inline text-emerald-300"><?= htmlspecialchars($uName) ?></span>
+              <span class="text-slate-300 text-[10px]">▾</span>
+            </button>
+
+            <!-- User Info & My Bookings Dropdown -->
+            <div
+              id="userMenuDropdown"
+              class="hidden absolute right-0 top-full mt-2 w-72 bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50"
+            >
+              <!-- User Info Section -->
+              <div class="p-4 bg-[#F4F1EA] border-b border-slate-200 space-y-1.5">
+                <p class="text-[10px] font-mono uppercase tracking-widest text-emerald-800 font-bold">Member Info</p>
+                <p class="text-sm font-extrabold text-slate-900"><?= htmlspecialchars($uName) ?></p>
+                <p class="text-xs text-slate-600 truncate"><?= htmlspecialchars($u['email'] ?? '') ?></p>
+                <?php if (!empty($u['phone'])): ?>
+                  <p class="text-xs text-slate-600">Phone: <span class="font-semibold"><?= htmlspecialchars($u['phone']) ?></span></p>
+                <?php endif; ?>
+                <p class="text-xs text-slate-600">DoB: <span class="font-semibold"><?= htmlspecialchars($uDob) ?></span></p>
+              </div>
+
+              <!-- Menu Links -->
+              <div class="p-2 space-y-1 text-xs font-bold">
+                <a
+                  href="activities.php"
+                  class="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 transition"
+                >
+                  <span>My Bookings</span>
+                  <?php if ($bookingCount > 0): ?>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono text-[10px]"><?= $bookingCount ?></span>
+                  <?php else: ?>
+                    <span class="text-slate-400">→</span>
+                  <?php endif; ?>
+                </a>
+
+                <a
+                  href="login.php?action=logout&redirect=hero-ev.php"
+                  class="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-red-50 text-red-600 transition"
+                >
+                  <span>Sign Out</span>
+                  <span>→</span>
+                </a>
+              </div>
+            </div>
           </div>
         <?php else: ?>
-          <a 
-            href="login.php?redirect=hero-ev.php"
-            id="btnNavAuth" 
-            class="px-4 py-1.5 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs tracking-wider transition-all shadow-md shrink-0 cursor-pointer"
-          >
-            Sign In
-          </a>
+          <div class="flex items-center gap-2 shrink-0">
+            <a 
+              href="login.php?mode=register&redirect=hero-ev.php"
+              class="px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs tracking-wider transition-all border border-white/25 shrink-0 cursor-pointer"
+            >
+              Register
+            </a>
+            <a 
+              href="login.php?redirect=hero-ev.php"
+              id="btnNavAuth" 
+              class="px-4 py-1.5 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs tracking-wider transition-all shadow-md shrink-0 cursor-pointer"
+            >
+              Sign In
+            </a>
+          </div>
         <?php endif; ?>
       </div>
 
@@ -159,8 +194,8 @@ $isSelfDrive = ($activeService === 'self_drive');
       </h1>
     </div>
 
-    <!-- Central Full-Width Reservation Card (Auren Console Card) with Floating Top-Center Pill -->
-    <div class="relative z-20 w-full max-w-[1380px] mx-auto mt-6">
+    <!-- Central Compact Reservation Card (Auren Console Card) with Floating Top-Center Pill -->
+    <div class="relative z-20 w-full max-w-4xl mx-auto mt-6">
       
       <!-- SERVICE MODE SELECTOR (FLOATING CENTERED PILL STRADDLING TOP EDGE) -->
       <div class="absolute left-1/2 -translate-x-1/2 -top-6 z-30">
@@ -195,76 +230,66 @@ $isSelfDrive = ($activeService === 'self_drive');
       <div id="panelBookJourney" data-service-panel="self_drive" class="space-y-4 <?= $isSelfDrive ? '' : 'hidden' ?>">
         
         <!-- Main Form (Car Rental Standard: Method GET to booking.php) -->
-        <form action="booking.php" method="GET" class="space-y-4">
+        <form id="formSelfDrive" action="booking.php" method="GET" class="space-y-4">
+          <input type="hidden" name="service" value="self_drive">
+          <input type="hidden" name="pickup_date" id="inputPickupDate" value="<?= date('Y-m-d') ?>">
+          <input type="hidden" name="pickup_time" id="inputPickupTime" value="13:00">
+          <input type="hidden" name="return_date" id="inputReturnDate" value="<?= date('Y-m-d', strtotime('+1 day')) ?>">
+          <input type="hidden" name="return_time" id="inputReturnTime" value="10:00">
 
-          <!-- Row 2: Rental Dates & Times + Action Button -->
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 lg:gap-4 items-start">
-            
-            <!-- Col 1: Pick-up Schedule Date & Time (col-span-5) -->
-            <div class="md:col-span-5 space-y-1.5">
-              <div class="flex items-center justify-between h-5">
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Pick-up Date & Time <span class="text-red-600">*</span>
-                </label>
-                <span class="text-[11px] text-emerald-700 font-bold hover:underline cursor-pointer">
-                  +30m ASAP
+          <!-- Row 2: Unified Rental Time + Car Size + Action Button (inline on form) -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+
+            <!-- Col 1: Unified Rental Time Picker (col-span-6) -->
+            <div class="md:col-span-6 relative md:border-r md:border-slate-300/80 md:pr-4">
+              <button
+                type="button"
+                id="rentalTimeTrigger"
+                data-open-rental-modal
+                class="w-full text-left py-2 rounded-xl hover:bg-black/5 transition-colors flex items-center gap-3.5 cursor-pointer px-2"
+              >
+                <span class="w-11 h-11 rounded-xl bg-black/5 text-slate-700 flex items-center justify-center shrink-0">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
                 </span>
-              </div>
-              <div class="grid grid-cols-5 gap-2">
-                <input 
-                  type="date" 
-                  name="pickup_date"
-                  value="<?= date('Y-m-d') ?>"
-                  required
-                  class="enterprise-field-input col-span-3 h-12 px-3 text-xs sm:text-sm font-semibold rounded-xl"
-                >
-                <input 
-                  type="time" 
-                  name="pickup_time"
-                  value="13:00"
-                  required 
-                  class="enterprise-field-input col-span-2 h-12 px-2 text-xs sm:text-sm font-semibold rounded-xl text-center"
-                >
-              </div>
+                <div class="min-w-0">
+                  <span class="block text-xs sm:text-sm font-medium text-slate-500">Rental Time</span>
+                  <strong data-rental-display id="rentalTimeDisplay" class="block text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                    13:00, <?= date('d/m') ?> - 10:00, <?= date('d/m', strtotime('+1 day')) ?>
+                  </strong>
+                </div>
+              </button>
             </div>
 
-            <!-- Col 2: Return Schedule Date & Time (col-span-5) -->
-            <div class="md:col-span-5 space-y-1.5">
-              <div class="flex items-center justify-between h-5">
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Return Date & Time <span class="text-red-600">*</span>
-                </label>
-                <span id="rentalDurationBadge" class="text-[11px] font-mono font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded">
-                  21 Hours Rental (21h)
-                </span>
-              </div>
-              <div class="grid grid-cols-5 gap-2">
-                <input 
-                  type="date" 
-                  name="return_date"
-                  value="<?= date('Y-m-d', strtotime('+1 day')) ?>"
-                  required
-                  class="enterprise-field-input col-span-3 h-12 px-3 text-xs sm:text-sm font-semibold rounded-xl"
-                >
-                <input 
-                  type="time" 
-                  name="return_time"
-                  value="10:00"
-                  required 
-                  class="enterprise-field-input col-span-2 h-12 px-2 text-xs sm:text-sm font-semibold rounded-xl text-center"
-                >
-              </div>
+            <!-- Col 2: Car Size Selector (col-span-3) -->
+            <div class="md:col-span-3 px-2 py-1">
+              <label for="carSizeSelect" class="block text-xs sm:text-sm font-medium text-slate-500">
+                Car Size
+              </label>
+              <select
+                id="carSizeSelect"
+                name="car_size"
+                class="w-full bg-transparent text-base sm:text-lg font-extrabold text-slate-900 focus:outline-none cursor-pointer py-0.5"
+              >
+                <option value="all">All Sizes</option>
+                <option value="saloon">Saloon (4 Seats)</option>
+                <option value="estate">Estate (4 Seats+)</option>
+                <option value="mpv">MPV (7-8 Seats)</option>
+                <option value="ev">Electric EV</option>
+                <option value="vip">VIP Luxury</option>
+              </select>
             </div>
 
-            <!-- Col 3: Direct Action CTA Button (col-span-2) -->
-            <div class="md:col-span-2 space-y-1.5">
-              <div class="h-5 flex items-center">
-                <span class="block text-xs font-bold uppercase tracking-wider text-transparent select-none">Action</span>
-              </div>
+            <!-- Col 3: Direct Action CTA Button (col-span-3) -->
+            <div class="md:col-span-3">
               <button 
                 id="btnGetQuote"
                 type="submit" 
-                class="w-full h-12 px-3 auren-cta-btn font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                class="w-full h-14 px-4 auren-cta-btn font-extrabold text-sm uppercase tracking-wider rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span>Search Cars →</span>
               </button>
@@ -272,39 +297,117 @@ $isSelfDrive = ($activeService === 'self_drive');
 
           </div>
 
-          <!-- Pure Self-Drive Car Rental Trust Strip Footer -->
-          <div class="pt-3.5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-            <div class="flex flex-wrap items-center gap-5">
-              <span class="flex items-center gap-1.5 font-medium">
-                <span class="text-emerald-700 font-bold">✓</span>
-                <span>Unlimited UK Mileage</span>
-              </span>
-              <span class="flex items-center gap-1.5 font-medium">
-                <span class="text-emerald-700 font-bold">✓</span>
-                <span>24/7 Roadside Assistance</span>
-              </span>
-              <span class="flex items-center gap-1.5 font-medium">
-                <span class="text-emerald-700 font-bold">✓</span>
-                <span>Free 24h Cancellation</span>
-              </span>
-              <span class="flex items-center gap-1.5 font-medium">
-                <span class="text-emerald-700 font-bold">✓</span>
-                <span>DVLA Certified Vehicles</span>
-              </span>
-            </div>
-            <div class="font-bold text-emerald-800 font-sans text-xs">
-              <span>Instant Vehicle Confirmation</span>
-            </div>
-          </div>
+          <p id="selfDriveDateError" class="hidden text-xs font-semibold text-red-600">
+            Return date &amp; time must be after pick-up date &amp; time.
+          </p>
         </form>
 
       </div>
 
-      <!-- PANEL 2: "CHAUFFEUR DRIVE" (TOGGLED VIA BOX 2 / HEADER NAV) -->
+      <!-- PANEL 2: "CHAUFFEUR DRIVE" (SYNCHRONIZED UNIFIED SEARCH FORM) -->
       <div id="panelChauffeurDrive" data-service-panel="chauffeur" class="space-y-4 <?= !$isSelfDrive ? '' : 'hidden' ?>">
-        <div class="rounded-xl border border-dashed border-slate-300 bg-white/70 p-6 text-center text-sm text-slate-600">
-          Chauffeur Drive form container (Airport, Hotel &amp; City, Daily Hire 8h) — ready for Flow 3 integration.
+
+        <?php $activeChauffeurTab = $chauffeurTab ?? 'airport'; ?>
+
+        <!-- 4 Sub-Tabs: Airport | Hotel & City | Daily Hire (8h) | Long Journey -->
+        <div class="flex flex-wrap rounded-xl overflow-hidden border border-slate-200 bg-slate-900 text-white font-bold text-xs sm:text-sm">
+          <button
+            type="button"
+            data-chauffeur-tab="airport"
+            class="flex-1 py-2.5 px-3 text-center transition whitespace-nowrap cursor-pointer <?= $activeChauffeurTab === 'airport' ? 'bg-white text-slate-950 font-extrabold' : 'text-slate-300 hover:text-white hover:bg-slate-800' ?>"
+          >
+            Airport &amp; Meet &amp; Greet
+          </button>
+          <button
+            type="button"
+            data-chauffeur-tab="hotel"
+            class="flex-1 py-2.5 px-3 text-center transition whitespace-nowrap cursor-pointer <?= $activeChauffeurTab === 'hotel' ? 'bg-white text-slate-950 font-extrabold' : 'text-slate-300 hover:text-white hover:bg-slate-800' ?>"
+          >
+            Hotel &amp; City
+          </button>
+          <button
+            type="button"
+            data-chauffeur-tab="daily"
+            class="flex-1 py-2.5 px-3 text-center transition whitespace-nowrap cursor-pointer <?= $activeChauffeurTab === 'daily' ? 'bg-white text-slate-950 font-extrabold' : 'text-slate-300 hover:text-white hover:bg-slate-800' ?>"
+          >
+            Daily Hire (8h)
+          </button>
+          <button
+            type="button"
+            data-chauffeur-tab="long_journey"
+            class="flex-1 py-2.5 px-3 text-center transition whitespace-nowrap cursor-pointer <?= $activeChauffeurTab === 'long_journey' ? 'bg-white text-slate-950 font-extrabold' : 'text-slate-300 hover:text-white hover:bg-slate-800' ?>"
+          >
+            Long Journey
+          </button>
         </div>
+
+        <!-- Unified Chauffeur Search Form (Same layout as Self-Drive) -->
+        <form id="formChauffeurDrive" action="booking.php" method="GET" class="space-y-4">
+          <input type="hidden" name="service" value="chauffeur">
+          <input type="hidden" name="chauffeur_type" id="inputChauffeurType" value="<?= htmlspecialchars($activeChauffeurTab) ?>">
+          <input type="hidden" name="pickup_date" id="chaufPickupDate" value="<?= date('Y-m-d') ?>">
+          <input type="hidden" name="pickup_time" id="chaufPickupTime" value="13:00">
+          <input type="hidden" name="return_date" id="chaufReturnDate" value="<?= date('Y-m-d', strtotime('+1 day')) ?>">
+          <input type="hidden" name="return_time" id="chaufReturnTime" value="10:00">
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+
+            <!-- Col 1: Unified Rental Time Picker (col-span-6) -->
+            <div class="md:col-span-6 relative md:border-r md:border-slate-300/80 md:pr-4">
+              <button
+                type="button"
+                data-open-rental-modal
+                class="w-full text-left py-2 rounded-xl hover:bg-black/5 transition-colors flex items-center gap-3.5 cursor-pointer px-2"
+              >
+                <span class="w-11 h-11 rounded-xl bg-black/5 text-slate-700 flex items-center justify-center shrink-0">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
+                </span>
+                <div class="min-w-0">
+                  <span class="block text-xs sm:text-sm font-medium text-slate-500">Chauffeur Schedule</span>
+                  <strong data-rental-display class="block text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                    13:00, <?= date('d/m') ?> - 10:00, <?= date('d/m', strtotime('+1 day')) ?>
+                  </strong>
+                </div>
+              </button>
+            </div>
+
+            <!-- Col 2: Car Size Selector (col-span-3) -->
+            <div class="md:col-span-3 px-2 py-1">
+              <label for="chaufCarSizeSelect" class="block text-xs sm:text-sm font-medium text-slate-500">
+                Car Size
+              </label>
+              <select
+                id="chaufCarSizeSelect"
+                name="car_size"
+                class="w-full bg-transparent text-base sm:text-lg font-extrabold text-slate-900 focus:outline-none cursor-pointer py-0.5"
+              >
+                <option value="all">All Sizes</option>
+                <option value="saloon">Saloon (4 Seats)</option>
+                <option value="estate">Estate (4 Seats+)</option>
+                <option value="mpv">MPV (7-8 Seats)</option>
+                <option value="ev">Electric EV</option>
+                <option value="vip">VIP Luxury</option>
+              </select>
+            </div>
+
+            <!-- Col 3: Direct Action CTA Button (col-span-3) -->
+            <div class="md:col-span-3">
+              <button
+                type="submit"
+                class="w-full h-14 px-4 auren-cta-btn font-extrabold text-sm uppercase tracking-wider rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Search Cars →</span>
+              </button>
+            </div>
+
+          </div>
+        </form>
+
       </div>
 
       </div>
@@ -313,7 +416,7 @@ $isSelfDrive = ($activeService === 'self_drive');
   </main>
 
   <!-- ========================================================
-       FLOATING HOTLINE CALL BUTTON (BOTTOM RIGHT)
+       FLOATING HOTLINE CALL BUTTON 
        ======================================================== -->
   <aside class="fixed bottom-6 right-6 z-50">
     <a href="tel:02079460990" 
@@ -335,20 +438,222 @@ $isSelfDrive = ($activeService === 'self_drive');
       </div>
     </a>
   </aside>
+    <!-- ========================================================
+       SECTION 1: AUREN VALUE PROPOSITIONS STRIP
+       Highlights 4 Core Value Propositions (US-11b, US-21a)
+       ======================================================== -->
+  <section class="bg-white border-b border-slate-200 py-6 px-4 sm:px-6 relative z-10 shadow-xs">
+    <div class="max-w-[1400px] mx-auto grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+      
+      <!-- Perk 1: 15% Automatic Discount -->
+      <div class="flex items-start gap-3.5 p-3 rounded-xl hover:bg-slate-50 transition-colors">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-emerald-400 border border-slate-800 flex items-center justify-center font-serif text-sm shrink-0 shadow-inner">
+          <span class="font-bold">15%</span>
+        </div>
+        <div>
+          <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">15% Online Discount</h4>
+          <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Deducted automatically before 20% VAT on all online bookings.</p>
+        </div>
+      </div>
+
+      <!-- Perk 2: 10-Min Price Lock -->
+      <div class="flex items-start gap-3.5 p-3 rounded-xl hover:bg-slate-50 transition-colors">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-emerald-400 border border-slate-800 flex items-center justify-center font-mono text-xs font-bold shrink-0 shadow-inner">
+          <span>10m</span>
+        </div>
+        <div>
+          <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">10-Min Price Lock</h4>
+          <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Guaranteed fixed tariff held for 10 minutes during checkout.</p>
+        </div>
+      </div>
+
+      <!-- Perk 3: 100% TfL Licensed -->
+      <div class="flex items-start gap-3.5 p-3 rounded-xl hover:bg-slate-50 transition-colors">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-emerald-400 border border-slate-800 flex items-center justify-center font-mono text-[10px] font-bold shrink-0 shadow-inner uppercase">
+          <span>TfL</span>
+        </div>
+        <div>
+          <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">TfL Licensed & Insured</h4>
+          <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">TfL licensed private hire operator with vetted chauffeurs.</p>
+        </div>
+      </div>
+
+      <!-- Perk 4: 24h Free Cancellation -->
+      <div class="flex items-start gap-3.5 p-3 rounded-xl hover:bg-slate-50 transition-colors">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-emerald-400 border border-slate-800 flex items-center justify-center font-mono text-xs font-bold shrink-0 shadow-inner">
+          <span>24h</span>
+        </div>
+        <div>
+          <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">24h Free Cancellation</h4>
+          <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Full refund if cancelled at least 24 hours prior to pickup.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========================================================
+       SECTION 2: "HOW IT WORKS" (ZIPCAR 4-STEP CONVERSION PROCESS)
+       Visually Explains the Complete Workflow (US-01, 10, 11, 17, 18, 19)
+       ======================================================== -->
+  <section id="how-it-works" class="bg-slate-50 border-b border-slate-200 py-16 px-4 sm:px-6">
+    <div class="max-w-[1400px] mx-auto space-y-12">
+      
+      <!-- Section Header -->
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+          How It Works
+        </h2>
+      </div>
+
+      <!-- 4 Steps Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 relative">
+        
+        <!-- Step 1: Join & Verify -->
+        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:border-enterprise-green transition-all space-y-3 relative group">
+          <div class="flex items-center justify-between">
+            <span class="w-10 h-10 rounded-full bg-emerald-50 text-enterprise-green font-mono font-black text-sm flex items-center justify-center border border-emerald-200 group-hover:bg-enterprise-green group-hover:text-white transition-colors">
+              01
+            </span>
+            
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900">
+            Register & Activate
+          </h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Create your account in 60 seconds. An activation link is sent to your email to verify your profile and safeguard your bookings.
+          </p>
+          
+        </div>
+
+        <!-- Step 2: Book & Save 15% -->
+        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:border-enterprise-green transition-all space-y-3 relative group">
+          <div class="flex items-center justify-between">
+            <span class="w-10 h-10 rounded-full bg-emerald-50 text-enterprise-green font-mono font-black text-sm flex items-center justify-center border border-emerald-200 group-hover:bg-enterprise-green group-hover:text-white transition-colors">
+              02
+            </span>
+            
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900">
+            Route & 15% Discount
+          </h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Select service type, enter route coordinates, passenger count, and optional add-ons. The 15% online discount is calculated instantly.
+          </p>
+          
+        </div>
+
+        <!-- Step 3: Real-Time Allocation -->
+        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:border-enterprise-green transition-all space-y-3 relative group">
+          <div class="flex items-center justify-between">
+            <span class="w-10 h-10 rounded-full bg-emerald-50 text-enterprise-green font-mono font-black text-sm flex items-center justify-center border border-emerald-200 group-hover:bg-enterprise-green group-hover:text-white transition-colors">
+              03
+            </span>
+            
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900">
+            Fleet Match & Checkout
+          </h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Vehicle reserved immediately. If the sector is booked, pick one of 3 alternative slots (±30 mins). Authorize via Card or PayPal.
+          </p>
+          
+        </div>
+
+        <!-- Step 4: Dispatch & VAT Receipt -->
+        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:border-enterprise-green transition-all space-y-3 relative group">
+          <div class="flex items-center justify-between">
+            <span class="w-10 h-10 rounded-full bg-emerald-50 text-enterprise-green font-mono font-black text-sm flex items-center justify-center border border-emerald-200 group-hover:bg-enterprise-green group-hover:text-white transition-colors">
+              04
+            </span>
+            
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900">
+            Dispatch & VAT Receipt
+          </h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Confirmation email dispatched within 60 seconds with driver allocation. Instantly print or download your official PDF VAT receipt.
+          </p>
+          
+        </div>
+
+      </div>
+
+    </div>
+  </section>
 
   <!-- FOOTER -->
-  <footer class="bg-white border-t border-slate-200 py-6 mt-10">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-      <div>
-        © 2026 PrivateHire Cars London Ltd. COMP1807 Agile Development with SCRUM.
+  <?php include __DIR__ . '/partials/footer.html.php'; ?>
+
+  <!-- ========================================================
+       RENTAL TIME PICKER MODAL
+       ======================================================== -->
+  <div id="rentalTimeModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-3xl bg-white rounded-2xl shadow-2xl overflow-hidden">
+
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-[#141a18] text-white flex items-center justify-between gap-4">
+        <div>
+          <p class="text-[10px] font-mono uppercase tracking-widest text-emerald-400">ECAR SCHEDULE</p>
+          <h2 class="text-lg font-serif font-semibold">Select Rental Dates &amp; Times</h2>
+        </div>
+        <button type="button" id="btnCloseRentalModal" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm cursor-pointer">
+          ✕
+        </button>
       </div>
-      <div class="flex items-center gap-4">
-        <span>🔒 Verified by VISA Check</span>
-        <span>💳 PayPal Accepted</span>
-        <span>📞 24/7 Dispatch: 020 7946 0990</span>
+
+      <!-- 2-Month Calendar Grid -->
+      <div class="p-6 space-y-6">
+        <div class="flex items-center justify-between">
+          <button type="button" id="btnCalPrev" class="w-9 h-9 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center cursor-pointer">
+            ‹
+          </button>
+          <span class="text-xs font-mono text-slate-500">Click pick-up date, then return date</span>
+          <button type="button" id="btnCalNext" class="w-9 h-9 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center cursor-pointer">
+            ›
+          </button>
+        </div>
+
+        <div id="calendarMonthsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Rendered dynamically by hero-ev.js -->
+        </div>
+
+        <!-- Pick-up & Return Time Selectors -->
+        <div class="grid grid-cols-1 sm:grid-cols-11 gap-3 items-center pt-4 border-t border-slate-100">
+          <div class="sm:col-span-5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
+            <label for="modalPickupTime" class="block text-[11px] font-medium text-slate-500 mb-0.5">Pick-up Time</label>
+            <select id="modalPickupTime" class="w-full bg-transparent text-sm font-bold text-slate-900 focus:outline-none cursor-pointer"></select>
+          </div>
+
+          <div class="hidden sm:flex sm:col-span-1 items-center justify-center text-slate-400 font-bold">→</div>
+
+          <div class="sm:col-span-5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
+            <label for="modalReturnTime" class="block text-[11px] font-medium text-slate-500 mb-0.5">Return Time</label>
+            <select id="modalReturnTime" class="w-full bg-transparent text-sm font-bold text-slate-900 focus:outline-none cursor-pointer"></select>
+          </div>
+        </div>
       </div>
+
+      
+
+      <!-- Modal Footer -->
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-0.5">
+          <div id="modalSummaryText" class="text-sm font-bold text-slate-900">13:00, 22/11 - 10:00, 23/11</div>
+          <span id="rentalDurationBadge" class="inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">21 Hours Rental (21h)</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" id="btnApplyRentalTime" class="px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold transition cursor-pointer">
+            Apply Only
+          </button>
+          <button type="button" id="btnApplyAndSearch" class="px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer shadow-sm">
+            Apply &amp; Search Cars →
+          </button>
+        </div>
+      </div>
+
     </div>
-  </footer>
+  </div>
 
   <script src="assets/JS/hero-ev.js"></script>
 </body>

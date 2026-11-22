@@ -4,7 +4,7 @@
  * Route: /search-cars.php
  */
 
-require_once __DIR__ . '/includes/fleet.php';
+require_once __DIR__ . '/includes/vehicles.php';
 
 $searchQuery = trim($_GET['q'] ?? '');
 $activeCategory = $_GET['category'] ?? 'all';
@@ -14,7 +14,7 @@ if (empty($returnLocation)) {
     $returnLocation = $pickup;
 }
 
-$cars = $fleetCars;
+$cars = $vehicles;
 
 // Filter by category
 if (!empty($activeCategory) && $activeCategory !== 'all') {

@@ -70,20 +70,6 @@
 
       <!-- Navigation links matching Figma -->
       <nav class="hidden md:flex items-center gap-8 text-xs font-semibold tracking-wider text-slate-300">
-        <a 
-          href="hero-ev.php" 
-          id="navTabSelfDrive"
-          class="hover:text-white transition-colors"
-        >
-          Car Rental
-        </a>
-        <a 
-          href="chauffeur.php" 
-          id="navTabChauffeur"
-          class="hover:text-white transition-colors"
-        >
-          Chauffeur Drive
-        </a>
         <a href="search-cars.php" class="text-white border-b-2 border-emerald-500 pb-1 font-bold">
           Our Vehicles
         </a>
@@ -308,22 +294,9 @@
   </main>
 
   <!-- ========================================================
-       FOOTER LEGAL STRIP
+       ARCHITECTURAL FOOTER
        ======================================================== -->
-  <footer class="bg-enterprise-black text-slate-400 text-[11px] py-4 px-4 sm:px-6 border-t border-white/10">
-    <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-4">
-        <span>© 2026 PrivateHire Cars Ltd (ECar Platform). Est. 2012.</span>
-        <span class="text-white/20">|</span>
-        <span>Licensed Private Hire Operator (TfL PHV)</span>
-      </div>
-      <div class="flex items-center gap-4 text-slate-400">
-        <a href="hero-ev.php#policy" class="hover:underline">24h Cancellation Policy</a>
-        <a href="hero-ev.php#vat" class="hover:underline">VAT Reg #GB 982 1204 88</a>
-        <a href="hero-ev.php#terms" class="hover:underline">Terms & Conditions</a>
-      </div>
-    </div>
-  </footer>
+  <?php include __DIR__ . '/partials/footer.html.php'; ?>
 
   <!-- ========================================================
        FLOATING HOTLINE CALL BUTTON (BOTTOM RIGHT)

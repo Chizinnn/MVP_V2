@@ -57,16 +57,72 @@
     });
   });
 
-  // Flow 2: Self-Drive duration calculation, +30m ASAP & date validation
+  // User account dropdown on header
+  const userMenuBtn = document.getElementById('userMenuButton');
+  const userMenuDropdown = document.getElementById('userMenuDropdown');
+  if (userMenuBtn && userMenuDropdown) {
+    userMenuBtn.addEventListener('click', function (event) {
+      event.stopPropagation();
+      userMenuDropdown.classList.toggle('hidden');
+    });
+
+    userMenuDropdown.addEventListener('click', function (event) {
+      event.stopPropagation();
+    });
+
+    document.addEventListener('click', function () {
+      userMenuDropdown.classList.add('hidden');
+    });
+  }
+
+  // Flow 2: Self-Drive 2-Month Calendar Modal + Time Selectors
   const formSelfDrive = document.getElementById('formSelfDrive');
   if (formSelfDrive) {
-    const pickupDateEl = formSelfDrive.querySelector('input[name="pickup_date"]');
-    const pickupTimeEl = formSelfDrive.querySelector('input[name="pickup_time"]');
-    const returnDateEl = formSelfDrive.querySelector('input[name="return_date"]');
-    const returnTimeEl = formSelfDrive.querySelector('input[name="return_time"]');
+    const hiddenPickupDate = document.getElementById('inputPickupDate');
+    const hiddenPickupTime = document.getElementById('inputPickupTime');
+    const hiddenReturnDate = document.getElementById('inputReturnDate');
+    const hiddenReturnTime = document.getElementById('inputReturnTime');
+
+    const chaufPickupDate = document.getElementById('chaufPickupDate');
+    const chaufPickupTime = document.getElementById('chaufPickupTime');
+    const chaufReturnDate = document.getElementById('chaufReturnDate');
+    const chaufReturnTime = document.getElementById('chaufReturnTime');
+
+    const modalEl = document.getElementById('rentalTimeModal');
+    const closeBtn = document.getElementById('btnCloseRentalModal');
+    const applyBtn = document.getElementById('btnApplyRentalTime');
+    const applyAndSearchBtn = document.getElementById('btnApplyAndSearch');
+    const prevBtn = document.getElementById('btnCalPrev');
+    const nextBtn = document.getElementById('btnCalNext');
+    const calContainer = document.getElementById('calendarMonthsContainer');
+    const modalPickupTime = document.getElementById('modalPickupTime');
+    const modalReturnTime = document.getElementById('modalReturnTime');
+    const summaryTextEl = document.getElementById('modalSummaryText');
     const durationBadge = document.getElementById('rentalDurationBadge');
     const btnAsap = document.getElementById('btnPickupAsap');
     const dateErrorEl = document.getElementById('selfDriveDateError');
+
+    const CHAUF_TAB_ACTIVE = ['bg-white', 'text-slate-950', 'font-extrabold'];
+    const CHAUF_TAB_INACTIVE = ['text-slate-300', 'hover:text-white', 'hover:bg-slate-800'];
+    const inputChauffeurType = document.getElementById('inputChauffeurType');
+
+    document.querySelectorAll('[data-chauffeur-tab]').forEach(function (tabBtn) {
+      tabBtn.addEventListener('click', function () {
+        const selectedType = tabBtn.getAttribute('data-chauffeur-tab') || 'airport';
+        if (inputChauffeurType) inputChauffeurType.value = selectedType;
+
+        document.querySelectorAll('[data-chauffeur-tab]').forEach(function (otherBtn) {
+          const isCurrent = otherBtn === tabBtn;
+          swapClasses(otherBtn, isCurrent ? CHAUF_TAB_ACTIVE : CHAUF_TAB_INACTIVE, isCurrent ? CHAUF_TAB_INACTIVE : CHAUF_TAB_ACTIVE);
+        });
+      });
+    });
+
+    const MONTH_NAMES = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     function toLocalDateStr(dt) {
       const y = dt.getFullYear();
@@ -75,16 +131,33 @@
       return y + '-' + m + '-' + d;
     }
 
-    function toLocalTimeStr(dt) {
-      const hh = String(dt.getHours()).padStart(2, '0');
-      const mm = String(dt.getMinutes()).padStart(2, '0');
-      return hh + ':' + mm;
+    function formatShortDate(dt) {
+      const d = String(dt.getDate()).padStart(2, '0');
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      return d + '/' + m;
     }
 
-    function parseSchedule(dateStr, timeStr) {
-      if (!dateStr || !timeStr) return null;
-      const dt = new Date(dateStr + 'T' + timeStr + ':00');
-      return Number.isNaN(dt.getTime()) ? null : dt;
+    function parseDateOnly(str) {
+      const parts = (str || '').split('-');
+      if (parts.length !== 3) return null;
+      return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    }
+
+    function stripTime(dt) {
+      return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    }
+
+    function combineDateTime(dateObj, timeStr) {
+      if (!dateObj || !timeStr) return null;
+      const parts = timeStr.split(':');
+      return new Date(
+        dateObj.getFullYear(),
+        dateObj.getMonth(),
+        dateObj.getDate(),
+        parseInt(parts[0], 10),
+        parseInt(parts[1], 10),
+        0
+      );
     }
 
     function formatDurationLabel(totalMinutes) {
@@ -101,62 +174,301 @@
       return dayLabel + ' ' + remHours + 'h Rental (' + totalHours + 'h)';
     }
 
-    function updateRentalDuration() {
-      const pickupDt = parseSchedule(pickupDateEl && pickupDateEl.value, pickupTimeEl && pickupTimeEl.value);
-      const returnDt = parseSchedule(returnDateEl && returnDateEl.value, returnTimeEl && returnTimeEl.value);
-      const diffMs = (pickupDt && returnDt) ? (returnDt.getTime() - pickupDt.getTime()) : 0;
+    // Populate 30-minute time options (00:00 -> 23:30)
+    function populateTimeOptions(selectEl, selectedVal) {
+      if (!selectEl) return;
+      selectEl.innerHTML = '';
+      for (let h = 0; h < 24; h++) {
+        for (let m = 0; m < 60; m += 30) {
+          const val = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+          const opt = document.createElement('option');
+          opt.value = val;
+          opt.textContent = val;
+          if (val === selectedVal) opt.selected = true;
+          selectEl.appendChild(opt);
+        }
+      }
+    }
+
+    const todayDate = stripTime(new Date());
+    let startDate = parseDateOnly(hiddenPickupDate && hiddenPickupDate.value) || todayDate;
+    let endDate = parseDateOnly(hiddenReturnDate && hiddenReturnDate.value) || new Date(todayDate.getTime() + 86400000);
+    let viewYear = startDate.getFullYear();
+    let viewMonth = startDate.getMonth();
+
+    populateTimeOptions(modalPickupTime, (hiddenPickupTime && hiddenPickupTime.value) || '13:00');
+    populateTimeOptions(modalReturnTime, (hiddenReturnTime && hiddenReturnTime.value) || '10:00');
+
+    function setActionButtonsEnabled(isEnabled) {
+      if (applyBtn) {
+        applyBtn.disabled = !isEnabled;
+        applyBtn.classList.toggle('opacity-50', !isEnabled);
+        applyBtn.classList.toggle('cursor-not-allowed', !isEnabled);
+      }
+      if (applyAndSearchBtn) {
+        applyAndSearchBtn.disabled = !isEnabled;
+        applyAndSearchBtn.classList.toggle('opacity-50', !isEnabled);
+        applyAndSearchBtn.classList.toggle('cursor-not-allowed', !isEnabled);
+      }
+    }
+
+    function updateSummaryAndValidation() {
+      const pTime = (modalPickupTime && modalPickupTime.value) || '13:00';
+      const rTime = (modalReturnTime && modalReturnTime.value) || '10:00';
+
+      if (!startDate || !endDate) {
+        if (summaryTextEl) {
+          summaryTextEl.textContent = startDate
+            ? pTime + ', ' + formatShortDate(startDate) + ' - Select return date'
+            : 'Select pick-up & return dates';
+        }
+        if (durationBadge) {
+          durationBadge.className = 'inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-600';
+          durationBadge.textContent = 'Select return date';
+        }
+        setActionButtonsEnabled(false);
+        return false;
+      }
+
+      const startDt = combineDateTime(startDate, pTime);
+      const endDt = combineDateTime(endDate, rTime);
+      const diffMs = endDt.getTime() - startDt.getTime();
       const isValid = diffMs > 0;
+
+      if (summaryTextEl) {
+        summaryTextEl.textContent = pTime + ', ' + formatShortDate(startDate) + ' - ' + rTime + ', ' + formatShortDate(endDate);
+      }
 
       if (durationBadge) {
         if (isValid) {
-          durationBadge.classList.remove('bg-red-100', 'text-red-700');
-          durationBadge.classList.add('bg-emerald-100', 'text-emerald-800');
+          durationBadge.className = 'inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
           durationBadge.textContent = formatDurationLabel(diffMs / 60000);
         } else {
-          durationBadge.classList.remove('bg-emerald-100', 'text-emerald-800');
-          durationBadge.classList.add('bg-red-100', 'text-red-700');
-          durationBadge.textContent = 'Invalid return time';
+          durationBadge.className = 'inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-red-100 text-red-700';
+          durationBadge.textContent = 'Return time must be after pick-up';
         }
       }
 
-      if (isValid && dateErrorEl) {
-        dateErrorEl.classList.add('hidden');
-      }
+      setActionButtonsEnabled(isValid);
 
       return isValid;
     }
 
-    if (btnAsap) {
-      btnAsap.addEventListener('click', function () {
-        const asap = new Date(Date.now() + 30 * 60000);
-        if (pickupDateEl) pickupDateEl.value = toLocalDateStr(asap);
-        if (pickupTimeEl) pickupTimeEl.value = toLocalTimeStr(asap);
+    function renderMonthCard(year, month) {
+      const card = document.createElement('div');
+      card.className = 'space-y-3';
 
-        const currentReturn = parseSchedule(returnDateEl && returnDateEl.value, returnTimeEl && returnTimeEl.value);
-        if (!currentReturn || currentReturn.getTime() <= asap.getTime()) {
-          const nextDay = new Date(asap.getTime() + 24 * 60 * 60000);
-          if (returnDateEl) returnDateEl.value = toLocalDateStr(nextDay);
-          if (returnTimeEl) returnTimeEl.value = toLocalTimeStr(nextDay);
+      const title = document.createElement('h3');
+      title.className = 'text-center text-sm font-bold text-slate-900';
+      title.textContent = MONTH_NAMES[month] + ' ' + year;
+      card.appendChild(title);
+
+      const headerRow = document.createElement('div');
+      headerRow.className = 'grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-400';
+      WEEKDAYS.forEach(function (wd) {
+        const span = document.createElement('span');
+        span.textContent = wd;
+        headerRow.appendChild(span);
+      });
+      card.appendChild(headerRow);
+
+      const daysGrid = document.createElement('div');
+      daysGrid.className = 'grid grid-cols-7 gap-1 text-center text-xs';
+
+      const firstDay = new Date(year, month, 1);
+      // Convert JS Sunday=0..Saturday=6 to Monday=0..Sunday=6
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      for (let i = 0; i < startOffset; i++) {
+        daysGrid.appendChild(document.createElement('div'));
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const cellDate = new Date(year, month, d);
+        const isPast = cellDate.getTime() < todayDate.getTime();
+        const isStart = startDate && cellDate.getTime() === startDate.getTime();
+        const isEnd = endDate && cellDate.getTime() === endDate.getTime();
+        const inRange = startDate && endDate && cellDate.getTime() > startDate.getTime() && cellDate.getTime() < endDate.getTime();
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = String(d);
+
+        if (isPast) {
+          btn.disabled = true;
+          btn.className = 'h-9 rounded-lg text-slate-300 cursor-not-allowed';
+        } else if (isStart || isEnd) {
+          btn.className = 'h-9 rounded-lg bg-[#007A53] text-white font-bold shadow-xs cursor-pointer';
+        } else if (inRange) {
+          btn.className = 'h-9 rounded-lg bg-[#EDF7F0] text-[#00583B] font-semibold hover:bg-emerald-100 cursor-pointer';
+        } else {
+          btn.className = 'h-9 rounded-lg text-slate-700 font-medium hover:bg-slate-100 cursor-pointer';
         }
 
-        updateRentalDuration();
+        if (!isPast) {
+          btn.addEventListener('click', function () {
+            if (!startDate || (startDate && endDate) || cellDate.getTime() < startDate.getTime()) {
+              startDate = cellDate;
+              endDate = null;
+            } else {
+              endDate = cellDate;
+            }
+            renderCalendar();
+            updateSummaryAndValidation();
+          });
+        }
+
+        daysGrid.appendChild(btn);
+      }
+
+      card.appendChild(daysGrid);
+      return card;
+    }
+
+    function renderCalendar() {
+      if (!calContainer) return;
+      calContainer.innerHTML = '';
+
+      calContainer.appendChild(renderMonthCard(viewYear, viewMonth));
+
+      let nextM = viewMonth + 1;
+      let nextY = viewYear;
+      if (nextM > 11) {
+        nextM = 0;
+        nextY += 1;
+      }
+      calContainer.appendChild(renderMonthCard(nextY, nextM));
+    }
+
+    function syncToMainForm() {
+      if (!startDate || !endDate) return;
+      const pTime = (modalPickupTime && modalPickupTime.value) || '13:00';
+      const rTime = (modalReturnTime && modalReturnTime.value) || '10:00';
+      const pDateStr = toLocalDateStr(startDate);
+      const rDateStr = toLocalDateStr(endDate);
+
+      if (hiddenPickupDate) hiddenPickupDate.value = pDateStr;
+      if (hiddenPickupTime) hiddenPickupTime.value = pTime;
+      if (hiddenReturnDate) hiddenReturnDate.value = rDateStr;
+      if (hiddenReturnTime) hiddenReturnTime.value = rTime;
+
+      if (chaufPickupDate) chaufPickupDate.value = pDateStr;
+      if (chaufPickupTime) chaufPickupTime.value = pTime;
+      if (chaufReturnDate) chaufReturnDate.value = rDateStr;
+      if (chaufReturnTime) chaufReturnTime.value = rTime;
+
+      const labelText = pTime + ', ' + formatShortDate(startDate) + ' - ' + rTime + ', ' + formatShortDate(endDate);
+      document.querySelectorAll('[data-rental-display]').forEach(function (el) {
+        el.textContent = labelText;
+      });
+      if (dateErrorEl) dateErrorEl.classList.add('hidden');
+    }
+
+    function openModal() {
+      if (!modalEl) return;
+      renderCalendar();
+      updateSummaryAndValidation();
+      modalEl.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      if (!modalEl) return;
+      modalEl.classList.add('hidden');
+    }
+
+    document.querySelectorAll('[data-open-rental-modal]').forEach(function (btn) {
+      btn.addEventListener('click', openModal);
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (modalEl) {
+      modalEl.addEventListener('click', function (event) {
+        if (event.target === modalEl) closeModal();
       });
     }
 
-    [pickupDateEl, pickupTimeEl, returnDateEl, returnTimeEl].forEach(function (el) {
-      if (!el) return;
-      el.addEventListener('input', updateRentalDuration);
-      el.addEventListener('change', updateRentalDuration);
+    if (prevBtn) {
+      prevBtn.addEventListener('click', function () {
+        viewMonth -= 1;
+        if (viewMonth < 0) {
+          viewMonth = 11;
+          viewYear -= 1;
+        }
+        renderCalendar();
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener('click', function () {
+        viewMonth += 1;
+        if (viewMonth > 11) {
+          viewMonth = 0;
+          viewYear += 1;
+        }
+        renderCalendar();
+      });
+    }
+
+    if (modalPickupTime) modalPickupTime.addEventListener('change', updateSummaryAndValidation);
+    if (modalReturnTime) modalReturnTime.addEventListener('change', updateSummaryAndValidation);
+
+    document.querySelectorAll('[data-preset-days]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const days = parseInt(btn.getAttribute('data-preset-days') || '1', 10);
+        if (!startDate) startDate = todayDate;
+        endDate = new Date(startDate.getTime() + days * 86400000);
+        renderCalendar();
+        updateSummaryAndValidation();
+      });
     });
 
+    if (btnAsap) {
+      btnAsap.addEventListener('click', function () {
+        const nowPlus30 = new Date(Date.now() + 30 * 60000);
+        const roundedMin = nowPlus30.getMinutes() >= 30 ? '30' : '00';
+        const roundedTime = String(nowPlus30.getHours()).padStart(2, '0') + ':' + roundedMin;
+
+        startDate = stripTime(nowPlus30);
+        endDate = new Date(startDate.getTime() + 86400000);
+        if (modalPickupTime) modalPickupTime.value = roundedTime;
+        if (modalReturnTime) modalReturnTime.value = roundedTime;
+
+        viewYear = startDate.getFullYear();
+        viewMonth = startDate.getMonth();
+        renderCalendar();
+        updateSummaryAndValidation();
+      });
+    }
+
+    if (applyBtn) {
+      applyBtn.addEventListener('click', function () {
+        if (updateSummaryAndValidation()) {
+          syncToMainForm();
+          closeModal();
+        }
+      });
+    }
+
+    if (applyAndSearchBtn) {
+      applyAndSearchBtn.addEventListener('click', function () {
+        if (updateSummaryAndValidation()) {
+          syncToMainForm();
+          closeModal();
+          formSelfDrive.submit();
+        }
+      });
+    }
+
     formSelfDrive.addEventListener('submit', function (event) {
-      if (!updateRentalDuration()) {
+      if (!updateSummaryAndValidation()) {
         event.preventDefault();
+        openModal();
         if (dateErrorEl) dateErrorEl.classList.remove('hidden');
-        if (returnTimeEl) returnTimeEl.focus();
+      } else {
+        syncToMainForm();
       }
     });
 
-    updateRentalDuration();
+    syncToMainForm();
   }
 })();

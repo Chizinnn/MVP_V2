@@ -1,6 +1,6 @@
 <?php
 /**
- * Controller: User Authentication (Login, Register, Logout)
+ * Controller: User Authentication (Login, Register, Activation, Forgot/Reset Password, Profile Completion)
  * Route: /login.php
  */
 
@@ -21,6 +21,18 @@ function sanitizeRedirect(string $target, string $default = 'hero-ev.php'): stri
     return $target;
 }
 
+/**
+ * Builds an activation URL for local/MVP email simulation.
+ */
+function buildAuthActionUrl(string $mode, string $token, string $redirect): string
+{
+    return 'login.php?' . http_build_query([
+        'mode' => $mode,
+        'token' => $token,
+        'redirect' => $redirect,
+    ]);
+}
+
 $redirect = sanitizeRedirect($_GET['redirect'] ?? $_POST['redirect'] ?? 'hero-ev.php');
 
 // Handle Logout
@@ -30,53 +42,147 @@ if (($_GET['action'] ?? '') === 'logout') {
     exit;
 }
 
-// If already logged in, redirect immediately
-if (!empty($_SESSION['user'])) {
-    header('Location: ' . $redirect);
-    exit;
+$allowedModes = ['login', 'register', 'activate_sent', 'activate', 'forgot', 'reset', 'profile'];
+$mode = $_GET['mode'] ?? $_POST['mode'] ?? 'login';
+if (!in_array($mode, $allowedModes, true)) {
+    $mode = 'login';
 }
 
-$mode = ($_GET['mode'] ?? $_POST['mode'] ?? 'login') === 'register' ? 'register' : 'login';
+// If already logged in:
+// - Allow 'profile' mode to complete contact info
+// - Otherwise, if profile incomplete, force 'profile'; if complete, redirect away
+if (!empty($_SESSION['user'])) {
+    if ($mode === 'profile') {
+        if (isUserProfileComplete($_SESSION['user']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . $redirect);
+            exit;
+        }
+    } elseif (!isUserProfileComplete($_SESSION['user'])) {
+        $mode = 'profile';
+    } else {
+        header('Location: ' . $redirect);
+        exit;
+    }
+} elseif ($mode === 'profile') {
+    // Profile completion requires being signed in first
+    $mode = 'login';
+}
+
 $error = '';
-$emailValue = '';
-$fullNameValue = '';
-$phoneValue = '';
+$success = '';
+$demoEmailNotice = null; // ['title' => ..., 'to' => ..., 'link' => ..., 'linkLabel' => ...]
+$pendingActivationEmail = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $emailValue = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
+$emailValue = trim($_POST['email'] ?? $_GET['email'] ?? '');
+$fullNameValue = trim($_POST['full_name'] ?? ($_SESSION['user']['full_name'] ?? ''));
+$phoneValue = trim($_POST['phone'] ?? ($_SESSION['user']['phone'] ?? ''));
+$postcodeValue = trim($_POST['postcode'] ?? ($_SESSION['user']['postcode'] ?? ''));
+$dobValue = trim($_POST['dob'] ?? '');
+if ($dobValue === '' && !empty($_SESSION['user']['dob'])) {
+    $ts = strtotime($_SESSION['user']['dob']);
+    if ($ts !== false) {
+        $dobValue = date('d/m/Y', $ts);
+    }
+}
 
-    try {
-        $pdo = getDbConnection();
+$tokenParam = trim($_GET['token'] ?? $_POST['token'] ?? '');
 
-        if ($mode === 'login') {
+try {
+    $pdo = getDbConnection();
+
+    // Handle GET activation link (US-01b: Open activation link in email)
+    if ($mode === 'activate' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+        if ($tokenParam === '') {
+            $error = 'Invalid or missing activation token.';
+        } else {
+            $stmt = $pdo->prepare('SELECT id, email, is_active FROM users WHERE activation_token = ? LIMIT 1');
+            $stmt->execute([$tokenParam]);
+            $user = $stmt->fetch();
+
+            if ($user) {
+                $upd = $pdo->prepare("UPDATE users SET is_active = 1, activation_token = '' WHERE id = ?");
+                $upd->execute([$user['id']]);
+                $success = 'Your account has been activated! Please sign in to continue.';
+                $emailValue = $user['email'];
+                $mode = 'login';
+            } else {
+                $error = 'Activation link is invalid or has already been used.';
+            }
+        }
+    }
+
+    // Validate GET reset token (US-04)
+    $resetTokenValid = false;
+    if ($mode === 'reset') {
+        if ($tokenParam !== '') {
+            $stmt = $pdo->prepare('SELECT id, email, reset_expires_at FROM users WHERE reset_token = ? LIMIT 1');
+            $stmt->execute([$tokenParam]);
+            $resetUser = $stmt->fetch();
+            if ($resetUser && $resetUser['reset_expires_at'] !== '' && strtotime($resetUser['reset_expires_at']) >= time()) {
+                $resetTokenValid = true;
+            }
+        }
+        if (!$resetTokenValid && $_SERVER['REQUEST_METHOD'] === 'GET') {
+            $error = 'Password reset link is invalid or has expired. Please request a new one.';
+        }
+    }
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $postAction = $_POST['action'] ?? $mode;
+
+        if ($postAction === 'login') {
+            $password = $_POST['password'] ?? '';
             if ($emailValue === '' || $password === '') {
                 $error = 'Please enter both email and password.';
             } else {
-                $stmt = $pdo->prepare('SELECT id, full_name, email, phone, password_hash FROM users WHERE email = ? LIMIT 1');
+                $stmt = $pdo->prepare('SELECT id, full_name, email, phone, dob, postcode, password_hash, is_active, activation_token FROM users WHERE email = ? LIMIT 1');
                 $stmt->execute([$emailValue]);
                 $user = $stmt->fetch();
 
                 if ($user && password_verify($password, $user['password_hash'])) {
-                    $_SESSION['user'] = [
-                        'id'        => (int)$user['id'],
-                        'full_name' => $user['full_name'],
-                        'email'     => $user['email'],
-                        'phone'     => $user['phone'],
-                    ];
-                    header('Location: ' . $redirect);
-                    exit;
+                    if ((int)($user['is_active'] ?? 1) !== 1) {
+                        $token = $user['activation_token'] ?: bin2hex(random_bytes(16));
+                        if ($user['activation_token'] === '') {
+                            $pdo->prepare('UPDATE users SET activation_token = ? WHERE id = ?')->execute([$token, $user['id']]);
+                        }
+                        $pendingActivationEmail = $user['email'];
+                        $error = 'Your account is not activated yet. Please open the activation link in your email or resend the activation email.';
+                        $demoEmailNotice = [
+                            'title' => 'Account Activation Email',
+                            'to' => $user['email'],
+                            'link' => buildAuthActionUrl('activate', $token, $redirect),
+                            'linkLabel' => 'Activate Account Now →',
+                        ];
+                    } else {
+                        $_SESSION['user'] = [
+                            'id'        => (int)$user['id'],
+                            'full_name' => $user['full_name'],
+                            'email'     => $user['email'],
+                            'phone'     => $user['phone'] ?? '',
+                            'dob'       => $user['dob'] ?? '',
+                            'postcode'  => $user['postcode'] ?? '',
+                        ];
+
+                        if (!isUserProfileComplete($_SESSION['user'])) {
+                            header('Location: ' . buildAuthActionUrl('profile', '', $redirect));
+                            exit;
+                        }
+
+                        header('Location: ' . $redirect);
+                        exit;
+                    }
                 } else {
                     $error = 'Invalid email or password.';
                 }
             }
-        } else {
-            // Register new account
-            $fullNameValue = trim($_POST['full_name'] ?? '');
-            $phoneValue = trim($_POST['phone'] ?? '');
+        } elseif ($postAction === 'register') {
+            $password = $_POST['password'] ?? '';
+            $dobNormalized = normalizeDobToIso($dobValue);
 
-            if ($fullNameValue === '' || $emailValue === '' || $password === '') {
+            if ($fullNameValue === '' || $emailValue === '' || $password === '' || $dobValue === '') {
                 $error = 'Please fill in all required fields.';
+            } elseif ($dobNormalized === '') {
+                $error = 'Please enter a valid Date of Birth in DD/MM/YYYY format (e.g. 15/08/2000).';
             } elseif (!filter_var($emailValue, FILTER_VALIDATE_EMAIL)) {
                 $error = 'Please enter a valid email address.';
             } elseif (strlen($password) < 6) {
@@ -89,25 +195,119 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = 'An account with this email already exists.';
                 } else {
                     $hash = password_hash($password, PASSWORD_DEFAULT);
+                    $activationToken = bin2hex(random_bytes(16));
                     $insertStmt = $pdo->prepare(
-                        'INSERT INTO users (full_name, email, phone, password_hash) VALUES (?, ?, ?, ?)'
+                        'INSERT INTO users (full_name, email, phone, dob, postcode, password_hash, is_active, activation_token) VALUES (?, ?, ?, ?, ?, ?, 0, ?)'
                     );
-                    $insertStmt->execute([$fullNameValue, $emailValue, $phoneValue, $hash]);
+                    $insertStmt->execute([$fullNameValue, $emailValue, $phoneValue, $dobNormalized, strtoupper($postcodeValue), $hash, $activationToken]);
 
-                    $_SESSION['user'] = [
-                        'id'        => (int)$pdo->lastInsertId(),
-                        'full_name' => $fullNameValue,
-                        'email'     => $emailValue,
-                        'phone'     => $phoneValue,
+                    $mode = 'activate_sent';
+                    $pendingActivationEmail = $emailValue;
+                    $success = 'Account created! Please open the activation link sent to your email before signing in.';
+                    $demoEmailNotice = [
+                        'title' => 'Activation Email Sent',
+                        'to' => $emailValue,
+                        'link' => buildAuthActionUrl('activate', $activationToken, $redirect),
+                        'linkLabel' => 'Open Activation Link →',
                     ];
-                    header('Location: ' . $redirect);
-                    exit;
                 }
             }
+        } elseif ($postAction === 'resend_activation') {
+            $targetEmail = trim($_POST['email'] ?? '');
+            if ($targetEmail === '' || !filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
+                $error = 'Please enter a valid email address to resend activation.';
+                $mode = 'activate_sent';
+            } else {
+                $stmt = $pdo->prepare('SELECT id, email, is_active FROM users WHERE email = ? LIMIT 1');
+                $stmt->execute([$targetEmail]);
+                $user = $stmt->fetch();
+
+                if (!$user) {
+                    $error = 'No account found with that email address.';
+                    $mode = 'activate_sent';
+                } elseif ((int)$user['is_active'] === 1) {
+                    $success = 'This account is already activated. You can sign in now.';
+                    $emailValue = $user['email'];
+                    $mode = 'login';
+                } else {
+                    $newToken = bin2hex(random_bytes(16));
+                    $pdo->prepare('UPDATE users SET activation_token = ? WHERE id = ?')->execute([$newToken, $user['id']]);
+                    $mode = 'activate_sent';
+                    $pendingActivationEmail = $user['email'];
+                    $success = 'A new activation email has been sent to ' . $user['email'] . '.';
+                    $demoEmailNotice = [
+                        'title' => 'Resent Activation Email',
+                        'to' => $user['email'],
+                        'link' => buildAuthActionUrl('activate', $newToken, $redirect),
+                        'linkLabel' => 'Open Activation Link →',
+                    ];
+                }
+            }
+        } elseif ($postAction === 'forgot') {
+            if ($emailValue === '' || !filter_var($emailValue, FILTER_VALIDATE_EMAIL)) {
+                $error = 'Please enter your registered email address.';
+            } else {
+                $stmt = $pdo->prepare('SELECT id, email FROM users WHERE email = ? LIMIT 1');
+                $stmt->execute([$emailValue]);
+                $user = $stmt->fetch();
+
+                if ($user) {
+                    $resetToken = bin2hex(random_bytes(16));
+                    $expiresAt = date('Y-m-d H:i:s', time() + 3600);
+                    $pdo->prepare('UPDATE users SET reset_token = ?, reset_expires_at = ? WHERE id = ?')
+                        ->execute([$resetToken, $expiresAt, $user['id']]);
+
+                    $demoEmailNotice = [
+                        'title' => 'Password Reset Email',
+                        'to' => $user['email'],
+                        'link' => buildAuthActionUrl('reset', $resetToken, $redirect),
+                        'linkLabel' => 'Reset Password Now →',
+                    ];
+                }
+
+                $success = 'If an account matches that email, a password reset link has been sent.';
+            }
+        } elseif ($postAction === 'reset') {
+            $newPassword = $_POST['new_password'] ?? '';
+            $confirmPassword = $_POST['confirm_password'] ?? '';
+
+            if (!$resetTokenValid) {
+                $error = 'Password reset link is invalid or has expired.';
+            } elseif (strlen($newPassword) < 6) {
+                $error = 'New password must be at least 6 characters.';
+            } elseif ($newPassword !== $confirmPassword) {
+                $error = 'Passwords do not match.';
+            } else {
+                $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+                $pdo->prepare("UPDATE users SET password_hash = ?, reset_token = '', reset_expires_at = '' WHERE reset_token = ?")
+                    ->execute([$newHash, $tokenParam]);
+
+                $success = 'Your password has been reset. Please sign in with your new password.';
+                $mode = 'login';
+            }
+        } elseif ($postAction === 'profile' && !empty($_SESSION['user'])) {
+            $dobNormalized = normalizeDobToIso($dobValue);
+            $postcodeClean = strtoupper(trim($postcodeValue));
+
+            if ($fullNameValue === '' || $phoneValue === '' || $postcodeClean === '' || $dobNormalized === '') {
+                $error = 'Please complete all required contact fields (Full Name, Phone, Postcode, Date of Birth).';
+                $mode = 'profile';
+            } else {
+                $pdo->prepare('UPDATE users SET full_name = ?, phone = ?, dob = ?, postcode = ? WHERE id = ?')
+                    ->execute([$fullNameValue, $phoneValue, $dobNormalized, $postcodeClean, $_SESSION['user']['id']]);
+
+                $_SESSION['user']['full_name'] = $fullNameValue;
+                $_SESSION['user']['phone'] = $phoneValue;
+                $_SESSION['user']['dob'] = $dobNormalized;
+                $_SESSION['user']['postcode'] = $postcodeClean;
+
+                header('Location: ' . $redirect);
+                exit;
+            }
         }
-    } catch (PDOException $e) {
-        $error = 'Database connection error. Please check includes/db.php and ensure database.sql is imported.';
     }
+} catch (PDOException $e) {
+    $error = 'Database connection error. Please check includes/DataConnection.php.';
 }
 
 include __DIR__ . '/templates/login.html.php';

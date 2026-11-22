@@ -1,80 +1,36 @@
 <?php
-// Active vehicle data
-$fleetConfig = [
-    'saloon' => [
-        'key' => 'saloon',
-        'indexStr' => '01 / 04',
-        'tier' => 'FIRST CLASS',
-        'name' => 'Mercedes-Benz S-Class (Saloon)',
-        'rateText' => '£40.00 (20h)',
-        'price' => 40.00,
-        'tagline' => 'The definitive executive saloon',
-        'seats' => '5 Seats',
-        'luggage' => '2 Suitcases',
-        'extraTag' => 'DVLA Verified',
-        'img' => 'https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?q=80&w=800&auto=format&fit=crop'
-    ],
-    'ev' => [
-        'key' => 'ev',
-        'indexStr' => '02 / 04',
-        'tier' => 'ELECTRIC EV',
-        'name' => 'Mercedes-Benz EQS (Luxury EV)',
-        'rateText' => '£45.00 (20h)',
-        'price' => 45.00,
-        'tagline' => 'Silent, whisper-quiet sustainable luxury travel.',
-        'seats' => '5 Seats',
-        'luggage' => '2 Suitcases',
-        'extraTag' => 'Zero emission',
-        'img' => 'https://images.unsplash.com/photo-1536700503339-1e4b06520771?q=80&w=800&auto=format&fit=crop'
-    ],
-    'estate' => [
-        'key' => 'estate',
-        'indexStr' => '03 / 04',
-        'tier' => 'EXECUTIVE TOURING',
-        'name' => 'BMW 5 Series Touring (Estate)',
-        'rateText' => '£50.00 (20h)',
-        'price' => 50.00,
-        'tagline' => 'Generous cargo capacity without compromising refined executive comfort.',
-        'seats' => '5 Seats',
-        'luggage' => '4 Suitcases',
-        'extraTag' => 'Spacious boot',
-        'img' => 'https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?q=80&w=800&auto=format&fit=crop'
-    ],
-    'mpv' => [
-        'key' => 'mpv',
-        'indexStr' => '04 / 04',
-        'tier' => 'GROUP MPV',
-        'name' => 'Mercedes-Benz V-Class (MPV)',
-        'rateText' => '£65.00 (20h)',
-        'price' => 65.00,
-        'tagline' => 'Spacious mobile boardroom configured for group airport transfers.',
-        'seats' => '7 Seats',
-        'luggage' => '7 Suitcases',
-        'extraTag' => 'Conference seating',
-        'img' => 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?q=80&w=800&auto=format&fit=crop'
-    ]
-];
+$hasSchedule = !empty($schedule['valid']);
+$pickupDisplay = $hasSchedule ? $schedule['pickupDisplay'] : ($pickupDate . ' ' . $pickupTime);
+$returnDisplay = $hasSchedule ? $schedule['returnDisplay'] : ($returnDate . ' ' . $returnTime);
+$durationStr = $hasSchedule ? $schedule['durationLabel'] : 'Invalid Schedule';
+$rentalDays = $hasSchedule ? $schedule['days'] : 1;
 
-$activeVehKey = $_GET['veh'] ?? 'saloon';
-if (!isset($fleetConfig[$activeVehKey])) {
-    $activeVehKey = 'saloon';
+$carParam = $carId !== '' ? '&car_id=' . urlencode($carId) : '';
+$addonParam = ($childSeat ? '&addon_child_seat=1' : '') . ($extraDriver ? '&addon_extra_driver=1' : '');
+
+$driverFirstName = trim($_GET['first_name'] ?? 'David');
+$driverLastName = trim($_GET['last_name'] ?? 'Miller');
+
+$timeOptions = [];
+for ($h = 0; $h < 24; $h++) {
+    for ($m = 0; $m < 60; $m += 30) {
+        $timeOptions[] = sprintf('%02d:%02d', $h, $m);
+    }
 }
-$veh = $fleetConfig[$activeVehKey];
-
-$step = (int)($_GET['step'] ?? 1);
-if ($step < 1 || $step > 3) $step = 1;
-
-$pickupStation = $_GET['pickup'] ?? 'London Heathrow Airport (LHR)';
-$pickupTime = $_GET['pickup_time'] ?? '13:43';
-$pickupDate = $_GET['pickup_date'] ?? date('d/m/Y');
-$durationStr = '20 Hours Rental (20h)';
-
-$childSeat = isset($_GET['addon_child_seat']);
-$extraDriver = isset($_GET['addon_extra_driver']);
-
-$totalPrice = $veh['price'];
-if ($childSeat) $totalPrice += 5.00;
-if ($extraDriver) $totalPrice += 10.00;
+$carSizeOptions = [
+    'all' => 'All Sizes',
+    'saloon' => 'Saloon (4 Seats)',
+    'estate' => 'Estate (4 Seats+)',
+    'mpv' => 'MPV (7-8 Seats)',
+    'ev' => 'Electric EV',
+    'vip' => 'VIP Luxury',
+];
+$sortOptions = [
+    'default' => 'Recommended',
+    'price_asc' => 'Price: Low to High',
+    'price_desc' => 'Price: High to Low',
+    'seats_desc' => 'Seats: Most first',
+];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -125,283 +81,522 @@ if ($extraDriver) $totalPrice += 10.00;
   </script>
 
   <!-- External Stylesheet -->
-  <link rel="stylesheet" href="assets/CSS/style.css">
+  <link rel="stylesheet" href="assets/CSS/style.css?v=2">
 </head>
 <body class="bg-[#F4F1EA] text-[#101513] min-h-screen flex flex-col justify-between">
 
   <!-- THE SUITE CONTAINER -->
   <div class="suite-fullscreen-page !relative !inset-auto !z-auto max-w-[1440px] mx-auto p-4 sm:p-6 lg:p-8 w-full">
     
-    <!-- Top Heading Bar -->
+    <!-- Top Heading Bar (Compact) -->
     <div class="suite-checkout-heading">
       <div>
-        <a href="hero-ev.php" class="suite-back-link">
+        <a href="index.php" class="suite-back-link">
           <span>←</span>
-          <span>Modify route or dates</span>
+          <span>Back to Home</span>
         </a>
-        <p class="suite-kicker">STEP <?= $step ?> OF 3 · <?= $step === 1 ? 'FLEET SELECTION' : ($step === 2 ? 'DRIVER & LICENCE' : 'SECURE PAYMENT') ?></p>
-        <h2 class="suite-title"><?= $step === 1 ? 'Choose your vehicle.' : ($step === 2 ? 'Driver Details & Verification' : 'Confirm & Secure Payment') ?></h2>
+        <?php
+          if ($step === 1) {
+              $pageHeading = 'Choose your vehicle.';
+          } elseif ($step === 2) {
+              $pageHeading = ($service === 'chauffeur') ? 'Chauffeur Trip Details' : 'Pick-up & Return';
+          } else {
+              $pageHeading = 'Confirm & Pay';
+          }
+        ?>
+        <h2 class="suite-title"><?= htmlspecialchars($pageHeading) ?></h2>
       </div>
 
-      <div class="flex items-center gap-6">
-        <div class="suite-journey-summary hidden md:flex">
-          <div class="suite-summary-time !border-l-0 !pl-0">
-            <div class="flex items-center">
-              <small>Pick-up</small>
-              <span class="text-[9px] font-mono font-semibold text-[#173d31] bg-[#173d31]/10 px-1.5 py-0.5 rounded ml-2"><?= htmlspecialchars($durationStr) ?></span>
-            </div>
-            <strong><?= htmlspecialchars($pickupTime) ?></strong>
+      <div class="hidden md:flex items-center bg-white border border-black/10 rounded-xl px-4 py-2.5 gap-4 shadow-2xs text-xs">
+        <div>
+          <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400">Service</span>
+          <strong class="font-bold text-slate-900"><?= htmlspecialchars($serviceLabel) ?></strong>
+        </div>
+
+        <span class="h-6 w-px bg-slate-200" aria-hidden="true"></span>
+
+        <div>
+          <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400">Schedule</span>
+          <div class="flex items-center gap-2">
+            <strong class="font-mono text-slate-900"><?= htmlspecialchars($pickupDisplay) ?> → <?= htmlspecialchars($returnDisplay) ?></strong>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-mono text-[11px] font-bold">
+              <?= htmlspecialchars($durationStr) ?>
+            </span>
           </div>
         </div>
+
+        <?php if (!empty($carSize) && $carSize !== 'all'): ?>
+          <span class="h-6 w-px bg-slate-200" aria-hidden="true"></span>
+          <div>
+            <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400">Size</span>
+            <strong class="font-bold text-slate-900 uppercase"><?= htmlspecialchars($carSize) ?></strong>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($step === 1): ?>
+          <span class="h-6 w-px bg-slate-200" aria-hidden="true"></span>
+          <div class="text-right">
+            <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400">Vehicles</span>
+            <strong class="font-mono font-bold text-emerald-700"><?= count($availableVehicles) ?> Available</strong>
+          </div>
+        <?php endif; ?>
       </div>
     </div>
 
     <!-- Stepper Navigation Pills Bar -->
     <div class="suite-stepper-bar">
       <div class="flex items-center gap-3 sm:gap-6">
-        <a href="booking.php?step=1&veh=<?= urlencode($activeVehKey) ?>" class="suite-step-pill <?= $step === 1 ? 'active' : '' ?>">
+        <a href="booking.php?step=1&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam) ?>" class="suite-step-pill <?= $step === 1 ? 'active' : '' ?>">
           <span class="suite-step-num">1</span>
           <span class="suite-step-name">1. Choose Vehicle</span>
         </a>
         <span class="text-slate-300 text-xs">→</span>
-        <a href="booking.php?step=2&veh=<?= urlencode($activeVehKey) ?>" class="suite-step-pill <?= $step === 2 ? 'active' : ($step < 2 ? 'locked' : '') ?>">
-          <span class="suite-step-num">2</span>
-          <span class="suite-step-name">2. Driver & Licence</span>
-        </a>
+        <?php if ($step >= 2 && $selectedVehicle): ?>
+          <a href="booking.php?step=2&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam) ?>" class="suite-step-pill <?= $step === 2 ? 'active' : '' ?>">
+            <span class="suite-step-num">2</span>
+            <span class="suite-step-name">2. Pick-up &amp; Return</span>
+          </a>
+        <?php else: ?>
+          <span class="suite-step-pill locked pointer-events-none select-none">
+            <span class="suite-step-num">2</span>
+            <span class="suite-step-name">2. Pick-up &amp; Return</span>
+          </span>
+        <?php endif; ?>
         <span class="text-slate-300 text-xs">→</span>
-        <a href="booking.php?step=3&veh=<?= urlencode($activeVehKey) ?>" class="suite-step-pill <?= $step === 3 ? 'active' : ($step < 3 ? 'locked' : '') ?>">
-          <span class="suite-step-num">3</span>
-          <span class="suite-step-name">3. Secure Payment</span>
-        </a>
+        <?php if ($step >= 3 && $selectedVehicle): ?>
+          <a href="booking.php?step=3&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam . $addonParam) ?>" class="suite-step-pill active">
+            <span class="suite-step-num">3</span>
+            <span class="suite-step-name">3. Payment</span>
+          </a>
+        <?php else: ?>
+          <span class="suite-step-pill locked pointer-events-none select-none">
+            <span class="suite-step-num">3</span>
+            <span class="suite-step-name">3. Payment</span>
+          </span>
+        <?php endif; ?>
       </div>
     </div>
 
     <?php if ($step === 1): ?>
       <!-- ========================================================
-           STEP 1: VEHICLE & EXTRAS SELECTION
+           STEP 1: AVAILABLE VEHICLES GRID (CARD LAYOUT)
            ======================================================== -->
-      <div id="checkoutStep1" class="suite-step-grid">
-        
-        <!-- Left Column: Vehicle Showcase -->
-        <section class="suite-showcase">
-          <div class="suite-car-image-container" style="background-image: url('<?= htmlspecialchars($veh['img']) ?>');">
-            <div class="suite-car-shade"></div>
-            
-            <div class="suite-car-topline">
-              <span class="suite-live-badge">
-                <i class="suite-live-dot"></i> CONFIRMED AVAILABLE
-              </span>
-              <span><?= htmlspecialchars($veh['indexStr']) ?></span>
-            </div>
+      <section id="checkoutStep1" class="mt-6 sm:mt-8 space-y-6">
 
-            <div class="suite-car-caption">
-              <p class="suite-car-kicker"><?= htmlspecialchars($veh['tier']) ?></p>
-              <h3 class="suite-car-title"><?= htmlspecialchars($veh['name']) ?></h3>
-              <span class="suite-car-tagline"><?= htmlspecialchars($veh['tagline']) ?></span>
-            </div>
-          </div>
+        <!-- Inline Search, Filter & Sort Bar (Keep user on results page) -->
+        <form id="bookingInlineFilterForm" action="booking.php" method="GET" class="bg-white rounded-2xl border border-black/10 p-4 shadow-sm">
+          <input type="hidden" name="step" value="1">
+          <input type="hidden" name="pickup" value="<?= htmlspecialchars($pickupStation) ?>">
+          <input type="hidden" name="return_location" value="<?= htmlspecialchars($returnLocation) ?>">
 
-          <!-- Bottom Spec Strip -->
-          <div class="suite-spec-strip">
-            <div class="suite-spec-item">
-              <div>
-                <small>Capacity</small>
-                <span><?= htmlspecialchars($veh['seats']) ?></span>
-              </div>
-            </div>
-            <div class="suite-spec-item">
-              <div>
-                <small>Luggage</small>
-                <span><?= htmlspecialchars($veh['luggage']) ?></span>
-              </div>
-            </div>
-            <div class="suite-spec-item">
-              <div>
-                <small>Insurance</small>
-                <span><?= htmlspecialchars($veh['extraTag']) ?></span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Right Column: Select Vehicle Category + Add-ons + CTA -->
-        <section class="suite-fleet-panel flex flex-col justify-between">
-          <div>
-            <div class="suite-panel-header">
-              <span>SELECT VEHICLE CATEGORY</span>
-              <span>RATE (20H)</span>
-            </div>
-
-            <!-- Vehicle Category Options -->
-            <div class="suite-fleet-list">
-              <?php foreach ($fleetConfig as $k => $c): ?>
-                <?php $isSelected = ($k === $activeVehKey); ?>
-                <a 
-                  href="booking.php?step=1&veh=<?= urlencode($k) ?><?= $childSeat ? '&addon_child_seat=1' : '' ?><?= $extraDriver ? '&addon_extra_driver=1' : '' ?>" 
-                  class="suite-fleet-option <?= $isSelected ? 'selected' : '' ?> block"
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+            <!-- Pick-up Date & Time -->
+            <div class="lg:col-span-3">
+              <label class="block text-[11px] font-mono uppercase tracking-wider text-slate-500 mb-1">Pick-up</label>
+              <div class="flex gap-1.5">
+                <input
+                  type="date"
+                  name="pickup_date"
+                  id="inlinePickupDate"
+                  min="<?= date('Y-m-d') ?>"
+                  value="<?= htmlspecialchars($pickupDate) ?>"
+                  class="w-full min-w-0 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700"
                 >
-                  <div class="flex items-center justify-between w-full">
-                    <div class="flex items-center gap-3">
-                      <span class="suite-radio-dot"><?= $isSelected ? '<i></i>' : '' ?></span>
-                      <span>
-                        <strong class="block text-slate-900"><?= htmlspecialchars($c['name']) ?></strong>
-                        <small class="block text-slate-500"><?= htmlspecialchars($c['seats']) ?> · <?= htmlspecialchars($c['extraTag']) ?></small>
+                <select
+                  name="pickup_time"
+                  id="inlinePickupTime"
+                  class="w-24 shrink-0 px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700 cursor-pointer"
+                >
+                  <?php foreach ($timeOptions as $tOpt): ?>
+                    <option value="<?= $tOpt ?>" <?= $pickupTime === $tOpt ? 'selected' : '' ?>><?= $tOpt ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+            </div>
+
+            <!-- Return Date & Time -->
+            <div class="lg:col-span-3">
+              <label class="block text-[11px] font-mono uppercase tracking-wider text-slate-500 mb-1">Return</label>
+              <div class="flex gap-1.5">
+                <input
+                  type="date"
+                  name="return_date"
+                  id="inlineReturnDate"
+                  min="<?= date('Y-m-d') ?>"
+                  value="<?= htmlspecialchars($returnDate) ?>"
+                  class="w-full min-w-0 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700"
+                >
+                <select
+                  name="return_time"
+                  id="inlineReturnTime"
+                  class="w-24 shrink-0 px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700 cursor-pointer"
+                >
+                  <?php foreach ($timeOptions as $tOpt): ?>
+                    <option value="<?= $tOpt ?>" <?= $returnTime === $tOpt ? 'selected' : '' ?>><?= $tOpt ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+            </div>
+
+            <!-- Car Size Filter -->
+            <div class="lg:col-span-2">
+              <label for="inlineCarSize" class="block text-[11px] font-mono uppercase tracking-wider text-slate-500 mb-1">Car Size</label>
+              <select
+                name="car_size"
+                id="inlineCarSize"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700 cursor-pointer"
+              >
+                <?php foreach ($carSizeOptions as $val => $label): ?>
+                  <option value="<?= $val ?>" <?= $carSize === $val ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+
+            <!-- Sort Order -->
+            <div class="lg:col-span-2">
+              <label for="inlineSort" class="block text-[11px] font-mono uppercase tracking-wider text-slate-500 mb-1">Sort by</label>
+              <select
+                name="sort"
+                id="inlineSort"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700 cursor-pointer"
+              >
+                <?php foreach ($sortOptions as $val => $label): ?>
+                  <option value="<?= $val ?>" <?= $sort === $val ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+
+            <!-- Update CTA -->
+            <div class="lg:col-span-2">
+              <button
+                type="submit"
+                id="btnInlineUpdateSearch"
+                class="w-full h-[34px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+              >
+                Update Results
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <?php if (!$hasSchedule): ?>
+          <div class="bg-white rounded-2xl border border-red-200 p-10 text-center space-y-4 shadow-sm">
+            <p class="text-lg font-serif text-slate-900">Invalid rental schedule</p>
+            <p class="text-sm text-slate-600"><?= htmlspecialchars($schedule['error'] ?? 'Please select a valid pick-up and return time.') ?></p>
+            <a href="hero-ev.php" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 transition">
+              ← Back to Search Form
+            </a>
+          </div>
+
+        <?php elseif (empty($availableVehicles)): ?>
+          <div class="bg-white rounded-2xl border border-black/10 p-8 sm:p-10 text-center space-y-5 shadow-sm">
+            <div class="space-y-2">
+              <p class="text-lg font-serif text-slate-900">No vehicles available for this schedule</p>
+              <p class="text-sm text-slate-600">All vehicles are currently booked during <?= htmlspecialchars($pickupDisplay) ?> → <?= htmlspecialchars($returnDisplay) ?>.</p>
+            </div>
+
+            <?php if (!empty($alternativeSchedules)): ?>
+              <div class="max-w-2xl mx-auto pt-2 text-left space-y-3">
+                <p class="text-xs font-mono font-bold uppercase tracking-wider text-emerald-800 text-center">
+                  Alternative Nearby Times Available — Choose another time:
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <?php foreach ($alternativeSchedules as $alt): ?>
+                    <?php
+                      $altUrl = 'booking.php?' . http_build_query([
+                          'step' => 1,
+                          'service' => $service,
+                          'chauffeur_type' => $chauffeurType,
+                          'pickup' => $pickupStation,
+                          'return_location' => $returnLocation,
+                          'pickup_date' => $alt['pickup_date'],
+                          'pickup_time' => $alt['pickup_time'],
+                          'return_date' => $alt['return_date'],
+                          'return_time' => $alt['return_time'],
+                          'car_size' => $carSize,
+                      ]);
+                    ?>
+                    <a href="<?= htmlspecialchars($altUrl) ?>" class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/70 hover:border-emerald-600 transition flex items-center justify-between gap-3">
+                      <div class="text-xs">
+                        <strong class="block font-mono text-slate-900"><?= htmlspecialchars($alt['pickupDisplay']) ?> → <?= htmlspecialchars($alt['returnDisplay']) ?></strong>
+                        <span class="text-emerald-800 font-semibold"><?= (int)$alt['availableCount'] ?> vehicle(s) available</span>
+                      </div>
+                      <span class="text-xs font-bold text-emerald-800 shrink-0">Select →</span>
+                    </a>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            <?php endif; ?>
+
+            <div class="pt-1">
+              <a href="hero-ev.php" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 transition">
+                ← Modify Pick-up / Return Dates
+              </a>
+            </div>
+          </div>
+
+        <?php else: ?>
+          <!-- 4-Column Car Card Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <?php foreach ($availableVehicles as $car): ?>
+              <?php
+                $cardPrice = calculateRentalPrice($car, $rentalDays);
+                $detailUrl = 'car-detail.php?car_id=' . urlencode($car['id']) . '&' . $scheduleQueryParams;
+                $selectUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $scheduleQueryParams;
+              ?>
+              <article class="bg-white rounded-2xl border border-black/10 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+                <a href="<?= htmlspecialchars($detailUrl) ?>" class="block group cursor-pointer">
+                  <!-- Car Image -->
+                  <div class="relative aspect-[16/10] bg-slate-100 overflow-hidden">
+                    <img
+                      src="<?= htmlspecialchars($car['image']) ?>"
+                      alt="<?= htmlspecialchars($car['name']) ?>"
+                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      loading="lazy"
+                    >
+                    <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-xs text-white text-[10px] font-mono font-bold">
+                      AVAILABLE
+                    </span>
+                  </div>
+
+                  <!-- Car Info -->
+                  <div class="p-4 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="text-base font-extrabold text-slate-900 group-hover:text-emerald-800 transition-colors leading-snug">
+                        <?= htmlspecialchars($car['name']) ?>
+                      </h3>
+                      <span class="text-[10px] font-mono uppercase tracking-wider text-slate-500 shrink-0 pt-1">
+                        <?= htmlspecialchars($car['category']) ?>
                       </span>
                     </div>
-                    <b class="text-slate-900 font-mono"><?= htmlspecialchars($c['rateText']) ?></b>
+
+                    <div class="flex items-center gap-3 text-xs text-slate-600 font-medium">
+                      <span><?= (int)$car['seats'] ?> Seats</span>
+                      <span class="text-slate-300">·</span>
+                      <span><?= htmlspecialchars($car['classCode']) ?></span>
+                    </div>
                   </div>
                 </a>
-              <?php endforeach; ?>
-            </div>
 
-            <!-- Included Amenities -->
-            <div class="suite-amenities">
-              <p>Included with Self-Drive Rental</p>
-              <div class="suite-amenity-item">
-                <span class="tick">✓</span>
-                <span>Unlimited UK mileage included</span>
-              </div>
-              <div class="suite-amenity-item">
-                <span class="tick">✓</span>
-                <span>24/7 Roadside breakdown recovery</span>
-              </div>
-              <div class="suite-amenity-item">
-                <span class="tick">✓</span>
-                <span>DVLA licence check included</span>
-              </div>
-            </div>
+                <!-- Card Footer: Price & Select CTA -->
+                <div class="px-4 py-3.5 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-baseline gap-1">
+                      <strong class="text-lg font-mono font-extrabold text-emerald-700">£<?= number_format((float)$car['grossPrice'], 0) ?></strong>
+                      <span class="text-[11px] text-slate-500 font-medium">/day</span>
+                    </div>
+                    <?php if ($rentalDays > 1): ?>
+                      <span class="text-[10px] font-mono text-slate-500 block">
+                        Est. £<?= number_format($cardPrice['baseFare'], 2) ?> (<?= $rentalDays ?>d)
+                      </span>
+                    <?php endif; ?>
+                  </div>
 
-            <!-- Optional Add-ons Form -->
-            <form action="booking.php" method="GET" class="mt-4 pt-3 border-t border-black/10">
-              <input type="hidden" name="step" value="2">
-              <input type="hidden" name="veh" value="<?= htmlspecialchars($activeVehKey) ?>">
-              <input type="hidden" name="pickup" value="<?= htmlspecialchars($pickupStation) ?>">
-
-              <p class="text-[11px] font-bold uppercase tracking-wider text-[#101513] mb-2 font-mono">Optional Add-ons</p>
-              <div class="space-y-1.5">
-                <label class="flex items-center justify-between p-2.5 rounded-lg bg-[#f4f1ea] border border-black/10 cursor-pointer text-xs select-none">
-                  <span class="flex items-center gap-2">
-                    <input type="checkbox" name="addon_child_seat" value="1" <?= $childSeat ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
-                    <span class="font-medium text-slate-800">Child Safety Seat (Group 0+/1/2)</span>
-                  </span>
-                  <span class="font-bold text-slate-900">+£5.00/d</span>
-                </label>
-                <label class="flex items-center justify-between p-2.5 rounded-lg bg-[#f4f1ea] border border-black/10 cursor-pointer text-xs select-none">
-                  <span class="flex items-center gap-2">
-                    <input type="checkbox" name="addon_extra_driver" value="1" <?= $extraDriver ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
-                    <span class="font-medium text-slate-800">Additional Authorized Driver</span>
-                  </span>
-                  <span class="font-bold text-slate-900">+£10.00/d</span>
-                </label>
-              </div>
-
-              <!-- Step 1 Bottom Action Row -->
-              <div class="pt-5 mt-5 border-t border-black/10 flex items-center justify-between gap-4">
-                <div>
-                  <small class="text-[11px] text-slate-500 uppercase block font-mono">Estimated Total (Incl. VAT)</small>
-                  <strong class="text-xl font-mono text-[#101513] font-bold">£<?= number_format($totalPrice, 2) ?></strong>
+                  <a
+                    href="<?= htmlspecialchars($selectUrl) ?>"
+                    class="px-4 py-2 rounded-xl bg-[#0B1210] hover:bg-emerald-800 text-white text-xs font-bold transition-colors whitespace-nowrap"
+                  >
+                    Select Car →
+                  </a>
                 </div>
-                <button type="submit" class="suite-cta-btn px-6 py-3.5 rounded-xl font-bold flex items-center gap-2 cursor-pointer">
-                  <span>Continue to Driver & Licence</span>
-                  <span>→</span>
-                </button>
-              </div>
-            </form>
-
+              </article>
+            <?php endforeach; ?>
           </div>
-        </section>
+        <?php endif; ?>
 
-      </div>
+      </section>
 
-    <?php elseif ($step === 2): ?>
+    <?php elseif ($step === 2 && $selectedVehicle): ?>
       <!-- ========================================================
            STEP 2: DRIVER & LICENCE DETAILS
            ======================================================== -->
       <div id="checkoutStep2" class="suite-step-grid">
-        <!-- Left: Selected Vehicle Recap -->
-        <section class="bg-[#141a18] text-white p-6 sm:p-8 flex flex-col justify-between rounded-xl">
-          <div class="space-y-6">
-            <div class="flex items-center justify-between border-b border-white/10 pb-4">
-              <span class="text-xs font-mono tracking-widest text-emerald-400 uppercase">SELECTED VEHICLE</span>
-              <a href="booking.php?step=1&veh=<?= urlencode($activeVehKey) ?>" class="text-xs text-slate-400 hover:text-white underline cursor-pointer">Change Vehicle</a>
-            </div>
-
-            <div class="space-y-3">
-              <div class="w-full h-44 rounded-xl bg-cover bg-center border border-white/10 relative overflow-hidden" style="background-image: url('<?= htmlspecialchars($veh['img']) ?>');">
-                <span class="absolute top-2.5 left-2.5 bg-black/70 text-emerald-400 text-[10px] font-mono font-bold px-2 py-0.5 rounded">CONFIRMED ALLOCATION</span>
-              </div>
-              <h3 class="text-xl font-serif text-white"><?= htmlspecialchars($veh['name']) ?></h3>
-              <p class="text-xs text-slate-400"><?= htmlspecialchars($veh['seats']) ?> · <?= htmlspecialchars($veh['luggage']) ?> · Unlimited Mileage</p>
-            </div>
-
-            <div class="bg-black/40 rounded-xl p-4 space-y-3 border border-white/10 text-xs">
-              <div class="flex justify-between border-b border-white/10 pb-2">
-                <span class="text-slate-400">Pick-up Station</span>
-                <strong class="text-white text-right"><?= htmlspecialchars($pickupStation) ?></strong>
-              </div>
-              <div class="flex justify-between border-b border-white/10 pb-2">
-                <span class="text-slate-400">Rental Duration</span>
-                <strong class="text-emerald-400 font-mono"><?= htmlspecialchars($durationStr) ?></strong>
-              </div>
-            </div>
+        <!-- Left: Selected Vehicle Recap (70% Image / 30% Summary) -->
+        <section class="bg-[#141a18] text-white flex flex-col overflow-hidden min-h-[480px]">
+          <!-- 70%: Vehicle Image -->
+          <div class="relative w-full h-[320px] lg:h-[70%] bg-cover bg-center border-b border-white/10" style="background-image: url('<?= htmlspecialchars($selectedVehicle['image']) ?>');">
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141a18]/70 via-transparent to-transparent"></div>
+            <span class="absolute top-4 left-4 bg-black/70 text-emerald-400 text-[10px] font-mono font-bold px-2.5 py-1 rounded">CONFIRMED ALLOCATION</span>
           </div>
 
-          <div class="pt-6 border-t border-white/10 text-xs text-slate-400 space-y-1">
-            <p class="flex items-center gap-2"><span class="text-emerald-400">✓</span> DVLA Licence Check is required before hand-over.</p>
-            <p class="flex items-center gap-2"><span class="text-emerald-400">✓</span> 100% Secure & encrypted upload.</p>
+          <!-- 30%: Compact Vehicle Details -->
+          <div class="p-6 lg:h-[30%] flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <p class="text-[10px] font-mono uppercase tracking-widest text-emerald-400 mb-1">
+                  <?= htmlspecialchars($selectedVehicle['classCode']) ?> · <?= htmlspecialchars($selectedVehicle['category']) ?>
+                </p>
+                <h3 class="text-xl sm:text-2xl font-serif text-white leading-snug"><?= htmlspecialchars($selectedVehicle['name']) ?></h3>
+              </div>
+              <div class="text-right shrink-0">
+                <strong class="text-xl font-mono font-bold text-emerald-400">£<?= number_format((float)$selectedVehicle['grossPrice'], 0) ?></strong>
+                <span class="block text-[10px] text-slate-400">/day</span>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+              <span><?= (int)$selectedVehicle['seats'] ?> Seats ·Unlimited Mileage</span>
+            </div>
           </div>
         </section>
 
-        <!-- Right: Driver Details Form -->
-        <section class="suite-concierge-panel overflow-y-auto">
-          <form action="booking.php" method="GET">
-            <input type="hidden" name="step" value="3">
-            <input type="hidden" name="veh" value="<?= htmlspecialchars($activeVehKey) ?>">
-            <input type="hidden" name="pickup" value="<?= htmlspecialchars($pickupStation) ?>">
+        <!-- Right: Pick-up & Return Location + Add-ons Form -->
+        <section class="suite-concierge-panel flex flex-col justify-between">
+          <form action="booking.php" method="GET" class="h-full flex flex-col justify-between gap-6">
+            <div>
+              <input type="hidden" name="step" value="3">
+              <input type="hidden" name="service" value="<?= htmlspecialchars($service) ?>">
+              <input type="hidden" name="chauffeur_type" value="<?= htmlspecialchars($chauffeurType) ?>">
+              <input type="hidden" name="car_id" value="<?= htmlspecialchars($selectedVehicle['id']) ?>">
+              <input type="hidden" name="car_size" value="<?= htmlspecialchars($carSize) ?>">
+              <input type="hidden" name="pickup_date" value="<?= htmlspecialchars($pickupDate) ?>">
+              <input type="hidden" name="pickup_time" value="<?= htmlspecialchars($pickupTime) ?>">
+              <input type="hidden" name="return_date" value="<?= htmlspecialchars($returnDate) ?>">
+              <input type="hidden" name="return_time" value="<?= htmlspecialchars($returnTime) ?>">
 
-            <div class="suite-panel-header">
-              <span>DRIVER DETAILS & LICENCE CHECK</span>
-              <span class="text-[9px] text-[#7a807c] font-mono">STEP 2 OF 3</span>
-            </div>
-
-            <div class="suite-input-grid-2">
-              <div class="suite-field">
-                <label class="suite-field-label">First Name *</label>
-                <input name="first_name" type="text" placeholder="Driver's first name" class="suite-underline-input" required value="David">
+              <div class="flex items-center justify-between bg-[#141a18] text-white px-4 py-3 mb-5">
+                <span class="text-xs sm:text-sm font-bold tracking-wider uppercase"><?= htmlspecialchars($serviceLabel) ?></span>
+                <span class="text-xs font-mono font-bold text-emerald-400">STEP 2 OF 3</span>
               </div>
-              <div class="suite-field">
-                <label class="suite-field-label">Last Name *</label>
-                <input name="last_name" type="text" placeholder="Driver's surname" class="suite-underline-input" required value="Miller">
-              </div>
-            </div>
 
-            <div class="suite-input-grid-2 mt-4">
-              <div class="suite-field">
-                <label class="suite-field-label">Mobile (For Collection SMS) *</label>
-                <input name="phone" type="tel" placeholder="07700 900 123" class="suite-underline-input" required value="07700900123">
-              </div>
-              <div class="suite-field">
-                <label class="suite-field-label">Email for Booking Receipt *</label>
-                <input name="email" type="email" placeholder="name@example.co.uk" class="suite-underline-input" required value="david.miller@london.co.uk">
-              </div>
-            </div>
+              <?php if (!empty($ageError)): ?>
+                <div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm font-semibold text-red-700">
+                  <?= htmlspecialchars($ageError) ?>
+                </div>
+              <?php endif; ?>
 
-            <div class="suite-field mt-4">
-              <label class="suite-field-label">Billing Postcode / Address *</label>
-              <input name="address" type="text" placeholder="e.g. 10 Downing Street, London SW1A 2AA" class="suite-underline-input" required value="10 Mayfair, London W1J 8DX">
-            </div>
+              <?php if ($service === 'self_drive'): ?>
+                <div class="space-y-5">
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Pick-up Location *</label>
+                    <input name="pickup" type="text" placeholder="Enter pick-up address or station" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900 placeholder:text-slate-400" required value="<?= htmlspecialchars($pickupStation) ?>">
+                  </div>
 
-            <div class="suite-field mt-4">
-              <label class="suite-field-label">Driving Licence Number</label>
-              <input name="licence_no" type="text" placeholder="e.g. SMITH850123AB9CD" class="suite-underline-input uppercase font-mono text-xs" value="MILLE901234DM890">
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Return Location <span class="text-slate-400 font-normal">(Optional)</span></label>
+                    <input name="return_location" type="text" placeholder="Same as pick-up location if left blank" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900 placeholder:text-slate-400" value="<?= htmlspecialchars($returnLocation) ?>">
+                  </div>
+                </div>
+
+                <!-- Optional Add-ons (Self-Drive) -->
+                <div class="mt-6 pt-5 border-t border-black/10">
+                  <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Optional Add-ons</p>
+                  <div class="space-y-2.5">
+                    <label class="flex items-center justify-between p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 cursor-pointer text-sm select-none transition">
+                      <span class="flex items-center gap-3">
+                        <input type="checkbox" name="addon_child_seat" value="1" <?= $childSeat ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
+                        <span class="font-semibold text-slate-800">Child Safety Seat (Group 0+/1/2)</span>
+                      </span>
+                      <span class="font-bold text-slate-900 font-mono">+£5.00/d</span>
+                    </label>
+                    <label class="flex items-center justify-between p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 cursor-pointer text-sm select-none transition">
+                      <span class="flex items-center gap-3">
+                        <input type="checkbox" name="addon_extra_driver" value="1" <?= $extraDriver ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
+                        <span class="font-semibold text-slate-800">Additional Authorized Driver</span>
+                      </span>
+                      <span class="font-bold text-slate-900 font-mono">+£10.00/d</span>
+                    </label>
+                  </div>
+                </div>
+
+              <?php elseif ($chauffeurType === 'airport'): ?>
+                <div class="space-y-4">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="suite-field">
+                      <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Arrival Airport *</label>
+                      <select name="airport" required class="suite-underline-input !text-base !py-2.5 font-medium text-slate-900 bg-transparent">
+                        <?php foreach (['Heathrow Airport (LHR)', 'Gatwick Airport (LGW)', 'City Airport (LCY)', 'Stansted Airport (STN)', 'Luton Airport (LTN)'] as $ap): ?>
+                          <option value="<?= htmlspecialchars($ap) ?>" <?= $airport === $ap ? 'selected' : '' ?>><?= htmlspecialchars($ap) ?></option>
+                        <?php endforeach; ?>
+                      </select>
+                    </div>
+                    <div class="suite-field">
+                      <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Terminal *</label>
+                      <select name="terminal" required class="suite-underline-input !text-base !py-2.5 font-medium text-slate-900 bg-transparent">
+                        <?php foreach (['Terminal 2', 'Terminal 3', 'Terminal 4', 'Terminal 5', 'North Terminal', 'South Terminal', 'Main Terminal'] as $tm): ?>
+                          <option value="<?= htmlspecialchars($tm) ?>" <?= $terminal === $tm ? 'selected' : '' ?>><?= htmlspecialchars($tm) ?></option>
+                        <?php endforeach; ?>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Gate *</label>
+                    <input name="gate" type="text" required placeholder="e.g. Gate 3 / Arrivals Gate A" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($gate) ?>">
+                  </div>
+
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Drop-off Destination *</label>
+                    <input name="return_location" type="text" required placeholder="Hotel, postcode or London address..." class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                  </div>
+
+                  <label class="flex items-center justify-between p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 cursor-pointer text-sm select-none transition">
+                    <span class="flex items-center gap-3">
+                      <input type="checkbox" name="meet_greet" value="1" <?= ($meetGreet || !isset($_GET['step']) || $_GET['step'] === '2') ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
+                      <span class="font-semibold text-slate-800">Meet &amp; Greet in Arrivals</span>
+                    </span>
+                    <span class="font-bold text-slate-900 font-mono">+£15.00</span>
+                  </label>
+                </div>
+
+              <?php elseif ($chauffeurType === 'hotel'): ?>
+                <div class="space-y-4">
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Hotel Name *</label>
+                    <input name="hotel_name" type="text" required placeholder="e.g. The Savoy, The Ritz, Claridge's..." class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($hotelName) ?>">
+                  </div>
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Pick-up Address *</label>
+                    <input name="pickup" type="text" required placeholder="Hotel entrance or meeting point" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($pickupStation) ?>">
+                  </div>
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Drop-off Destination *</label>
+                    <input name="return_location" type="text" required placeholder="City destination or airport" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                  </div>
+                </div>
+
+              <?php elseif ($chauffeurType === 'daily'): ?>
+                <div class="space-y-4">
+                  <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-900">
+                    <strong>8-Hour Chauffeur Block:</strong> As-directed executive chauffeur at your disposal.
+                  </div>
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Pick-up Location *</label>
+                    <input name="pickup" type="text" required placeholder="Address, hotel or headquarters" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($pickupStation) ?>">
+                  </div>
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Drop-off <span class="text-slate-400 font-normal">(Optional)</span></label>
+                    <input name="return_location" type="text" placeholder="Leave blank for as-directed service" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                  </div>
+                </div>
+
+              <?php else: /* long_journey */ ?>
+                <div class="space-y-4">
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Pick-up City / Address *</label>
+                    <input name="pickup" type="text" required placeholder="e.g. Central London, Heathrow..." class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($pickupStation) ?>">
+                  </div>
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Destination City *</label>
+                    <input name="return_location" type="text" required placeholder="e.g. Oxford, Manchester, Edinburgh..." class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                  </div>
+                  <div class="suite-field">
+                    <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Trip Type</label>
+                    <select name="trip_type" class="suite-underline-input !text-base !py-2.5 font-medium text-slate-900 bg-transparent">
+                      <option value="one_way" <?= $tripType === 'one_way' ? 'selected' : '' ?>>One-Way</option>
+                      <option value="round_trip" <?= $tripType === 'round_trip' ? 'selected' : '' ?>>Round Trip (×1.8)</option>
+                    </select>
+                  </div>
+                </div>
+              <?php endif; ?>
             </div>
 
             <!-- Step 2 Navigation Buttons -->
-            <div class="pt-5 mt-5 border-t border-black/10 flex items-center justify-between gap-3">
-              <a href="booking.php?step=1&veh=<?= urlencode($activeVehKey) ?>" class="px-4 py-3 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-100 transition cursor-pointer">
-                ← Back to Vehicle
+            <div class="pt-5 border-t border-black/10 flex items-center gap-3">
+              <a href="booking.php?step=1&amp;<?= htmlspecialchars($scheduleQueryParams) ?>" class="h-12 px-5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 transition whitespace-nowrap shrink-0 cursor-pointer">
+                ← Back to Vehicles
               </a>
-              <button type="submit" class="suite-cta-btn px-6 py-3.5 rounded-xl font-bold flex items-center gap-2">
+              <button type="submit" class="suite-cta-btn flex-1 h-12 !mt-0 px-6 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer">
                 <span>Continue to Payment</span>
                 <span>→</span>
               </button>
@@ -410,95 +605,164 @@ if ($extraDriver) $totalPrice += 10.00;
         </section>
       </div>
 
-    <?php elseif ($step === 3): ?>
+    <?php elseif ($step === 3 && $selectedVehicle && $pricing): ?>
       <!-- ========================================================
            STEP 3: SECURE PAYMENT & FINAL CONFIRMATION
            ======================================================== -->
       <div id="checkoutStep3" class="suite-step-grid">
-        <!-- Left: Order Manifest -->
-        <section class="bg-[#141a18] text-white p-6 sm:p-8 flex flex-col justify-between rounded-xl">
+        <!-- Left: Order Manifest (Synchronized with Step 2 style) -->
+        <section class="bg-[#141a18] text-white p-6 sm:p-8 flex flex-col justify-between">
           <div class="space-y-6">
             <div class="flex items-center justify-between border-b border-white/10 pb-4">
-              <span class="text-xs font-mono tracking-widest text-emerald-400 uppercase">ORDER MANIFEST</span>
-              <span class="text-[10px] font-mono bg-emerald-900/60 text-emerald-300 border border-emerald-600/40 px-2 py-0.5 rounded">READY TO LOCK</span>
+              <span class="text-xs sm:text-sm font-mono font-bold tracking-widest text-emerald-400 uppercase">ORDER SUMMARY</span>
+              <span class="text-xs font-mono text-slate-300"><?= htmlspecialchars($serviceLabel) ?></span>
             </div>
 
-            <div class="space-y-2">
-              <h3 class="text-xl font-serif text-white"><?= htmlspecialchars($veh['name']) ?></h3>
-              <p class="text-xs text-slate-400">Unlimited UK Mileage · Self-Drive Portal</p>
+            <div class="space-y-1.5">
+              <h3 class="text-2xl sm:text-3xl font-serif text-white"><?= htmlspecialchars($selectedVehicle['name']) ?></h3>
+              <p class="text-sm text-slate-400"><?= (int)$selectedVehicle['seats'] ?> Seats · Unlimited Mileage</p>
             </div>
 
-            <div class="bg-black/40 rounded-xl p-4 space-y-2.5 border border-white/10 text-xs">
-              <div class="flex justify-between border-b border-white/10 pb-2">
-                <span class="text-slate-400">Route</span>
+            <?php
+              $showGateRow = ($service === 'chauffeur' && $chauffeurType === 'airport' && $gate !== '');
+              $showTripTypeRow = ($service === 'chauffeur' && $chauffeurType === 'long_journey');
+              $hasExtraRow = ($showGateRow || $showTripTypeRow);
+            ?>
+            <div class="bg-black/40 rounded-xl p-5 space-y-3.5 border border-white/10 text-sm">
+              <div class="flex justify-between gap-4 border-b border-white/10 pb-3">
+                <span class="text-slate-400 shrink-0">Pick-up</span>
                 <strong class="text-white text-right"><?= htmlspecialchars($pickupStation) ?></strong>
               </div>
-              <div class="flex justify-between border-b border-white/10 pb-2">
-                <span class="text-slate-400">Rental Duration</span>
-                <strong class="text-white text-right"><?= htmlspecialchars($durationStr) ?></strong>
+              <div class="flex justify-between gap-4 <?= $hasExtraRow ? 'border-b border-white/10 pb-3' : '' ?>">
+                <span class="text-slate-400 shrink-0"><?= $service === 'chauffeur' ? 'Drop-off' : 'Return' ?></span>
+                <strong class="text-white text-right"><?= htmlspecialchars($effectiveReturnLocation) ?></strong>
               </div>
-              <div class="flex justify-between">
-                <span class="text-slate-400">Licence Status</span>
-                <span class="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded">✓ Verified</span>
-              </div>
+              <?php if ($showGateRow): ?>
+                <div class="flex justify-between gap-4">
+                  <span class="text-slate-400 shrink-0">Gate</span>
+                  <strong class="text-white text-right"><?= htmlspecialchars($gate) ?></strong>
+                </div>
+              <?php endif; ?>
+              <?php if ($showTripTypeRow): ?>
+                <div class="flex justify-between gap-4">
+                  <span class="text-slate-400 shrink-0">Trip Type</span>
+                  <strong class="text-white text-right"><?= $tripType === 'round_trip' ? 'Round Trip' : 'One-Way' ?></strong>
+                </div>
+              <?php endif; ?>
             </div>
           </div>
 
-          <div class="pt-6 border-t border-white/10 text-xs text-slate-400 space-y-1">
-            <p class="flex items-center gap-2"><span class="text-emerald-400">✓</span> Free cancellation up to 24h prior to pickup.</p>
-            <p class="flex items-center gap-2"><span class="text-emerald-400">✓</span> Instant vehicle reservation held under your name.</p>
+          <div class="pt-5 border-t border-white/10 text-xs sm:text-sm text-emerald-400 font-mono">
+            ✓ Free cancellation up to 24h prior to pick-up
           </div>
         </section>
 
-        <!-- Right: Payment & Confirm -->
+        <!-- Right: Payment & Confirm (Synchronized with Step 2 style) -->
         <aside class="suite-concierge-panel flex flex-col justify-between">
-          <form action="booking.php" method="POST">
+          <form action="booking.php" method="POST" class="h-full flex flex-col justify-between gap-6">
             <input type="hidden" name="action" value="process_payment">
-            <input type="hidden" name="veh_name" value="<?= htmlspecialchars($veh['name']) ?>">
+            <input type="hidden" name="service" value="<?= htmlspecialchars($service) ?>">
+            <input type="hidden" name="chauffeur_type" value="<?= htmlspecialchars($chauffeurType) ?>">
+            <input type="hidden" name="car_id" value="<?= htmlspecialchars($selectedVehicle['id']) ?>">
+            <input type="hidden" name="veh_name" value="<?= htmlspecialchars($selectedVehicle['name']) ?>">
             <input type="hidden" name="pickup" value="<?= htmlspecialchars($pickupStation) ?>">
-            <input type="hidden" name="total_amount" value="<?= htmlspecialchars($totalPrice) ?>">
+            <input type="hidden" name="return_location" value="<?= htmlspecialchars($returnLocation) ?>">
+            <input type="hidden" name="airport" value="<?= htmlspecialchars($airport) ?>">
+            <input type="hidden" name="terminal" value="<?= htmlspecialchars($terminal) ?>">
+            <input type="hidden" name="gate" value="<?= htmlspecialchars($gate) ?>">
+            <input type="hidden" name="hotel_name" value="<?= htmlspecialchars($hotelName) ?>">
+            <input type="hidden" name="trip_type" value="<?= htmlspecialchars($tripType) ?>">
+            <?php if ($meetGreet): ?>
+              <input type="hidden" name="meet_greet" value="1">
+            <?php endif; ?>
+            <input type="hidden" name="pickup_date" value="<?= htmlspecialchars($pickupDate) ?>">
+            <input type="hidden" name="pickup_time" value="<?= htmlspecialchars($pickupTime) ?>">
+            <input type="hidden" name="return_date" value="<?= htmlspecialchars($returnDate) ?>">
+            <input type="hidden" name="return_time" value="<?= htmlspecialchars($returnTime) ?>">
+            <input type="hidden" name="first_name" value="<?= htmlspecialchars($driverFirstName) ?>">
+            <input type="hidden" name="last_name" value="<?= htmlspecialchars($driverLastName) ?>">
+            <?php if ($childSeat): ?>
+              <input type="hidden" name="addon_child_seat" value="1">
+            <?php endif; ?>
+            <?php if ($extraDriver): ?>
+              <input type="hidden" name="addon_extra_driver" value="1">
+            <?php endif; ?>
+            <input type="hidden" name="total_amount" value="<?= htmlspecialchars((string)$pricing['subtotal']) ?>">
 
             <div>
-              <div class="suite-panel-header">
-                <span>SECURE PAYMENT</span>
-                <span class="text-[9px] text-[#7a807c] font-mono">256-BIT SSL ENCRYPTION</span>
+              <div class="flex items-center justify-between bg-[#141a18] text-white px-4 py-3 mb-6">
+                <span class="text-xs sm:text-sm font-bold tracking-wider uppercase">SECURE PAYMENT</span>
+                <span class="text-xs font-mono font-bold text-emerald-400">STEP 3 OF 3</span>
               </div>
 
               <!-- Price Breakdown -->
-              <div class="suite-price-table mt-4">
-                <div class="suite-price-row">
-                  <span>Standard Fixed Fare</span>
-                  <strong>£<?= number_format($veh['price'], 2) ?></strong>
+              <div class="space-y-3.5 text-sm sm:text-base">
+                <div class="flex items-center justify-between text-slate-700">
+                  <span>Vehicle Rate (<?= $rentalDays ?>d × £<?= number_format($pricing['dailyRate'], 2) ?>)</span>
+                  <strong class="font-mono text-slate-900">£<?= number_format($pricing['baseFare'], 2) ?></strong>
                 </div>
-                <div class="suite-price-row text-emerald-800">
-                  <span>15% Online Advance Discount</span>
-                  <strong>-£<?= number_format($veh['price'] * 0.15, 2) ?></strong>
+                <?php if ($pricing['addonsTotal'] > 0): ?>
+                  <div class="flex items-center justify-between text-slate-700">
+                    <span>Add-ons / Meet &amp; Greet</span>
+                    <strong class="font-mono text-slate-900">£<?= number_format($pricing['addonsTotal'], 2) ?></strong>
+                  </div>
+                <?php endif; ?>
+                <div class="flex items-center justify-between text-emerald-700 font-medium">
+                  <span>15% Online Discount</span>
+                  <strong class="font-mono">-£<?= number_format($pricing['discount'], 2) ?></strong>
                 </div>
-                <div class="suite-price-total">
-                  <span>
-                    Total
-                    <small>INCL. VAT</small>
-                  </span>
-                  <strong>£<?= number_format($totalPrice * 0.85 * 1.20, 2) ?></strong>
+                <div class="flex items-center justify-between text-slate-700 pb-4 border-b border-black/10">
+                  <span>VAT (20%)</span>
+                  <strong class="font-mono text-slate-900">£<?= number_format($pricing['vat'], 2) ?></strong>
+                </div>
+                <div class="flex items-baseline justify-between pt-2">
+                  <div>
+                    <span class="text-lg font-bold text-slate-900">Total</span>
+                    <span class="text-xs font-mono text-slate-500 ml-1">INCL. VAT</span>
+                  </div>
+                  <strong class="text-2xl sm:text-3xl font-mono font-extrabold text-slate-900">£<?= number_format($pricing['totalPayable'], 2) ?></strong>
+                </div>
+              </div>
+
+              <!-- Payment Method (VISA / PayPal - Last 4 digits) -->
+              <div class="mt-6 pt-5 border-t border-black/10">
+                <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Payment Method</p>
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="cursor-pointer select-none">
+                    <input type="radio" name="payment_method" value="visa" checked class="peer sr-only">
+                    <div class="p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition flex items-center justify-between">
+                      <div>
+                        <span class="block text-sm font-extrabold text-slate-900">VISA</span>
+                        <span class="block text-xs font-mono text-slate-600 mt-0.5">•••• 4242</span>
+                      </div>
+                      <span class="w-4 h-4 rounded-full border-2 border-slate-400 flex items-center justify-center"></span>
+                    </div>
+                  </label>
+
+                  <label class="cursor-pointer select-none">
+                    <input type="radio" name="payment_method" value="paypal" class="peer sr-only">
+                    <div class="p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition flex items-center justify-between">
+                      <div>
+                        <span class="block text-sm font-extrabold text-slate-900">PayPal</span>
+                        <span class="block text-xs font-mono text-slate-600 mt-0.5">•••• 9012</span>
+                      </div>
+                      <span class="w-4 h-4 rounded-full border-2 border-slate-400 flex items-center justify-center"></span>
+                    </div>
+                  </label>
                 </div>
               </div>
             </div>
 
             <!-- Action -->
-            <div class="pt-4 border-t border-black/10 mt-6">
-              <div class="flex items-center justify-between gap-3 mb-3">
-                <a href="booking.php?step=2&veh=<?= urlencode($activeVehKey) ?>" class="px-4 py-3 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-100 transition cursor-pointer">
-                  ← Back to Driver
-                </a>
-                <button type="submit" class="suite-cta-btn flex-1 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 cursor-pointer">
-                  <span>Confirm & Pay</span>
-                  <span class="font-mono">£<?= number_format($totalPrice * 0.85 * 1.20, 2) ?></span>
-                  <span>→</span>
-                </button>
-              </div>
-              <p class="suite-security-subtext">
-                <span>🔒 Secure 256-Bit SSL · Free cancellation 24h · 24/7 Helpline: 020 7946 0990</span>
-              </p>
+            <div class="pt-5 border-t border-black/10 flex items-center gap-3">
+              <a href="booking.php?step=2&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam . $addonParam) ?>" class="h-12 px-5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 transition whitespace-nowrap shrink-0 cursor-pointer">
+                ← Back
+              </a>
+              <button type="submit" class="suite-cta-btn flex-1 h-12 !mt-0 px-6 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer">
+                <span>Confirm &amp; Pay</span>
+                <span class="font-mono">£<?= number_format($pricing['totalPayable'], 2) ?></span>
+                <span>→</span>
+              </button>
             </div>
           </form>
         </aside>
@@ -508,5 +772,22 @@ if ($extraDriver) $totalPrice += 10.00;
 
   </div>
 
+  <script>
+    const filterForm = document.getElementById('bookingInlineFilterForm');
+    const inlineCarSize = document.getElementById('inlineCarSize');
+    const inlineSort = document.getElementById('inlineSort');
+
+    if (filterForm && inlineCarSize) {
+      inlineCarSize.addEventListener('change', function () {
+        filterForm.submit();
+      });
+    }
+
+    if (filterForm && inlineSort) {
+      inlineSort.addEventListener('change', function () {
+        filterForm.submit();
+      });
+    }
+  </script>
 </body>
 </html>

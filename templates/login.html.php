@@ -1,9 +1,21 @@
+<?php
+$pageTitles = [
+    'login' => 'Sign in',
+    'register' => 'Create your account',
+    'activate_sent' => 'Activate your account',
+    'activate' => 'Account activation',
+    'forgot' => 'Forgot password',
+    'reset' => 'Reset password',
+    'profile' => 'Complete contact information',
+];
+$cardTitle = $pageTitles[$mode] ?? 'Sign in';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= $mode === 'register' ? 'Create Account' : 'Sign In' ?> — ECAR Platform</title>
+  <title><?= htmlspecialchars($cardTitle) ?> — ECAR Platform</title>
   <link rel="icon" type="image/svg+xml" href="assets/images/ecar-favicon.svg">
 
   <script src="https://cdn.tailwindcss.com"></script>
@@ -65,132 +77,394 @@
 
   <!-- MAIN AUTH CARD -->
   <main class="flex-1 flex items-center justify-center p-4 sm:p-8">
-    <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-6 sm:p-8 space-y-6">
+    <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-6 sm:p-8 space-y-5">
 
       <div class="space-y-1">
-        <p class="text-[11px] font-mono uppercase tracking-widest text-emerald-700 font-bold">
-          ECAR MEMBER PORTAL
-        </p>
-        <h1 class="text-2xl sm:text-3xl font-serif font-semibold text-slate-900">
-          <?= $mode === 'register' ? 'Create your account' : 'Sign in to continue' ?>
+        <h1 class="text-2xl sm:text-3xl text-center font-serif font-semibold text-slate-900">
+          <?= htmlspecialchars($cardTitle) ?>
         </h1>
-        <?php if (str_contains($redirect, 'booking.php')): ?>
-          <p class="text-xs text-slate-500">
-            Please sign in to proceed to payment. Your selected vehicle and route are safely saved.
+        <?php if (str_contains($redirect, 'booking.php') && in_array($mode, ['login', 'register'], true)): ?>
+          <p class="text-xs text-slate-500 text-center">
+            Please sign in to enter your journey route and complete your booking.
+          </p>
+        <?php elseif ($mode === 'profile'): ?>
+          <p class="text-xs text-slate-500 text-center">
+            Please complete your contact details before entering your journey route.
           </p>
         <?php endif; ?>
       </div>
 
-      <!-- Mode Switcher Tabs -->
-      <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl text-xs font-bold">
-        <a
-          href="login.php?mode=login&redirect=<?= urlencode($redirect) ?>"
-          class="py-2 text-center rounded-lg transition <?= $mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800' ?>"
-        >
-          Sign In
-        </a>
-        <a
-          href="login.php?mode=register&redirect=<?= urlencode($redirect) ?>"
-          class="py-2 text-center rounded-lg transition <?= $mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800' ?>"
-        >
-          Create Account
-        </a>
-      </div>
-
       <?php if ($error !== ''): ?>
-        <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
-          <?= htmlspecialchars($error) ?>
+        <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 space-y-2">
+          <p><?= htmlspecialchars($error) ?></p>
+          <?php if ($pendingActivationEmail !== '' && $mode === 'login'): ?>
+            <form action="login.php" method="POST">
+              <input type="hidden" name="action" value="resend_activation">
+              <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
+              <input type="hidden" name="email" value="<?= htmlspecialchars($pendingActivationEmail) ?>">
+              <button type="submit" class="underline font-bold text-red-800 hover:text-red-950 cursor-pointer">
+                Resend activation email →
+              </button>
+            </form>
+          <?php endif; ?>
         </div>
       <?php endif; ?>
 
-      <form action="login.php?mode=<?= htmlspecialchars($mode) ?>" method="POST" class="space-y-4">
-        <input type="hidden" name="mode" value="<?= htmlspecialchars($mode) ?>">
-        <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
+      <?php if ($success !== ''): ?>
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+          <?= htmlspecialchars($success) ?>
+        </div>
+      <?php endif; ?>
 
-        <?php if ($mode === 'register'): ?>
+      <?php if (!empty($demoEmailNotice)): ?>
+        <div class="p-3.5 rounded-xl bg-slate-900 text-white text-xs space-y-1.5 border border-slate-700">
+          <div class="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-emerald-400">
+            <span>Demo Email Inbox</span>
+            <span><?= htmlspecialchars($demoEmailNotice['title']) ?></span>
+          </div>
+          <p class="text-slate-300">To: <strong class="text-white"><?= htmlspecialchars($demoEmailNotice['to']) ?></strong></p>
+          <a href="<?= htmlspecialchars($demoEmailNotice['link']) ?>" class="inline-block mt-1 font-bold text-emerald-400 hover:text-emerald-300 underline">
+            <?= htmlspecialchars($demoEmailNotice['linkLabel']) ?>
+          </a>
+        </div>
+      <?php endif; ?>
+
+      <?php if ($mode === 'login' || $mode === 'register'): ?>
+        <form action="login.php?mode=<?= htmlspecialchars($mode) ?>" method="POST" class="space-y-4">
+          <input type="hidden" name="action" value="<?= htmlspecialchars($mode) ?>">
+          <input type="hidden" name="mode" value="<?= htmlspecialchars($mode) ?>">
+          <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
+
+          <?php if ($mode === 'register'): ?>
+            <div class="space-y-1.5">
+              <label for="full_name" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Full Name <span class="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="full_name"
+                name="full_name"
+                required
+                value="<?= htmlspecialchars($fullNameValue) ?>"
+                placeholder="e.g. David Miller"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+              >
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="space-y-1.5">
+                <label for="phone" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Phone Number
+                </label>
+                <input
+                  type="tel"
+                  id="phone"
+                  name="phone"
+                  value="<?= htmlspecialchars($phoneValue) ?>"
+                  placeholder="07700 900123"
+                  class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+                >
+              </div>
+              <div class="space-y-1.5">
+                <label for="postcode" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Postcode
+                </label>
+                <input
+                  type="text"
+                  id="postcode"
+                  name="postcode"
+                  value="<?= htmlspecialchars($postcodeValue) ?>"
+                  placeholder="SW1A 1AA"
+                  class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl uppercase"
+                >
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Date of Birth <span class="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="dob"
+                name="dob"
+                required
+                maxlength="10"
+                pattern="\d{2}/\d{2}/\d{4}"
+                value="<?= htmlspecialchars($dobValue) ?>"
+                placeholder="DD/MM/YYYY"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+              >
+              <p class="text-[11px] text-slate-500">Format: DD/MM/YYYY (must be 18+ to rent a self-drive vehicle).</p>
+            </div>
+          <?php endif; ?>
+
           <div class="space-y-1.5">
-            <label for="full_name" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+            <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Email Address <span class="text-red-600">*</span>
+            </label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              required
+              value="<?= htmlspecialchars($emailValue) ?>"
+              placeholder="demo@ecar.co.uk"
+              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+            >
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Password <span class="text-red-600">*</span>
+              </label>
+              <?php if ($mode === 'login'): ?>
+                <a href="login.php?mode=forgot&amp;redirect=<?= urlencode($redirect) ?>" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 hover:underline">
+                  Forgot password?
+                </a>
+              <?php endif; ?>
+            </div>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              required
+              placeholder="••••••••"
+              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+            >
+          </div>
+
+          <button
+            type="submit"
+            class="w-full h-12 auren-cta-btn font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer"
+          >
+            <?= $mode === 'register' ? 'Create Account & Send Activation →' : 'Sign In & Continue →' ?>
+          </button>
+        </form>
+
+        <div class="text-center text-xs sm:text-sm text-slate-600 pt-1">
+          <?php if ($mode === 'login'): ?>
+            <span>Don't have an account?</span>
+            <a href="login.php?mode=register&amp;redirect=<?= urlencode($redirect) ?>" class="font-bold text-emerald-700 hover:text-emerald-800 hover:underline ml-1">
+              Create Account
+            </a>
+          <?php else: ?>
+            <span>Already have an account?</span>
+            <a href="login.php?mode=login&amp;redirect=<?= urlencode($redirect) ?>" class="font-bold text-emerald-700 hover:text-emerald-800 hover:underline ml-1">
+              Sign In
+            </a>
+          <?php endif; ?>
+        </div>
+
+        <?php if ($mode === 'login'): ?>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[11px] text-emerald-900 font-mono">
+            <strong>Demo Account:</strong> demo@ecar.co.uk / password123
+          </div>
+        <?php endif; ?>
+
+      <?php elseif ($mode === 'activate_sent' || $mode === 'activate'): ?>
+        <form action="login.php" method="POST" class="space-y-4">
+          <input type="hidden" name="action" value="resend_activation">
+          <input type="hidden" name="mode" value="activate_sent">
+          <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
+
+          <div class="space-y-1.5">
+            <label for="resend_email" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Email Address <span class="text-red-600">*</span>
+            </label>
+            <input
+              type="email"
+              id="resend_email"
+              name="email"
+              required
+              value="<?= htmlspecialchars($pendingActivationEmail !== '' ? $pendingActivationEmail : $emailValue) ?>"
+              placeholder="you@example.com"
+              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+            >
+          </div>
+
+          <button
+            type="submit"
+            class="w-full h-11 rounded-xl border border-emerald-700 text-emerald-800 hover:bg-emerald-50 font-bold text-xs uppercase tracking-wider transition cursor-pointer"
+          >
+            Resend Activation Email
+          </button>
+        </form>
+
+        <div class="text-center text-xs text-slate-600">
+          <a href="login.php?mode=login&amp;redirect=<?= urlencode($redirect) ?>" class="font-bold text-emerald-700 hover:underline">
+            ← Back to Sign In
+          </a>
+        </div>
+
+      <?php elseif ($mode === 'forgot'): ?>
+        <form action="login.php?mode=forgot" method="POST" class="space-y-4">
+          <input type="hidden" name="action" value="forgot">
+          <input type="hidden" name="mode" value="forgot">
+          <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
+
+          <div class="space-y-1.5">
+            <label for="forgot_email" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Registered Email <span class="text-red-600">*</span>
+            </label>
+            <input
+              type="email"
+              id="forgot_email"
+              name="email"
+              required
+              value="<?= htmlspecialchars($emailValue) ?>"
+              placeholder="demo@ecar.co.uk"
+              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+            >
+          </div>
+
+          <button
+            type="submit"
+            class="w-full h-12 auren-cta-btn font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer"
+          >
+            Send Reset Link →
+          </button>
+        </form>
+
+        <div class="text-center text-xs text-slate-600">
+          <a href="login.php?mode=login&amp;redirect=<?= urlencode($redirect) ?>" class="font-bold text-emerald-700 hover:underline">
+            ← Back to Sign In
+          </a>
+        </div>
+
+      <?php elseif ($mode === 'reset'): ?>
+        <?php if ($resetTokenValid): ?>
+          <form action="login.php?mode=reset" method="POST" class="space-y-4">
+            <input type="hidden" name="action" value="reset">
+            <input type="hidden" name="mode" value="reset">
+            <input type="hidden" name="token" value="<?= htmlspecialchars($tokenParam) ?>">
+            <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
+
+            <div class="space-y-1.5">
+              <label for="new_password" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                New Password <span class="text-red-600">*</span>
+              </label>
+              <input
+                type="password"
+                id="new_password"
+                name="new_password"
+                required
+                minlength="6"
+                placeholder="At least 6 characters"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+              >
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="confirm_password" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Confirm New Password <span class="text-red-600">*</span>
+              </label>
+              <input
+                type="password"
+                id="confirm_password"
+                name="confirm_password"
+                required
+                minlength="6"
+                placeholder="Re-enter password"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+              >
+            </div>
+
+            <button
+              type="submit"
+              class="w-full h-12 auren-cta-btn font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer"
+            >
+              Update Password →
+            </button>
+          </form>
+        <?php else: ?>
+          <div class="text-center text-xs text-slate-600">
+            <a href="login.php?mode=forgot&amp;redirect=<?= urlencode($redirect) ?>" class="font-bold text-emerald-700 hover:underline">
+              Request a new reset link →
+            </a>
+          </div>
+        <?php endif; ?>
+
+      <?php elseif ($mode === 'profile'): ?>
+        <form action="login.php?mode=profile" method="POST" class="space-y-4">
+          <input type="hidden" name="action" value="profile">
+          <input type="hidden" name="mode" value="profile">
+          <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
+
+          <div class="space-y-1.5">
+            <label for="profile_full_name" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
               Full Name <span class="text-red-600">*</span>
             </label>
             <input
               type="text"
-              id="full_name"
+              id="profile_full_name"
               name="full_name"
               required
               value="<?= htmlspecialchars($fullNameValue) ?>"
-              placeholder="e.g. David Miller"
               class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
             >
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <label for="profile_phone" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Phone Number <span class="text-red-600">*</span>
+              </label>
+              <input
+                type="tel"
+                id="profile_phone"
+                name="phone"
+                required
+                value="<?= htmlspecialchars($phoneValue) ?>"
+                placeholder="07700 900123"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+              >
+            </div>
+            <div class="space-y-1.5">
+              <label for="profile_postcode" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Postcode <span class="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="profile_postcode"
+                name="postcode"
+                required
+                value="<?= htmlspecialchars($postcodeValue) ?>"
+                placeholder="SW1A 1AA"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl uppercase"
+              >
+            </div>
           </div>
 
           <div class="space-y-1.5">
-            <label for="phone" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-              Phone Number
+            <label for="profile_dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Date of Birth <span class="text-red-600">*</span>
             </label>
             <input
-              type="tel"
-              id="phone"
-              name="phone"
-              value="<?= htmlspecialchars($phoneValue) ?>"
-              placeholder="e.g. 07700 900123"
+              type="text"
+              id="profile_dob"
+              name="dob"
+              required
+              maxlength="10"
+              pattern="\d{2}/\d{2}/\d{4}"
+              value="<?= htmlspecialchars($dobValue) ?>"
+              placeholder="DD/MM/YYYY"
               class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
             >
           </div>
-        <?php endif; ?>
 
-        <div class="space-y-1.5">
-          <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-            Email Address <span class="text-red-600">*</span>
-          </label>
-          <input
-            type="email"
-            id="email"
-            name="email"
-            required
-            value="<?= htmlspecialchars($emailValue) ?>"
-            placeholder="demo@ecar.co.uk"
-            class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+          <button
+            type="submit"
+            class="w-full h-12 auren-cta-btn font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer"
           >
-        </div>
-
-        <div class="space-y-1.5">
-          <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-            Password <span class="text-red-600">*</span>
-          </label>
-          <input
-            type="password"
-            id="password"
-            name="password"
-            required
-            placeholder="••••••••"
-            class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
-          >
-        </div>
-
-        <button
-          type="submit"
-          class="w-full h-12 auren-cta-btn font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer"
-        >
-          <?= $mode === 'register' ? 'Create Account & Continue →' : 'Sign In & Continue →' ?>
-        </button>
-      </form>
-
-      <?php if ($mode === 'login'): ?>
-        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[11px] text-emerald-900 font-mono">
-          <strong>Demo Account:</strong> demo@ecar.co.uk / password123
-        </div>
+            Save Contact Info &amp; Continue →
+          </button>
+        </form>
       <?php endif; ?>
 
     </div>
   </main>
-
-  <!-- FOOTER -->
-  <footer class="bg-white border-t border-slate-200 py-5">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-      <div>© 2026 PrivateHire Cars London Ltd.</div>
-      <div>🔒 256-Bit SSL Encrypted</div>
-    </div>
-  </footer>
 
 </body>
 </html>
