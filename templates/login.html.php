@@ -166,36 +166,36 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                 >
               </div>
               <div class="space-y-1.5">
-                <label for="postcode" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Postcode
+                <label for="dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Date of Birth <span class="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
-                  id="postcode"
-                  name="postcode"
-                  value="<?= htmlspecialchars($postcodeValue) ?>"
-                  placeholder="SW1A 1AA"
-                  class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl uppercase"
+                  id="dob"
+                  name="dob"
+                  required
+                  maxlength="10"
+                  pattern="\d{2}/\d{2}/\d{4}"
+                  value="<?= htmlspecialchars($dobValue) ?>"
+                  placeholder="DD/MM/YYYY"
+                  class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
                 >
               </div>
             </div>
+            <p class="text-[11px] text-slate-500 -mt-2">DoB format: DD/MM/YYYY (must be 17+ to rent a self-drive vehicle).</p>
 
             <div class="space-y-1.5">
-              <label for="dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                Date of Birth <span class="text-red-600">*</span>
+              <label for="address" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Address
               </label>
               <input
                 type="text"
-                id="dob"
-                name="dob"
-                required
-                maxlength="10"
-                pattern="\d{2}/\d{2}/\d{4}"
-                value="<?= htmlspecialchars($dobValue) ?>"
-                placeholder="DD/MM/YYYY"
+                id="address"
+                name="address"
+                value="<?= htmlspecialchars($addressValue) ?>"
+                placeholder="e.g. 221B Baker Street, London"
                 class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
               >
-              <p class="text-[11px] text-slate-500">Format: DD/MM/YYYY (must be 18+ to rent a self-drive vehicle).</p>
             </div>
           <?php endif; ?>
 
@@ -225,15 +225,54 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                 </a>
               <?php endif; ?>
             </div>
-            <input
-              type="password"
-              id="password"
-              name="password"
-              required
-              placeholder="••••••••"
-              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
-            >
+            <div class="relative">
+              <input
+                type="password"
+                id="password"
+                name="password"
+                required
+                <?= $mode === 'register' ? 'minlength="8"' : '' ?>
+                placeholder="••••••••"
+                class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl"
+              >
+              <button
+                type="button"
+                onclick="togglePassword('password', this)"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 hover:text-emerald-700 cursor-pointer"
+              >
+                Show
+              </button>
+            </div>
+            <?php if ($mode === 'register'): ?>
+              <p class="text-[11px] text-slate-500">At least 8 characters, including 1 uppercase letter, 1 number, and 1 special character.</p>
+            <?php endif; ?>
           </div>
+
+          <?php if ($mode === 'register'): ?>
+            <div class="space-y-1.5">
+              <label for="confirm_password" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Confirm Password <span class="text-red-600">*</span>
+              </label>
+              <div class="relative">
+                <input
+                  type="password"
+                  id="confirm_password"
+                  name="confirm_password"
+                  required
+                  minlength="8"
+                  placeholder="Re-enter password"
+                  class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl"
+                >
+                <button
+                  type="button"
+                  onclick="togglePassword('confirm_password', this)"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 hover:text-emerald-700 cursor-pointer"
+                >
+                  Show
+                </button>
+              </div>
+            </div>
+          <?php endif; ?>
 
           <button
             type="submit"
@@ -345,30 +384,49 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
               <label for="new_password" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
                 New Password <span class="text-red-600">*</span>
               </label>
-              <input
-                type="password"
-                id="new_password"
-                name="new_password"
-                required
-                minlength="6"
-                placeholder="At least 6 characters"
-                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
-              >
+              <div class="relative">
+                <input
+                  type="password"
+                  id="new_password"
+                  name="new_password"
+                  required
+                  minlength="8"
+                  placeholder="At least 8 characters"
+                  class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl"
+                >
+                <button
+                  type="button"
+                  onclick="togglePassword('new_password', this)"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 hover:text-emerald-700 cursor-pointer"
+                >
+                  Show
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-500">At least 8 characters, including 1 uppercase letter, 1 number, and 1 special character.</p>
             </div>
 
             <div class="space-y-1.5">
               <label for="confirm_password" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
                 Confirm New Password <span class="text-red-600">*</span>
               </label>
-              <input
-                type="password"
-                id="confirm_password"
-                name="confirm_password"
-                required
-                minlength="6"
-                placeholder="Re-enter password"
-                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
-              >
+              <div class="relative">
+                <input
+                  type="password"
+                  id="confirm_password"
+                  name="confirm_password"
+                  required
+                  minlength="8"
+                  placeholder="Re-enter password"
+                  class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl"
+                >
+                <button
+                  type="button"
+                  onclick="togglePassword('confirm_password', this)"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 hover:text-emerald-700 cursor-pointer"
+                >
+                  Show
+                </button>
+              </div>
             </div>
 
             <button
@@ -406,6 +464,19 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
             >
           </div>
 
+          <div class="space-y-1.5">
+            <label for="profile_email" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Email Address <span class="text-red-600">*</span>
+            </label>
+            <input
+              type="email"
+              id="profile_email"
+              value="<?= htmlspecialchars($_SESSION['user']['email'] ?? '') ?>"
+              readonly
+              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl bg-slate-50 text-slate-500 cursor-not-allowed"
+            >
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="space-y-1.5">
               <label for="profile_phone" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -422,36 +493,68 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
               >
             </div>
             <div class="space-y-1.5">
-              <label for="profile_postcode" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                Postcode <span class="text-red-600">*</span>
+              <label for="profile_dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Date of Birth <span class="text-red-600">*</span>
               </label>
               <input
                 type="text"
-                id="profile_postcode"
-                name="postcode"
+                id="profile_dob"
+                name="dob"
                 required
-                value="<?= htmlspecialchars($postcodeValue) ?>"
-                placeholder="SW1A 1AA"
-                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl uppercase"
+                maxlength="10"
+                pattern="\d{2}/\d{2}/\d{4}"
+                value="<?= htmlspecialchars($dobValue) ?>"
+                placeholder="DD/MM/YYYY"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
               >
             </div>
           </div>
+          <p class="text-[11px] text-slate-500 -mt-2">DoB format: DD/MM/YYYY (required to verify 17+ for self-drive rental).</p>
 
           <div class="space-y-1.5">
-            <label for="profile_dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-              Date of Birth <span class="text-red-600">*</span>
+            <label for="profile_address" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Address <span class="text-red-600">*</span>
             </label>
             <input
               type="text"
-              id="profile_dob"
-              name="dob"
+              id="profile_address"
+              name="address"
               required
-              maxlength="10"
-              pattern="\d{2}/\d{2}/\d{4}"
-              value="<?= htmlspecialchars($dobValue) ?>"
-              placeholder="DD/MM/YYYY"
+              value="<?= htmlspecialchars($addressValue) ?>"
+              placeholder="e.g. 221B Baker Street, London"
               class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
             >
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2 space-y-1.5">
+              <label for="profile_card_number" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Credit Card Details <span class="text-slate-400 font-normal normal-case">(Optional)</span>
+              </label>
+              <input
+                type="text"
+                id="profile_card_number"
+                name="card_number"
+                maxlength="19"
+                value="<?= htmlspecialchars($cardNumberValue) ?>"
+                placeholder="4242 4242 4242 4242"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl font-mono"
+              >
+            </div>
+            <div class="space-y-1.5">
+              <label for="profile_card_expiry" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Expiry
+              </label>
+              <input
+                type="text"
+                id="profile_card_expiry"
+                name="card_expiry"
+                maxlength="5"
+                value="<?= htmlspecialchars($cardExpiryValue) ?>"
+                placeholder="MM/YY"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl font-mono"
+              >
+            </div>
           </div>
 
           <button
@@ -466,5 +569,18 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
     </div>
   </main>
 
+  <script>
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = 'Hide';
+      } else {
+        input.type = 'password';
+        btn.textContent = 'Show';
+      }
+    }
+  </script>
 </body>
 </html>

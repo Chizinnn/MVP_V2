@@ -130,11 +130,29 @@ $isSelfDrive = ($activeService === 'self_drive');
                 <?php if (!empty($u['phone'])): ?>
                   <p class="text-xs text-slate-600">Phone: <span class="font-semibold"><?= htmlspecialchars($u['phone']) ?></span></p>
                 <?php endif; ?>
+                <?php if (!empty($u['address'])): ?>
+                  <p class="text-xs text-slate-600">Address: <span class="font-semibold"><?= htmlspecialchars($u['address']) ?></span></p>
+                <?php endif; ?>
                 <p class="text-xs text-slate-600">DoB: <span class="font-semibold"><?= htmlspecialchars($uDob) ?></span></p>
+                <?php if (!empty($u['card_number'])): ?>
+                  <?php
+                    $digits = preg_replace('/\D/', '', $u['card_number']);
+                    $last4 = strlen($digits) >= 4 ? substr($digits, -4) : $u['card_number'];
+                  ?>
+                  <p class="text-xs text-slate-600">Card: <span class="font-mono font-semibold">•••• <?= htmlspecialchars($last4) ?></span></p>
+                <?php endif; ?>
               </div>
 
               <!-- Menu Links -->
               <div class="p-2 space-y-1 text-xs font-bold">
+                <a
+                  href="my-profile.php"
+                  class="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 transition"
+                >
+                  <span>My Profile</span>
+                  <span class="text-slate-400">→</span>
+                </a>
+
                 <a
                   href="activities.php"
                   class="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 transition"
@@ -493,94 +511,141 @@ $isSelfDrive = ($activeService === 'self_drive');
   </section>
 
   <!-- ========================================================
-       SECTION 2: "HOW IT WORKS" (ZIPCAR 4-STEP CONVERSION PROCESS)
-       Visually Explains the Complete Workflow (US-01, 10, 11, 17, 18, 19)
+       SECTION 2: SELF-DRIVE FLEET SHOWCASE (US-09a)
        ======================================================== -->
-  <section id="how-it-works" class="bg-slate-50 border-b border-slate-200 py-16 px-4 sm:px-6">
-    <div class="max-w-[1400px] mx-auto space-y-12">
-      
-      <!-- Section Header -->
-      <div class="text-center max-w-2xl mx-auto space-y-2">
-        <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-          How It Works
-        </h2>
+  <?php if (!empty($selfDriveFleet)): ?>
+    <section class="bg-white py-14 sm:py-16 px-4 sm:px-6 border-b border-slate-200">
+      <div class="max-w-[1400px] mx-auto space-y-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span class="text-xs font-mono font-bold uppercase tracking-widest text-emerald-600">
+              SELF-DRIVE FLEET
+            </span>
+            <h2 class="font-serif text-2xl sm:text-3xl font-bold text-[#101513] mt-1">
+              Electric &amp; Executive Self-Drive Vehicles
+            </h2>
+          </div>
+          <a
+            href="booking.php?step=1&amp;service=self_drive"
+            class="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#101513] font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition shrink-0 self-start sm:self-auto"
+          >
+            <span>Explore All</span>
+            <span>→</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <?php foreach ($selfDriveFleet as $car): ?>
+            <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition">
+              <div>
+                <a href="car-detail.php?id=<?= urlencode($car['id']) ?>&amp;service=self_drive" class="block aspect-[16/10] bg-slate-100 overflow-hidden">
+                  <img
+                    src="<?= htmlspecialchars($car['image']) ?>"
+                    alt="<?= htmlspecialchars($car['name']) ?>"
+                    class="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                </a>
+                <div class="p-5 space-y-1.5">
+                  <h3 class="text-base font-bold text-[#101513] leading-snug">
+                    <a href="car-detail.php?id=<?= urlencode($car['id']) ?>&amp;service=self_drive" class="hover:text-emerald-700 transition">
+                      <?= htmlspecialchars($car['name']) ?>
+                    </a>
+                  </h3>
+                  <p class="text-xs text-slate-500 font-medium">
+                    <?= (int)$car['seats'] ?> Seats · <?= (int)$car['bags'] ?> Bags · <?= htmlspecialchars($car['classBadge']) ?>
+                  </p>
+                </div>
+              </div>
+
+              <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                <div class="whitespace-nowrap">
+                  <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
+                  <span class="text-xs text-slate-500">/day</span>
+                </div>
+                <a
+                  href="booking.php?step=1&amp;service=self_drive&amp;car_id=<?= urlencode($car['id']) ?>"
+                  class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
+                >
+                  Book →
+                </a>
+              </div>
+            </article>
+          <?php endforeach; ?>
+        </div>
       </div>
+    </section>
+  <?php endif; ?>
 
-      <!-- 4 Steps Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 relative">
-        
-        <!-- Step 1: Join & Verify -->
-        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:border-enterprise-green transition-all space-y-3 relative group">
-          <div class="flex items-center justify-between">
-            <span class="w-10 h-10 rounded-full bg-emerald-50 text-enterprise-green font-mono font-black text-sm flex items-center justify-center border border-emerald-200 group-hover:bg-enterprise-green group-hover:text-white transition-colors">
-              01
+  <!-- ========================================================
+       SECTION 3: MOST POPULAR CHAUFFEUR VEHICLES (US-09a)
+       ======================================================== -->
+  <?php if (!empty($popularChauffeurFleet)): ?>
+    <section class="bg-white py-14 sm:py-16 px-4 sm:px-6 border-b border-slate-200">
+      <div class="max-w-[1400px] mx-auto space-y-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span class="text-xs font-mono font-bold uppercase tracking-widest text-emerald-600">
+              MOST POPULAR · CHAUFFEUR DRIVEN
             </span>
-            
+            <h2 class="font-serif text-2xl sm:text-3xl font-bold text-[#101513] mt-1">
+              Signature Chauffeur Vehicles
+            </h2>
           </div>
-          <h3 class="text-base font-extrabold text-slate-900">
-            Register & Activate
-          </h3>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Create your account in 60 seconds. An activation link is sent to your email to verify your profile and safeguard your bookings.
-          </p>
-          
+          <a
+            href="booking.php?step=1&amp;service=chauffeur"
+            class="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#101513] font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition shrink-0 self-start sm:self-auto"
+          >
+            <span>Explore Chauffeur</span>
+            <span>→</span>
+          </a>
         </div>
 
-        <!-- Step 2: Book & Save 15% -->
-        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:border-enterprise-green transition-all space-y-3 relative group">
-          <div class="flex items-center justify-between">
-            <span class="w-10 h-10 rounded-full bg-emerald-50 text-enterprise-green font-mono font-black text-sm flex items-center justify-center border border-emerald-200 group-hover:bg-enterprise-green group-hover:text-white transition-colors">
-              02
-            </span>
-            
-          </div>
-          <h3 class="text-base font-extrabold text-slate-900">
-            Route & 15% Discount
-          </h3>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Select service type, enter route coordinates, passenger count, and optional add-ons. The 15% online discount is calculated instantly.
-          </p>
-          
-        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <?php foreach ($popularChauffeurFleet as $car): ?>
+            <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition">
+              <div>
+                <a href="car-detail.php?id=<?= urlencode($car['id']) ?>&amp;service=chauffeur" class="block aspect-[16/10] bg-slate-100 overflow-hidden relative">
+                  <img
+                    src="<?= htmlspecialchars($car['image']) ?>"
+                    alt="<?= htmlspecialchars($car['name']) ?>"
+                    class="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
+                    Most Popular
+                  </span>
+                </a>
+                <div class="p-5 space-y-1.5">
+                  <h3 class="text-base font-bold text-[#101513] leading-snug">
+                    <a href="car-detail.php?id=<?= urlencode($car['id']) ?>&amp;service=chauffeur" class="hover:text-emerald-700 transition">
+                      <?= htmlspecialchars($car['name']) ?>
+                    </a>
+                  </h3>
+                  <p class="text-xs text-slate-500 font-medium">
+                    <?= (int)$car['seats'] ?> Passengers · <?= (int)$car['bags'] ?> Bags · Chauffeur Included
+                  </p>
+                </div>
+              </div>
 
-        <!-- Step 3: Real-Time Allocation -->
-        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:border-enterprise-green transition-all space-y-3 relative group">
-          <div class="flex items-center justify-between">
-            <span class="w-10 h-10 rounded-full bg-emerald-50 text-enterprise-green font-mono font-black text-sm flex items-center justify-center border border-emerald-200 group-hover:bg-enterprise-green group-hover:text-white transition-colors">
-              03
-            </span>
-            
-          </div>
-          <h3 class="text-base font-extrabold text-slate-900">
-            Fleet Match & Checkout
-          </h3>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Vehicle reserved immediately. If the sector is booked, pick one of 3 alternative slots (±30 mins). Authorize via Card or PayPal.
-          </p>
-          
+              <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                <div class="whitespace-nowrap">
+                  <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
+                  <span class="text-xs text-slate-500">/day</span>
+                </div>
+                <a
+                  href="booking.php?step=1&amp;service=chauffeur&amp;car_id=<?= urlencode($car['id']) ?>"
+                  class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
+                >
+                  Book Chauffeur →
+                </a>
+              </div>
+            </article>
+          <?php endforeach; ?>
         </div>
-
-        <!-- Step 4: Dispatch & VAT Receipt -->
-        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:border-enterprise-green transition-all space-y-3 relative group">
-          <div class="flex items-center justify-between">
-            <span class="w-10 h-10 rounded-full bg-emerald-50 text-enterprise-green font-mono font-black text-sm flex items-center justify-center border border-emerald-200 group-hover:bg-enterprise-green group-hover:text-white transition-colors">
-              04
-            </span>
-            
-          </div>
-          <h3 class="text-base font-extrabold text-slate-900">
-            Dispatch & VAT Receipt
-          </h3>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Confirmation email dispatched within 60 seconds with driver allocation. Instantly print or download your official PDF VAT receipt.
-          </p>
-          
-        </div>
-
       </div>
-
-    </div>
-  </section>
+    </section>
+  <?php endif; ?>
 
   <!-- FOOTER -->
   <?php include __DIR__ . '/partials/footer.html.php'; ?>

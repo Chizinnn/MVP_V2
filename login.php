@@ -76,7 +76,9 @@ $pendingActivationEmail = '';
 $emailValue = trim($_POST['email'] ?? $_GET['email'] ?? '');
 $fullNameValue = trim($_POST['full_name'] ?? ($_SESSION['user']['full_name'] ?? ''));
 $phoneValue = trim($_POST['phone'] ?? ($_SESSION['user']['phone'] ?? ''));
-$postcodeValue = trim($_POST['postcode'] ?? ($_SESSION['user']['postcode'] ?? ''));
+$addressValue = trim($_POST['address'] ?? ($_SESSION['user']['address'] ?? ''));
+$cardNumberValue = trim($_POST['card_number'] ?? ($_SESSION['user']['card_number'] ?? ''));
+$cardExpiryValue = trim($_POST['card_expiry'] ?? ($_SESSION['user']['card_expiry'] ?? ''));
 $dobValue = trim($_POST['dob'] ?? '');
 if ($dobValue === '' && !empty($_SESSION['user']['dob'])) {
     $ts = strtotime($_SESSION['user']['dob']);
@@ -135,7 +137,7 @@ try {
             if ($emailValue === '' || $password === '') {
                 $error = 'Please enter both email and password.';
             } else {
-                $stmt = $pdo->prepare('SELECT id, full_name, email, phone, dob, postcode, password_hash, is_active, activation_token FROM users WHERE email = ? LIMIT 1');
+                $stmt = $pdo->prepare('SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, password_hash, is_active, activation_token FROM users WHERE email = ? LIMIT 1');
                 $stmt->execute([$emailValue]);
                 $user = $stmt->fetch();
 
@@ -155,12 +157,14 @@ try {
                         ];
                     } else {
                         $_SESSION['user'] = [
-                            'id'        => (int)$user['id'],
-                            'full_name' => $user['full_name'],
-                            'email'     => $user['email'],
-                            'phone'     => $user['phone'] ?? '',
-                            'dob'       => $user['dob'] ?? '',
-                            'postcode'  => $user['postcode'] ?? '',
+                            'id'          => (int)$user['id'],
+                            'full_name'   => $user['full_name'],
+                            'email'       => $user['email'],
+                            'phone'       => $user['phone'] ?? '',
+                            'address'     => $user['address'] ?? '',
+                            'dob'         => $user['dob'] ?? '',
+                            'card_number' => $user['card_number'] ?? '',
+                            'card_expiry' => $user['card_expiry'] ?? '',
                         ];
 
                         if (!isUserProfileComplete($_SESSION['user'])) {
@@ -177,29 +181,35 @@ try {
             }
         } elseif ($postAction === 'register') {
             $password = $_POST['password'] ?? '';
+            $confirmPassword = $_POST['confirm_password'] ?? '';
             $dobNormalized = normalizeDobToIso($dobValue);
+            $passwordError = getPasswordValidationError($password);
 
-            if ($fullNameValue === '' || $emailValue === '' || $password === '' || $dobValue === '') {
+            if ($fullNameValue === '' || $emailValue === '' || $password === '' || $confirmPassword === '' || $dobValue === '') {
                 $error = 'Please fill in all required fields.';
             } elseif ($dobNormalized === '') {
                 $error = 'Please enter a valid Date of Birth in DD/MM/YYYY format (e.g. 15/08/2000).';
+            } elseif (!isAtLeast17($dobNormalized)) {
+                $error = 'You must be at least 17 years old to register.';
             } elseif (!filter_var($emailValue, FILTER_VALIDATE_EMAIL)) {
                 $error = 'Please enter a valid email address.';
-            } elseif (strlen($password) < 6) {
-                $error = 'Password must be at least 6 characters.';
+            } elseif ($passwordError !== '') {
+                $error = $passwordError;
+            } elseif ($password !== $confirmPassword) {
+                $error = 'Passwords do not match.';
             } else {
                 $checkStmt = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
                 $checkStmt->execute([$emailValue]);
 
                 if ($checkStmt->fetch()) {
-                    $error = 'An account with this email already exists.';
+                    $error = 'Email already registered.';
                 } else {
                     $hash = password_hash($password, PASSWORD_DEFAULT);
                     $activationToken = bin2hex(random_bytes(16));
                     $insertStmt = $pdo->prepare(
-                        'INSERT INTO users (full_name, email, phone, dob, postcode, password_hash, is_active, activation_token) VALUES (?, ?, ?, ?, ?, ?, 0, ?)'
+                        'INSERT INTO users (full_name, email, phone, address, dob, card_number, card_expiry, password_hash, is_active, activation_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)'
                     );
-                    $insertStmt->execute([$fullNameValue, $emailValue, $phoneValue, $dobNormalized, strtoupper($postcodeValue), $hash, $activationToken]);
+                    $insertStmt->execute([$fullNameValue, $emailValue, $phoneValue, $addressValue, $dobNormalized, $cardNumberValue, $cardExpiryValue, $hash, $activationToken]);
 
                     $mode = 'activate_sent';
                     $pendingActivationEmail = $emailValue;
@@ -263,18 +273,20 @@ try {
                         'link' => buildAuthActionUrl('reset', $resetToken, $redirect),
                         'linkLabel' => 'Reset Password Now →',
                     ];
+                    $success = 'A password reset link has been sent to your email.';
+                } else {
+                    $error = 'Account does not exist.';
                 }
-
-                $success = 'If an account matches that email, a password reset link has been sent.';
             }
         } elseif ($postAction === 'reset') {
             $newPassword = $_POST['new_password'] ?? '';
             $confirmPassword = $_POST['confirm_password'] ?? '';
+            $newPasswordError = getPasswordValidationError($newPassword);
 
             if (!$resetTokenValid) {
                 $error = 'Password reset link is invalid or has expired.';
-            } elseif (strlen($newPassword) < 6) {
-                $error = 'New password must be at least 6 characters.';
+            } elseif ($newPasswordError !== '') {
+                $error = $newPasswordError;
             } elseif ($newPassword !== $confirmPassword) {
                 $error = 'Passwords do not match.';
             } else {
@@ -282,24 +294,28 @@ try {
                 $pdo->prepare("UPDATE users SET password_hash = ?, reset_token = '', reset_expires_at = '' WHERE reset_token = ?")
                     ->execute([$newHash, $tokenParam]);
 
-                $success = 'Your password has been reset. Please sign in with your new password.';
+                $success = 'Password updated. Please sign in.';
                 $mode = 'login';
             }
         } elseif ($postAction === 'profile' && !empty($_SESSION['user'])) {
             $dobNormalized = normalizeDobToIso($dobValue);
-            $postcodeClean = strtoupper(trim($postcodeValue));
+            $addressClean = trim($addressValue);
+            $cardNumberClean = preg_replace('/\s+/', ' ', trim($cardNumberValue));
+            $cardExpiryClean = trim($cardExpiryValue);
 
-            if ($fullNameValue === '' || $phoneValue === '' || $postcodeClean === '' || $dobNormalized === '') {
-                $error = 'Please complete all required contact fields (Full Name, Phone, Postcode, Date of Birth).';
+            if ($fullNameValue === '' || $phoneValue === '' || $addressClean === '' || $dobNormalized === '') {
+                $error = 'Please complete all required contact fields (Full Name, Phone Number, Address, Date of Birth).';
                 $mode = 'profile';
             } else {
-                $pdo->prepare('UPDATE users SET full_name = ?, phone = ?, dob = ?, postcode = ? WHERE id = ?')
-                    ->execute([$fullNameValue, $phoneValue, $dobNormalized, $postcodeClean, $_SESSION['user']['id']]);
+                $pdo->prepare('UPDATE users SET full_name = ?, phone = ?, address = ?, dob = ?, card_number = ?, card_expiry = ? WHERE id = ?')
+                    ->execute([$fullNameValue, $phoneValue, $addressClean, $dobNormalized, $cardNumberClean, $cardExpiryClean, $_SESSION['user']['id']]);
 
                 $_SESSION['user']['full_name'] = $fullNameValue;
                 $_SESSION['user']['phone'] = $phoneValue;
+                $_SESSION['user']['address'] = $addressClean;
                 $_SESSION['user']['dob'] = $dobNormalized;
-                $_SESSION['user']['postcode'] = $postcodeClean;
+                $_SESSION['user']['card_number'] = $cardNumberClean;
+                $_SESSION['user']['card_expiry'] = $cardExpiryClean;
 
                 header('Location: ' . $redirect);
                 exit;

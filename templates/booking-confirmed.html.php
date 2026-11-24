@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Booking Confirmed · <?= htmlspecialchars($booking['ref']) ?> — ECAR Executive</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            enterprise: {
+              dark: '#0A0D10',
+              green: '#059669',
+              greenDark: '#047857',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'Manrope', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/CSS/style.css" />
+  <style>
+    @media print {
+      body { background: #FFFFFF !important; }
+      .no-print { display: none !important; }
+      .print-card { border: 1px solid #cbd5e1 !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased bg-[#F8F6F0] text-[#101513] py-8 px-4 sm:px-6">
+  <div class="max-w-[920px] mx-auto space-y-6">
+
+    <!-- Top Header & 3 Completed Steps -->
+    <header class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-black/10">
+      <a href="hero-ev.php" class="text-sm font-mono font-extrabold tracking-widest uppercase text-[#101513]">
+        ECAR EXECUTIVE
+      </a>
+      <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+        <span class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold">
+          1. Select Vehicle ✓
+        </span>
+        <span class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold">
+          2. Trip Details ✓
+        </span>
+        <span class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold">
+          3. Payment ✓
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Confirmation & Online Receipt Card (US-19) -->
+    <section class="print-card bg-white border border-black/10 rounded-2xl p-6 sm:p-10 shadow-sm space-y-8">
+
+      <!-- Success Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-black/10">
+        <div class="flex items-start gap-4">
+          <div class="w-12 h-12 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-700 flex items-center justify-center text-xl font-black shrink-0">
+            ✓
+          </div>
+          <div>
+            <h1 class="font-serif text-2xl sm:text-3xl font-bold text-[#101513]">
+              Booking Confirmed
+            </h1>
+            <p class="text-sm text-slate-600 mt-1">
+              Your executive electric vehicle is reserved and allocated. A confirmation email has been sent.
+            </p>
+          </div>
+        </div>
+        <div class="shrink-0">
+          <span class="inline-block font-mono text-sm font-bold px-4 py-2 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-200">
+            REF: <?= htmlspecialchars($booking['ref']) ?>
+          </span>
+        </div>
+      </div>
+
+      <!-- Two-Column Journey Details & Online Receipt (US-19) -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+
+        <!-- Left: Journey & Vehicle Details -->
+        <div class="md:col-span-7 space-y-4">
+          <h2 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
+            Journey &amp; Vehicle Details
+          </h2>
+
+          <div class="space-y-3 text-sm">
+            <div class="pb-3 border-b border-slate-100">
+              <span class="block text-xs font-mono uppercase tracking-wider text-slate-400">Service &amp; Vehicle</span>
+              <strong class="block text-base font-bold text-slate-900 mt-0.5"><?= htmlspecialchars($booking['serviceTitle']) ?></strong>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-slate-100">
+              <div>
+                <span class="block text-xs font-mono uppercase tracking-wider text-slate-400">Pick-up</span>
+                <strong class="block font-semibold text-slate-900 mt-0.5"><?= htmlspecialchars($booking['pickup']) ?></strong>
+              </div>
+              <div>
+                <span class="block text-xs font-mono uppercase tracking-wider text-slate-400">Drop-off / Return</span>
+                <strong class="block font-semibold text-slate-900 mt-0.5"><?= htmlspecialchars($booking['dropoff']) ?></strong>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-slate-100">
+              <div>
+                <span class="block text-xs font-mono uppercase tracking-wider text-slate-400">Schedule</span>
+                <strong class="block font-mono text-slate-900 mt-0.5"><?= htmlspecialchars($booking['schedule']) ?></strong>
+              </div>
+              <div>
+                <span class="block text-xs font-mono uppercase tracking-wider text-slate-400">Duration</span>
+                <strong class="block font-semibold text-slate-900 mt-0.5"><?= htmlspecialchars($booking['durationLabel'] ?: 'Standard Rental') ?></strong>
+              </div>
+            </div>
+            <div>
+              <span class="block text-xs font-mono uppercase tracking-wider text-slate-400">Driver / Allocation</span>
+              <strong class="block font-semibold text-slate-900 mt-0.5"><?= htmlspecialchars($booking['driverName']) ?></strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Online Receipt Box (#F4F1EA) -->
+        <div class="md:col-span-5 bg-[#F4F1EA] border border-black/10 rounded-xl p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-black/10 pb-3">
+            <h2 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-700">
+              Online Receipt
+            </h2>
+            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+              Paid &amp; Confirmed
+            </span>
+          </div>
+
+          <div class="space-y-2.5 text-sm">
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Payment Method</span>
+              <strong class="font-mono text-slate-900"><?= htmlspecialchars($booking['paymentMethod'] ?: 'VISA •••• 4242') ?></strong>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Issued At</span>
+              <span class="font-mono text-slate-800"><?= htmlspecialchars($booking['createdAt']) ?></span>
+            </div>
+            <div class="pt-2 border-t border-black/10 flex items-center justify-between text-slate-700">
+              <span>Subtotal</span>
+              <span class="font-mono">£<?= number_format($subtotal, 2) ?></span>
+            </div>
+            <div class="flex items-center justify-between text-emerald-700 font-medium">
+              <span>15% Online Discount</span>
+              <span class="font-mono">-£<?= number_format($discount, 2) ?></span>
+            </div>
+            <div class="flex items-center justify-between text-slate-700 pb-3 border-b border-black/10">
+              <span>VAT (20%)</span>
+              <span class="font-mono">£<?= number_format($vat, 2) ?></span>
+            </div>
+            <div class="flex items-baseline justify-between pt-1">
+              <div>
+                <span class="font-bold text-slate-900">Total Paid</span>
+                <span class="text-[11px] font-mono text-slate-500 ml-1">INCL. VAT</span>
+              </div>
+              <strong class="text-2xl font-mono font-extrabold text-emerald-800">
+                £<?= number_format($totalPaid, 2) ?>
+              </strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Actions: View, Download & Print Online Receipt (US-19) + View My Bookings -->
+      <div class="no-print pt-6 border-t border-black/10 flex flex-wrap items-center justify-between gap-3">
+
+          <a
+            href="booking-confirmed.php?ref=<?= urlencode($booking['ref']) ?>&amp;download=1"
+            class="h-11 px-5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold text-sm inline-flex items-center justify-center gap-2 transition"
+          >
+            <span>Download Receipt</span>
+          </a>
+          <button
+            type="button"
+            onclick="window.print()"
+            class="h-11 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <span>Print Receipt</span>
+          </button>
+
+          <a
+          href="activities.php"
+          class="ml-auto h-11 px-5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm inline-flex items-center justify-center gap-2 transition">
+          <span>View My Bookings</span>
+          <span>→</span>
+          </a>
+
+      </div>
+
+    </section>
+  </div>
+</body>
+</html>

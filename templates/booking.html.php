@@ -183,6 +183,15 @@ $sortOptions = [
            ======================================================== -->
       <section id="checkoutStep1" class="mt-6 sm:mt-8 space-y-6">
 
+        <?php if (!empty($_GET['unavailable'])): ?>
+          <div class="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950 flex items-start gap-3">
+            <span class="px-2 py-0.5 rounded bg-amber-200 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-900 shrink-0 mt-0.5">Unavailable</span>
+            <p class="font-medium leading-relaxed">
+              This vehicle was just booked or placed on a 10-minute payment hold by another customer. Please choose another available vehicle or adjust your schedule.
+            </p>
+          </div>
+        <?php endif; ?>
+
         <!-- Inline Search, Filter & Sort Bar (Keep user on results page) -->
         <form id="bookingInlineFilterForm" action="booking.php" method="GET" class="bg-white rounded-2xl border border-black/10 p-4 shadow-sm">
           <input type="hidden" name="step" value="1">
@@ -609,6 +618,60 @@ $sortOptions = [
       <!-- ========================================================
            STEP 3: SECURE PAYMENT & FINAL CONFIRMATION
            ======================================================== -->
+      <?php if (!empty($paymentFailed) && !empty($activeHoldBooking)): ?>
+        <div class="mt-6 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm" data-step3-hold-banner>
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded bg-rose-600 text-white font-mono text-[11px] font-bold uppercase tracking-wider">
+                Payment Failed · Error 402
+              </span>
+              <span class="font-mono text-xs font-bold text-rose-900">
+                Ref: <?= htmlspecialchars($activeHoldBooking['ref']) ?>
+              </span>
+            </div>
+            <p class="text-sm font-semibold text-rose-950 leading-relaxed">
+              Card authorization was declined. Your booking stays in Pending Payment — switch payment method or retry before the 10-minute hold expires.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 bg-amber-100 border border-amber-300 px-3.5 py-2 rounded-xl">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-900">10m Hold</span>
+            <span
+              class="js-step3-hold-countdown font-mono text-sm sm:text-base font-black text-amber-950"
+              data-locked-until-ts="<?= (int)$activeHoldBooking['lockedUntilTs'] ?>"
+              data-server-now="<?= (int)($serverNowTs ?? time()) ?>"
+            >
+              10:00 remaining
+            </span>
+          </div>
+        </div>
+      <?php elseif (!empty($activeHoldBooking)): ?>
+        <div class="mt-6 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm" data-step3-hold-banner>
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded bg-amber-700 text-white font-mono text-[11px] font-bold uppercase tracking-wider">
+                Vehicle Held · 10m Countdown
+              </span>
+              <span class="font-mono text-xs font-bold text-amber-950">
+                Ref: <?= htmlspecialchars($activeHoldBooking['ref']) ?>
+              </span>
+            </div>
+            <p class="text-sm font-medium text-amber-950 leading-relaxed">
+              This vehicle is reserved for you for 10 minutes while you complete payment.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 bg-amber-900 text-amber-100 px-3.5 py-2 rounded-xl">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-200">Time Left</span>
+            <span
+              class="js-step3-hold-countdown font-mono text-sm sm:text-base font-black"
+              data-locked-until-ts="<?= (int)$activeHoldBooking['lockedUntilTs'] ?>"
+              data-server-now="<?= (int)($serverNowTs ?? time()) ?>"
+            >
+              10:00 remaining
+            </span>
+          </div>
+        </div>
+      <?php endif; ?>
+
       <div id="checkoutStep3" class="suite-step-grid">
         <!-- Left: Order Manifest (Synchronized with Step 2 style) -->
         <section class="bg-[#141a18] text-white p-6 sm:p-8 flex flex-col justify-between">
@@ -661,6 +724,9 @@ $sortOptions = [
         <aside class="suite-concierge-panel flex flex-col justify-between">
           <form action="booking.php" method="POST" class="h-full flex flex-col justify-between gap-6">
             <input type="hidden" name="action" value="process_payment">
+            <?php if (!empty($activeHoldBooking)): ?>
+              <input type="hidden" name="hold_ref" value="<?= htmlspecialchars($activeHoldBooking['ref']) ?>">
+            <?php endif; ?>
             <input type="hidden" name="service" value="<?= htmlspecialchars($service) ?>">
             <input type="hidden" name="chauffeur_type" value="<?= htmlspecialchars($chauffeurType) ?>">
             <input type="hidden" name="car_id" value="<?= htmlspecialchars($selectedVehicle['id']) ?>">
@@ -754,14 +820,30 @@ $sortOptions = [
             </div>
 
             <!-- Action -->
-            <div class="pt-5 border-t border-black/10 flex items-center gap-3">
-              <a href="booking.php?step=2&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam . $addonParam) ?>" class="h-12 px-5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 transition whitespace-nowrap shrink-0 cursor-pointer">
-                ← Back
-              </a>
-              <button type="submit" class="suite-cta-btn flex-1 h-12 !mt-0 px-6 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer">
-                <span>Confirm &amp; Pay</span>
-                <span class="font-mono">£<?= number_format($pricing['totalPayable'], 2) ?></span>
-                <span>→</span>
+            <div class="pt-5 border-t border-black/10 space-y-2.5">
+              <div class="flex items-center gap-3">
+                <?php if (!empty($paymentFailed) && !empty($activeHoldBooking)): ?>
+                  <a href="activities.php?pending_payment=1&amp;ref=<?= urlencode($activeHoldBooking['ref']) ?>" class="h-12 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 transition whitespace-nowrap shrink-0 cursor-pointer">
+                    View in My Bookings
+                  </a>
+                  <button type="submit" name="payment_outcome" value="success" class="js-step3-retry-btn suite-cta-btn flex-1 h-12 !mt-0 px-6 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span>Retry Payment</span>
+                    <span class="font-mono">£<?= number_format($pricing['totalPayable'], 2) ?></span>
+                    <span>→</span>
+                  </button>
+                <?php else: ?>
+                  <a href="booking.php?step=2&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam . $addonParam) ?>" class="h-12 px-5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 transition whitespace-nowrap shrink-0 cursor-pointer">
+                    ← Back
+                  </a>
+                  <button type="submit" name="payment_outcome" value="success" class="js-step3-retry-btn suite-cta-btn flex-1 h-12 !mt-0 px-6 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span>Confirm &amp; Pay</span>
+                    <span class="font-mono">£<?= number_format($pricing['totalPayable'], 2) ?></span>
+                    <span>→</span>
+                  </button>
+                <?php endif; ?>
+              </div>
+              <button type="submit" name="payment_outcome" value="fail" class="w-full h-10 px-4 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs inline-flex items-center justify-center gap-2 transition cursor-pointer">
+                <span>Simulate Payment Issue (Keep Pending Payment)</span>
               </button>
             </div>
           </form>
@@ -787,6 +869,36 @@ $sortOptions = [
       inlineSort.addEventListener('change', function () {
         filterForm.submit();
       });
+    }
+
+    // Đồng hồ đếm ngược 10 phút ngay tại màn hình Payment Failed (Step 3)
+    const step3HoldEl = document.querySelector('.js-step3-hold-countdown');
+    if (step3HoldEl) {
+      const step3OpenMs = Date.now();
+      const lockedUntilTs = parseInt(step3HoldEl.dataset.lockedUntilTs || '0', 10);
+      const serverNowTs = parseInt(step3HoldEl.dataset.serverNow || '0', 10);
+
+      function updateStep3Timer() {
+        const elapsedSec = Math.floor((Date.now() - step3OpenMs) / 1000);
+        let remaining = lockedUntilTs - (serverNowTs + elapsedSec);
+        if (remaining <= 0) {
+          step3HoldEl.textContent = '00:00 · Expired';
+          const retryBtn = document.querySelector('.js-step3-retry-btn');
+          if (retryBtn) {
+            retryBtn.disabled = true;
+            retryBtn.textContent = 'Hold Expired';
+          }
+          return;
+        }
+        const m = Math.floor(remaining / 60);
+        const s = remaining % 60;
+        const mm = m < 10 ? '0' + m : '' + m;
+        const ss = s < 10 ? '0' + s : '' + s;
+        step3HoldEl.textContent = mm + ':' + ss + ' remaining';
+      }
+
+      updateStep3Timer();
+      setInterval(updateStep3Timer, 1000);
     }
   </script>
 </body>

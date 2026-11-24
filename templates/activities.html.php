@@ -68,6 +68,35 @@ foreach ($bookings ?? [] as $b) {
         <?php endif; ?>
       </div>
     </div>
+  <?php elseif (!empty($_GET['pending_payment'])): ?>
+    <div class="bg-amber-900 border-b border-amber-700/80 text-white py-3 px-4 shadow-inner">
+      <div class="max-w-[1280px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded bg-amber-800 border border-amber-600 font-mono font-black text-[11px] uppercase tracking-wider text-amber-200">
+            Payment Hold · 10m
+          </span>
+          <span class="font-semibold text-amber-50">
+            A payment issue occurred. Your vehicle is locked for 10 minutes so you can complete payment without losing it.
+          </span>
+        </div>
+        <?php if (!empty($_GET['ref'])): ?>
+          <span class="font-mono bg-slate-950/80 px-2.5 py-1 rounded border border-amber-500/50 text-amber-300 font-bold">
+            Ref: <?= htmlspecialchars($_GET['ref']) ?>
+          </span>
+        <?php endif; ?>
+      </div>
+    </div>
+  <?php elseif (!empty($_GET['expired'])): ?>
+    <div class="bg-rose-900 border-b border-rose-700/80 text-white py-3 px-4 shadow-inner">
+      <div class="max-w-[1280px] mx-auto flex items-center gap-3 text-xs sm:text-sm">
+        <span class="px-2.5 py-1 rounded bg-rose-800 border border-rose-600 font-mono font-black text-[11px] uppercase tracking-wider text-rose-200">
+          Hold Expired
+        </span>
+        <span class="font-semibold text-slate-100">
+          The 10-minute payment hold has expired and the vehicle has been released.
+        </span>
+      </div>
+    </div>
   <?php elseif (!empty($_GET['cancelled'])): ?>
     <div class="bg-rose-900 border-b border-rose-700/80 text-white py-3 px-4 shadow-inner">
       <div class="max-w-[1280px] mx-auto flex items-center gap-3 text-xs sm:text-sm">
@@ -93,32 +122,40 @@ foreach ($bookings ?? [] as $b) {
   <?php endif; ?>
 
   <!-- MAIN ACTIVITIES CONTENT AREA -->
-  <main class="flex-grow max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
-    
-    <!-- Header Section (Compact) -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-slate-300/80">
-      <div>
-        <a href="hero-ev.php" class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-emerald-800 mb-2">
-          <span>←</span>
-          <span>Back to Home</span>
-        </a>
-        <h1 class="text-3xl sm:text-4xl font-extrabold font-serif text-slate-900 tracking-tight">
-          My Bookings
-        </h1>
-      </div>
+  <main class="flex-grow w-full min-h-screen flex flex-col lg:flex-row">
 
-      <!-- Quick Stats -->
-      <div class="flex items-center gap-3 shrink-0">
-        <div class="bg-white border border-slate-200 rounded-xl px-5 py-2.5 shadow-xs text-center">
-          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Active</span>
-          <span class="font-serif font-black text-2xl text-emerald-800"><?= $activeCount ?></span>
+      <!-- LEFT COLUMN: Full-height Sidebar (My Profile | My Bookings) -->
+      <?php
+        $activeTab = 'bookings';
+        include __DIR__ . '/../includes/account-sidebar.php';
+      ?>
+
+      <!-- RIGHT COLUMN: My Bookings Details -->
+      <div class="flex-1 w-full min-w-0 px-6 sm:px-10 lg:px-14 py-8 sm:py-12 space-y-6">
+
+        <!-- Header Section (Compact) -->
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-slate-300/80">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold font-serif text-slate-900 tracking-tight">
+              My Bookings
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">
+              Track your reservations, download receipts, or manage upcoming trips.
+            </p>
+          </div>
+
+          <!-- Quick Stats -->
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="bg-white border border-slate-200 rounded-xl px-5 py-2.5 shadow-xs text-center">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Active</span>
+              <span class="font-serif font-black text-2xl text-emerald-800"><?= $activeCount ?></span>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl px-5 py-2.5 shadow-xs text-center">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Total</span>
+              <span class="font-serif font-black text-2xl text-slate-800"><?= $totalCount ?></span>
+            </div>
+          </div>
         </div>
-        <div class="bg-white border border-slate-200 rounded-xl px-5 py-2.5 shadow-xs text-center">
-          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Total</span>
-          <span class="font-serif font-black text-2xl text-slate-800"><?= $totalCount ?></span>
-        </div>
-      </div>
-    </div>
 
     <!-- BOOKING SEARCH BAR (LARGE & CLEAR) -->
     <form action="activities.php" method="GET" class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -165,6 +202,12 @@ foreach ($bookings ?? [] as $b) {
           Upcoming & Active
         </a>
         <a 
+          href="activities.php?filter=PENDING" 
+          class="px-4 py-2 rounded-lg transition <?= $currentFilter === 'PENDING' ? 'bg-white text-amber-800 shadow-sm' : 'hover:text-slate-900' ?>"
+        >
+          Pending Payment
+        </a>
+        <a 
           href="activities.php?filter=COMPLETED" 
           class="px-4 py-2 rounded-lg transition <?= $currentFilter === 'COMPLETED' ? 'bg-white text-slate-900 shadow-sm' : 'hover:text-slate-900' ?>"
         >
@@ -205,11 +248,23 @@ foreach ($bookings ?? [] as $b) {
         <?php foreach ($bookings as $item): ?>
           <?php 
             $status = strtoupper($item['status'] ?? 'CONFIRMED');
+            $isPending = ($status === 'PENDING_PAYMENT');
+            $isExpired = ($status === 'EXPIRED');
             $isCancelled = ($status === 'CANCELLED');
-            $badgeBg = $isCancelled ? 'bg-rose-100 text-rose-800 border-rose-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200';
-            $statusLabel = $item['statusLabel'] ?? ($isCancelled ? 'Booking Cancelled (Refunded)' : 'Confirmed & Allocated');
+            $isInactive = ($isCancelled || $isExpired);
+            $lockedUntilTs = (int)($item['lockedUntilTs'] ?? 0);
+
+            if ($isPending) {
+                $badgeBg = 'bg-amber-100 text-amber-900 border-amber-300';
+            } elseif ($isInactive) {
+                $badgeBg = 'bg-rose-100 text-rose-800 border-rose-200';
+            } else {
+                $badgeBg = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            }
+
+            $statusLabel = $item['statusLabel'] ?? ($isCancelled ? 'Booking Cancelled (Refunded)' : ($isExpired ? 'Payment Hold Expired' : ($isPending ? 'Payment Pending (10m Hold)' : 'Confirmed & Allocated')));
           ?>
-          <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5 transition-all hover:border-slate-300">
+          <div class="bg-white border <?= $isPending ? 'border-amber-300 ring-1 ring-amber-200' : 'border-slate-200' ?> rounded-2xl p-5 sm:p-6 shadow-sm space-y-5 transition-all hover:border-slate-300" data-booking-card="<?= htmlspecialchars($item['ref'] ?? '') ?>">
             <!-- Card Header -->
             <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div class="flex flex-wrap items-center gap-3">
@@ -220,10 +275,28 @@ foreach ($bookings ?? [] as $b) {
                   <?= htmlspecialchars($item['serviceTitle'] ?? 'Executive Service') ?>
                 </h3>
               </div>
-              <span class="text-xs font-mono font-bold px-3 py-1 rounded-full border <?= $badgeBg ?>">
+              <span class="js-card-badge text-xs font-mono font-bold px-3 py-1 rounded-full border <?= $badgeBg ?>">
                 <?= htmlspecialchars($statusLabel) ?>
               </span>
             </div>
+
+            <?php if ($isPending && $lockedUntilTs > 0): ?>
+              <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="text-xs sm:text-sm text-amber-950 font-medium">
+                  Payment interrupted — this vehicle is temporarily locked for you. Complete payment before the timer expires.
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-[11px] font-mono uppercase tracking-wider text-amber-800 font-bold">Time Left</span>
+                  <span
+                    class="js-hold-countdown font-mono text-base sm:text-lg font-black px-3 py-1 rounded-lg bg-amber-900 text-amber-100"
+                    data-locked-until-ts="<?= $lockedUntilTs ?>"
+                    data-server-now="<?= (int)($serverNowTs ?? time()) ?>"
+                  >
+                    10:00
+                  </span>
+                </div>
+              </div>
+            <?php endif; ?>
 
             <!-- Route, Schedule & Total -->
             <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
@@ -255,7 +328,34 @@ foreach ($bookings ?? [] as $b) {
 
             <!-- Card Actions -->
             <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3 text-xs sm:text-sm">
-              <?php if (!$isCancelled): ?>
+              <?php if ($isPending): ?>
+                <form action="activities.php" method="POST" class="inline">
+                  <input type="hidden" name="action" value="cancel">
+                  <input type="hidden" name="booking_ref" value="<?= htmlspecialchars($item['ref'] ?? '') ?>">
+                  <button 
+                    type="submit" 
+                    class="px-4 py-2 text-rose-600 hover:text-rose-800 hover:bg-rose-50 font-bold rounded-xl transition cursor-pointer"
+                  >
+                    Cancel Hold
+                  </button>
+                </form>
+                <form action="activities.php" method="POST" class="inline">
+                  <input type="hidden" name="action" value="retry_payment">
+                  <input type="hidden" name="booking_ref" value="<?= htmlspecialchars($item['ref'] ?? '') ?>">
+                  <button 
+                    type="submit" 
+                    class="js-retry-pay-btn px-5 py-2.5 bg-enterprise-green hover:bg-enterprise-greenDark text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Complete Payment (£<?= number_format((float)($item['totalPayable'] ?? 0), 2) ?>) →
+                  </button>
+                </form>
+              <?php elseif (!$isInactive): ?>
+                <a
+                  href="booking-confirmed.php?ref=<?= urlencode($item['ref'] ?? '') ?>"
+                  class="px-4 py-2 border border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-bold rounded-xl transition"
+                >
+                  View &amp; Print Receipt
+                </a>
                 <form action="activities.php" method="POST" class="inline">
                   <input type="hidden" name="action" value="cancel">
                   <input type="hidden" name="booking_ref" value="<?= htmlspecialchars($item['ref'] ?? '') ?>">
@@ -289,10 +389,65 @@ foreach ($bookings ?? [] as $b) {
           </div>
         <?php endforeach; ?>
       <?php endif; ?>
-    </div>
+        </div>
 
+      </div>
   </main>
 
   <script src="assets/JS/hero-ev.js"></script>
+  <script>
+    // Tìm tất cả đồng hồ đếm ngược 10 phút đang hiển thị trên trang
+    const danhSachDongHo = document.querySelectorAll('.js-hold-countdown');
+
+    if (danhSachDongHo.length > 0) {
+      const lucMoTrang = Date.now();
+
+      function doiSangPhutGiay(tongGiay) {
+        if (tongGiay < 0) tongGiay = 0;
+        const phut = Math.floor(tongGiay / 60);
+        const giay = tongGiay % 60;
+        const chuoiPhut = phut < 10 ? '0' + phut : '' + phut;
+        const chuoiGiay = giay < 10 ? '0' + giay : '' + giay;
+        return chuoiPhut + ':' + chuoiGiay;
+      }
+
+      function capNhatDongHo() {
+        const soGiayDaTroiQua = Math.floor((Date.now() - lucMoTrang) / 1000);
+
+        for (let i = 0; i < danhSachDongHo.length; i++) {
+          const dongHo = danhSachDongHo[i];
+          const mocHetHan = parseInt(dongHo.dataset.lockedUntilTs, 10);
+          const gioServerLucDau = parseInt(dongHo.dataset.serverNow, 10);
+          const giayConLai = mocHetHan - (gioServerLucDau + soGiayDaTroiQua);
+
+          if (giayConLai <= 0) {
+            dongHo.textContent = '00:00 · Expired';
+            dongHo.classList.remove('bg-amber-900', 'text-amber-100');
+            dongHo.classList.add('bg-rose-900', 'text-rose-100');
+
+            // Khóa nút thanh toán lại vì đã hết 10 phút
+            const card = dongHo.closest('[data-booking-card]');
+            if (card) {
+              const nutThanhToan = card.querySelector('.js-retry-pay-btn');
+              if (nutThanhToan) {
+                nutThanhToan.disabled = true;
+                nutThanhToan.textContent = 'Hold Expired';
+              }
+              const nhanTrangThai = card.querySelector('.js-card-badge');
+              if (nhanTrangThai) {
+                nhanTrangThai.textContent = 'Payment Hold Expired';
+                nhanTrangThai.className = 'js-card-badge text-xs font-mono font-bold px-3 py-1 rounded-full border bg-rose-100 text-rose-800 border-rose-200';
+              }
+            }
+          } else {
+            dongHo.textContent = doiSangPhutGiay(giayConLai);
+          }
+        }
+      }
+
+      capNhatDongHo();
+      setInterval(capNhatDongHo, 1000);
+    }
+  </script>
 </body>
 </html>

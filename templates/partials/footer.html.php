@@ -23,9 +23,6 @@ $currentYear = date('Y');
 
         <div class="ecar-footer-contact-group">
           <span class="ecar-footer-label">24/7 Dispatch &amp; Concierge</span>
-          <a href="mailto:dispatch@ecar-london.co.uk" class="ecar-footer-contact-link">
-            dispatch@ecar-london.co.uk
-          </a>
           <a href="tel:02079460990" class="ecar-footer-contact-link font-mono">
             020 7946 0990
           </a>
@@ -35,12 +32,6 @@ $currentYear = date('Y');
       <!-- Explore Navigation -->
       <nav class="ecar-footer-column" aria-label="Footer navigation">
         <h2>Explore</h2>
-        <a href="hero-ev.php">
-          <span>Book a Journey</span>
-          <svg class="ecar-footer-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </a>
         <a href="hero-ev.php?service=self_drive">
           <span>Self-Drive EV</span>
           <svg class="ecar-footer-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -55,12 +46,6 @@ $currentYear = date('Y');
         </a>
         <a href="hero-ev.php#how-it-works">
           <span>How It Works</span>
-          <svg class="ecar-footer-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </a>
-        <a href="activities.php">
-          <span>My Activities</span>
           <svg class="ecar-footer-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -106,7 +91,7 @@ $currentYear = date('Y');
     <!-- Meta & Legal Strip -->
     <div class="ecar-footer-meta">
       <div class="ecar-footer-legal-links">
-        <p>© <?= htmlspecialchars($currentYear) ?> PrivateHire Cars London Ltd (ECar Platform).</p>
+        <p>© <?= htmlspecialchars($currentYear) ?> ECar Platform.</p>
       </div>
 
       <button

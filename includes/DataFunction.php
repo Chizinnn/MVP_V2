@@ -93,12 +93,30 @@ function formatRentalDurationLabel($totalHours)
 }
 
 // Hàm 3: Kiểm tra 1 chiếc xe có trống trong khoảng thời gian khách chọn không
-function isVehicleAvailable($carId, $reqStart, $reqEnd, $bookings)
+function isVehicleAvailable($carId, $reqStart, $reqEnd, $bookings, $ignoreRef = '')
 {
+    $now = time();
+
     foreach ($bookings as $booking) {
-        // Bỏ qua đơn đã hủy
-        if (($booking['status'] ?? '') === 'CANCELLED') {
+        $status = strtoupper($booking['status'] ?? '');
+
+        // Bỏ qua đơn đã hủy hoặc đã hết hạn giữ xe
+        if ($status === 'CANCELLED' || $status === 'EXPIRED') {
             continue;
+        }
+
+        // Bỏ qua chính đơn đang thanh toán lại (nếu có)
+        if ($ignoreRef !== '' && ($booking['ref'] ?? '') === $ignoreRef) {
+            continue;
+        }
+
+        // Với đơn đang chờ thanh toán (PENDING_PAYMENT), chỉ khóa xe nếu còn trong hạn 10 phút
+        if ($status === 'PENDING_PAYMENT') {
+            $lockedUntil = $booking['locked_until'] ?? '';
+            $lockedTs = $lockedUntil !== '' ? strtotime($lockedUntil) : false;
+            if ($lockedTs === false || $lockedTs <= $now) {
+                continue;
+            }
         }
 
         // Bỏ qua nếu không phải xe đang xét
@@ -239,8 +257,29 @@ function calculateRentalPrice($vehicle, $rentalDays, $childSeat = false, $extraD
     ];
 }
 
-// Hàm 7: Kiểm tra ngày sinh (DoB) có đủ 18 tuổi tính đến hôm nay chưa
-function isAtLeast18($dob)
+// Check password strength: at least 8 chars, 1 uppercase, 1 number, 1 special character (US-01a AC2 & US-04 AC4)
+function getPasswordValidationError($password)
+{
+    $password = (string)$password;
+
+    if (strlen($password) < 8) {
+        return 'Password must be at least 8 characters long.';
+    }
+    if (!preg_match('/[A-Z]/', $password)) {
+        return 'Password must contain at least one uppercase letter.';
+    }
+    if (!preg_match('/[0-9]/', $password)) {
+        return 'Password must contain at least one number.';
+    }
+    if (!preg_match('/[^A-Za-z0-9]/', $password)) {
+        return 'Password must contain at least one special character.';
+    }
+
+    return '';
+}
+
+// Check if Date of Birth (DoB) is at least 17 years old as of today (US-01a AC2 & US-09a AC1)
+function isAtLeast17($dob)
 {
     $dob = trim((string)$dob);
     if ($dob === '') {
@@ -252,16 +291,22 @@ function isAtLeast18($dob)
         return false;
     }
 
-    // Cộng thêm 18 năm vào ngày sinh, nếu <= thời điểm hiện tại thì đã đủ 18 tuổi
-    $eighteenthBirthday = strtotime('+18 years', $birthTimestamp);
-    if ($eighteenthBirthday === false) {
+    // Add 17 years to birth date; if <= current time, customer is 17 or above
+    $seventeenthBirthday = strtotime('+17 years', $birthTimestamp);
+    if ($seventeenthBirthday === false) {
         return false;
     }
 
-    return $eighteenthBirthday <= time();
+    return $seventeenthBirthday <= time();
 }
 
-// Hàm 8: Kiểm tra user có đủ điều kiện sang bước thanh toán không
+// Keep isAtLeast18() alias calling isAtLeast17() for backwards compatibility
+function isAtLeast18($dob)
+{
+    return isAtLeast17($dob);
+}
+
+// Check if user meets requirements to proceed to payment
 function canProceedToSelfDrivePayment($user, $serviceType = 'self_drive')
 {
     if (empty($user)) {
@@ -269,10 +314,10 @@ function canProceedToSelfDrivePayment($user, $serviceType = 'self_drive')
     }
 
     if ($serviceType === 'self_drive') {
-        return isAtLeast18($user['dob'] ?? '');
+        return isAtLeast17($user['dob'] ?? '');
     }
 
-    // Dịch vụ Chauffeur (có tài xế) chỉ cần đã đăng nhập
+    // Chauffeur service only requires signed-in customer
     return true;
 }
 
@@ -283,7 +328,7 @@ function isUserProfileComplete($user)
         return false;
     }
 
-    $requiredFields = ['full_name', 'email', 'phone', 'dob', 'postcode'];
+    $requiredFields = ['full_name', 'email', 'phone', 'address', 'dob'];
     foreach ($requiredFields as $field) {
         if (trim((string)($user[$field] ?? '')) === '') {
             return false;
@@ -339,4 +384,216 @@ function getServiceLabel($service, $chauffeurType = 'airport')
     ];
 
     return $labels[$chauffeurType] ?? 'Executive Chauffeur Drive';
+}
+
+// ========================================================
+// TẦNG DỮ LIỆU BOOKING (MYSQL - KHÓA XE 10 PHÚT)
+// ========================================================
+
+// 1. Tự động mở khóa các đơn PENDING_PAYMENT đã quá 10 phút
+function expireStalePendingBookings($pdo)
+{
+    $now = date('Y-m-d H:i:s');
+    $sql = "UPDATE bookings
+            SET status = 'EXPIRED',
+                status_label = 'Payment Hold Expired',
+                locked_until = NULL
+            WHERE status = 'PENDING_PAYMENT'
+              AND locked_until IS NOT NULL
+              AND locked_until <= ?";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$now]);
+}
+
+// 2. Đổi 1 dòng dữ liệu từ MySQL thành mảng dễ dùng cho giao diện
+function mapBookingRow($row)
+{
+    $lockedUntil = $row['locked_until'] ?? null;
+    $lockedTs = 0;
+    if (!empty($lockedUntil)) {
+        $lockedTs = (int)strtotime($lockedUntil);
+    }
+
+    $createdAt = '';
+    if (!empty($row['created_at'])) {
+        $createdAt = date('d/m/Y H:i', strtotime($row['created_at']));
+    }
+
+    return [
+        'id' => (int)($row['id'] ?? 0),
+        'ref' => $row['ref'] ?? '',
+        'user_id' => (int)($row['user_id'] ?? 0),
+        'user_email' => $row['user_email'] ?? '',
+        'car_id' => $row['car_id'] ?? '',
+        'type' => $row['type'] ?? '',
+        'serviceTitle' => $row['service_title'] ?? '',
+        'pickup' => $row['pickup'] ?? '',
+        'dropoff' => $row['dropoff'] ?? '',
+        'pickup_at' => $row['pickup_at'] ?? '',
+        'return_at' => $row['return_at'] ?? '',
+        'schedule' => $row['schedule'] ?? '',
+        'durationLabel' => $row['duration_label'] ?? '',
+        'vehicleType' => $row['vehicle_type'] ?? '',
+        'driverName' => $row['driver_name'] ?? '',
+        'driverVehicle' => $row['driver_vehicle'] ?? '',
+        'paymentMethod' => $row['payment_method'] ?? '',
+        'totalPayable' => (float)($row['total_payable'] ?? 0),
+        'status' => strtoupper($row['status'] ?? 'CONFIRMED'),
+        'statusLabel' => $row['status_label'] ?? '',
+        'lockedUntil' => $lockedUntil,
+        'lockedUntilTs' => $lockedTs,
+        'createdAt' => $createdAt,
+    ];
+}
+
+// 3. Lấy các đơn đang giữ xe (CONFIRMED hoặc PENDING_PAYMENT) để kiểm tra trùng lịch
+function getBookingsForAvailability($pdo)
+{
+    // Trước khi kiểm tra, dọn dẹp các đơn đã hết hạn 10 phút
+    expireStalePendingBookings($pdo);
+
+    $sql = "SELECT ref, user_id, car_id, pickup_at, return_at, status, locked_until
+            FROM bookings
+            WHERE status IN ('CONFIRMED', 'PENDING_PAYMENT')";
+    $stmt = $pdo->query($sql);
+
+    return $stmt->fetchAll();
+}
+
+// 4. Lấy danh sách đơn đặt xe của user đang đăng nhập
+function getUserBookings($pdo, $userId, $userEmail = '')
+{
+    expireStalePendingBookings($pdo);
+
+    $sql = "SELECT * FROM bookings
+            WHERE user_id = ? OR (user_email != '' AND user_email = ?)
+            ORDER BY id DESC";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([(int)$userId, (string)$userEmail]);
+    $rows = $stmt->fetchAll();
+
+    $list = [];
+    foreach ($rows as $row) {
+        $list[] = mapBookingRow($row);
+    }
+    return $list;
+}
+
+// 5. Tìm 1 đơn đặt xe theo mã ref
+function findBookingByRef($pdo, $ref)
+{
+    expireStalePendingBookings($pdo);
+
+    $stmt = $pdo->prepare("SELECT * FROM bookings WHERE ref = ? LIMIT 1");
+    $stmt->execute([$ref]);
+    $row = $stmt->fetch();
+
+    if (!$row) {
+        return null;
+    }
+    return mapBookingRow($row);
+}
+
+// 6. Thêm 1 đơn đặt xe mới vào MySQL
+function createBookingRecord($pdo, $data)
+{
+    $sql = "INSERT INTO bookings (
+                ref, user_id, user_email, car_id, type, service_title,
+                pickup, dropoff, pickup_at, return_at, schedule, duration_label,
+                vehicle_type, driver_name, driver_vehicle, payment_method,
+                total_payable, status, status_label, locked_until
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        $data['ref'],
+        (int)($data['user_id'] ?? 0),
+        $data['user_email'] ?? '',
+        $data['car_id'] ?? '',
+        $data['type'] ?? '',
+        $data['service_title'] ?? '',
+        $data['pickup'] ?? '',
+        $data['dropoff'] ?? '',
+        $data['pickup_at'] ?? '',
+        $data['return_at'] ?? '',
+        $data['schedule'] ?? '',
+        $data['duration_label'] ?? '',
+        $data['vehicle_type'] ?? '',
+        $data['driver_name'] ?? '',
+        $data['driver_vehicle'] ?? '',
+        $data['payment_method'] ?? '',
+        (float)($data['total_payable'] ?? 0),
+        $data['status'] ?? 'CONFIRMED',
+        $data['status_label'] ?? '',
+        $data['locked_until'] ?? null,
+    ]);
+}
+
+// 7. Khi user thanh toán lại thành công trong 10 phút -> đổi sang CONFIRMED và bỏ khóa
+function completePendingBooking($pdo, $ref, $userId, $statusLabel, $paymentMethod = '')
+{
+    $now = date('Y-m-d H:i:s');
+    if ($paymentMethod !== '') {
+        $sql = "UPDATE bookings
+                SET status = 'CONFIRMED',
+                    status_label = ?,
+                    payment_method = ?,
+                    locked_until = NULL
+                WHERE ref = ?
+                  AND user_id = ?
+                  AND status = 'PENDING_PAYMENT'
+                  AND locked_until IS NOT NULL
+                  AND locked_until > ?";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$statusLabel, $paymentMethod, $ref, (int)$userId, $now]);
+    } else {
+        $sql = "UPDATE bookings
+                SET status = 'CONFIRMED',
+                    status_label = ?,
+                    locked_until = NULL
+                WHERE ref = ?
+                  AND user_id = ?
+                  AND status = 'PENDING_PAYMENT'
+                  AND locked_until IS NOT NULL
+                  AND locked_until > ?";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$statusLabel, $ref, (int)$userId, $now]);
+    }
+
+    return $stmt->rowCount() > 0;
+}
+
+// 8. Hủy đơn đặt xe (hoặc hủy giữ xe 10 phút để mở khóa ngay)
+function cancelBookingRecord($pdo, $ref, $userId)
+{
+    $booking = findBookingByRef($pdo, $ref);
+    if (!$booking || (int)$booking['user_id'] !== (int)$userId) {
+        return false;
+    }
+
+    $newLabel = 'Booking Cancelled (Refunded)';
+    if ($booking['status'] === 'PENDING_PAYMENT') {
+        $newLabel = 'Payment Hold Cancelled';
+    }
+
+    $sql = "UPDATE bookings
+            SET status = 'CANCELLED',
+                status_label = ?,
+                locked_until = NULL
+            WHERE ref = ? AND user_id = ? AND status IN ('CONFIRMED', 'PENDING_PAYMENT')";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$newLabel, $ref, (int)$userId]);
+
+    return $stmt->rowCount() > 0;
+}
+
+// 9. Xóa đơn đã hủy hoặc đã hết hạn khỏi lịch sử
+function deleteBookingRecord($pdo, $ref, $userId)
+{
+    $sql = "DELETE FROM bookings
+            WHERE ref = ? AND user_id = ? AND status IN ('CANCELLED', 'EXPIRED')";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$ref, (int)$userId]);
+
+    return $stmt->rowCount() > 0;
 }

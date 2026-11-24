@@ -1,84 +1,109 @@
 <?php
 /**
- * Controller: Executive Activities & Bookings
+ * Controller: Executive Activities & Bookings (MySQL + 10-minute Payment Hold)
  * Route: /activities.php
  */
 
 session_start();
 
-// Initialize sample bookings if empty
-if (!isset($_SESSION['bookings'])) {
-    $_SESSION['bookings'] = [
-        [
-            'ref' => 'PHC-98214',
-            'type' => 'Executive Chauffeur Drive',
-            'serviceTitle' => 'Airport Meet & Greet (Heathrow T2)',
-            'pickup' => 'Heathrow Airport Terminal 2 (Gate 3)',
-            'dropoff' => 'The Savoy Hotel, Strand, London WC2R 0EZ',
-            'schedule' => date('d/m/Y') . ' at 14:30',
-            'vehicleType' => 'Executive Saloon (Mercedes E-Class)',
-            'driverName' => 'Mr. David Miller',
-            'driverVehicle' => 'Mercedes E-Class · LD26 ECV',
-            'totalPayable' => 80.75,
-            'status' => 'CONFIRMED',
-            'statusLabel' => 'Confirmed & Chauffeur Allocated',
-            'createdAt' => date('d/m/Y 10:15')
-        ]
-    ];
+require_once __DIR__ . '/includes/DataConnection.php';
+require_once __DIR__ . '/includes/DataFunction.php';
+
+if (empty($_SESSION['user'])) {
+    header('Location: login.php?redirect=' . urlencode('activities.php'));
+    exit;
 }
 
-// Handle Cancel Action (US-13)
+$pdo = getDbConnection();
+$userId = (int)($_SESSION['user']['id'] ?? 0);
+$userEmail = trim($_SESSION['user']['email'] ?? '');
+
+// Handle Retry Payment Action (Complete a 10-minute locked booking)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retry_payment') {
+    $retryRef = trim($_POST['booking_ref'] ?? '');
+    $booking = findBookingByRef($pdo, $retryRef);
+
+    if (!$booking || ((int)$booking['user_id'] !== $userId && $booking['user_email'] !== $userEmail)) {
+        header('Location: activities.php?expired=1');
+        exit;
+    }
+
+    if ($booking['status'] !== 'PENDING_PAYMENT' || (int)$booking['lockedUntilTs'] <= time()) {
+        header('Location: activities.php?expired=1&ref=' . urlencode($retryRef));
+        exit;
+    }
+
+    $isChauffeur = stripos($booking['type'] ?? '', 'Chauffeur') !== false;
+    $statusLabel = $isChauffeur ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
+
+    if (completePendingBooking($pdo, $retryRef, (int)$booking['user_id'], $statusLabel)) {
+        header('Location: booking-confirmed.php?ref=' . urlencode($retryRef));
+    } else {
+        header('Location: activities.php?expired=1&ref=' . urlencode($retryRef));
+    }
+    exit;
+}
+
+// Handle Cancel Action (US-13) / Release 10-minute hold
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel') {
     $cancelRef = trim($_POST['booking_ref'] ?? '');
-    foreach ($_SESSION['bookings'] as &$b) {
-        if ($b['ref'] === $cancelRef) {
-            $b['status'] = 'CANCELLED';
-            $b['statusLabel'] = 'Booking Cancelled (Refunded)';
-            break;
-        }
-    }
-    unset($b);
+    cancelBookingRecord($pdo, $cancelRef, $userId);
     header('Location: activities.php?cancelled=1');
     exit;
 }
 
-// Handle Delete Action (Remove from history)
+// Handle Delete Action (Remove cancelled/expired from history)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete') {
     $deleteRef = trim($_POST['booking_ref'] ?? '');
-    foreach ($_SESSION['bookings'] as $index => $b) {
-        if (($b['ref'] ?? '') === $deleteRef) {
-            unset($_SESSION['bookings'][$index]);
-            break;
-        }
-    }
-    $_SESSION['bookings'] = array_values($_SESSION['bookings']);
+    deleteBookingRecord($pdo, $deleteRef, $userId);
     header('Location: activities.php?deleted=1');
     exit;
 }
 
-// Filter bookings
+// Load user bookings from MySQL (auto-expires stale >10m locks)
+$allUserBookings = getUserBookings($pdo, $userId, $userEmail);
+
+// Lọc danh sách đơn đặt xe theo ô tìm kiếm hoặc tab đang chọn
 $filter = $_GET['filter'] ?? 'ALL';
 $searchRef = trim($_GET['ref'] ?? '');
+$bookings = [];
 
-$bookings = $_SESSION['bookings'];
+foreach ($allUserBookings as $item) {
+    $st = $item['status'] ?? '';
 
-if (!empty($searchRef)) {
-    $searchUpper = strtoupper($searchRef);
-    $bookings = array_filter($bookings, function ($b) use ($searchUpper) {
-        return strpos(strtoupper($b['ref'] ?? ''), $searchUpper) !== false;
-    });
-} elseif ($filter === 'UPCOMING') {
-    $bookings = array_filter($bookings, function ($b) {
-        return ($b['status'] ?? '') === 'CONFIRMED';
-    });
-} elseif ($filter === 'CANCELLED') {
-    $bookings = array_filter($bookings, function ($b) {
-        return ($b['status'] ?? '') === 'CANCELLED';
-    });
-} elseif ($filter === 'COMPLETED') {
-    $bookings = array_filter($bookings, function ($b) {
-        return ($b['status'] ?? '') === 'COMPLETED';
-    });
+    // Nếu người dùng gõ mã đơn vào ô tìm kiếm
+    if ($searchRef !== '') {
+        $maDon = strtoupper($item['ref'] ?? '');
+        $tuKhoa = strtoupper($searchRef);
+        if (strpos($maDon, $tuKhoa) !== false) {
+            $bookings[] = $item;
+        }
+        continue;
+    }
+
+    // Ngược lại, lọc theo từng tab
+    if ($filter === 'UPCOMING') {
+        if ($st === 'CONFIRMED' || $st === 'PENDING_PAYMENT') {
+            $bookings[] = $item;
+        }
+    } elseif ($filter === 'PENDING') {
+        if ($st === 'PENDING_PAYMENT') {
+            $bookings[] = $item;
+        }
+    } elseif ($filter === 'CANCELLED') {
+        if ($st === 'CANCELLED' || $st === 'EXPIRED') {
+            $bookings[] = $item;
+        }
+    } elseif ($filter === 'COMPLETED') {
+        if ($st === 'COMPLETED') {
+            $bookings[] = $item;
+        }
+    } else {
+        // Tab ALL: lấy tất cả
+        $bookings[] = $item;
+    }
 }
+
+$serverNowTs = time();
 
 include __DIR__ . '/templates/activities.html.php';

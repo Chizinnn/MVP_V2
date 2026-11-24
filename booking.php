@@ -7,9 +7,11 @@
 session_start();
 
 require_once __DIR__ . '/includes/vehicles.php';
+require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
-$existingBookings = $_SESSION['bookings'] ?? [];
+$pdo = getDbConnection();
+$existingBookings = getBookingsForAvailability($pdo);
 
 // ========================================================
 // 1. XỬ LÝ KHI KHÁCH BẤM THANH TOÁN Ở STEP 3 (POST)
@@ -73,43 +75,143 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     }
 
     $driverFullName = trim($_SESSION['user']['full_name'] ?? 'Lead Driver');
+    $userId = (int)($_SESSION['user']['id'] ?? 0);
+    $userEmail = trim($_SESSION['user']['email'] ?? '');
     $refPrefix = ($service === 'chauffeur') ? 'LDN-' : 'PHC-';
     $ref = $refPrefix . strtoupper(substr(uniqid(), -5));
 
-    if (!isset($_SESSION['bookings'])) {
-        $_SESSION['bookings'] = [];
-    }
-
     $serviceLabel = getServiceLabel($service, $chauffeurType);
     $bookingType = ($service === 'chauffeur') ? 'Executive Chauffeur Drive' : 'Self-Drive Car Rental';
-    $statusLabel = ($service === 'chauffeur') ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
     $paymentMethod = ($_POST['payment_method'] ?? 'visa') === 'paypal' ? 'PayPal •••• 9012' : 'VISA •••• 4242';
+    $paymentOutcome = ($_POST['payment_outcome'] ?? 'success') === 'fail' ? 'fail' : 'success';
 
-    // Lưu đơn đặt mới vào đầu danh sách session
-    array_unshift($_SESSION['bookings'], [
+    $targetCarId = $selectedVehicle ? $selectedVehicle['id'] : $carId;
+    $pickupAtStr = $schedule['valid'] ? $schedule['pickupStr'] : ($pickupDate . ' ' . $pickupTime);
+    $returnAtStr = $schedule['valid'] ? $schedule['returnStr'] : ($returnDate . ' ' . $returnTime);
+    $holdRef = trim($_POST['hold_ref'] ?? '');
+
+    // Helper: dựng URL quay lại Step 3 khi thanh toán lỗi để hiện giao diện Payment Failed
+    $buildStep3FailUrl = function ($refCode) use (
+        $service, $chauffeurType, $targetCarId, $pickup, $returnLocation,
+        $pickupDate, $pickupTime, $returnDate, $returnTime,
+        $childSeat, $extraDriver, $extraOptions
+    ) {
+        $params = [
+            'step' => 3,
+            'service' => $service,
+            'chauffeur_type' => $chauffeurType,
+            'car_id' => $targetCarId,
+            'pickup' => trim($_POST['pickup'] ?? $pickup),
+            'return_location' => trim($_POST['return_location'] ?? ''),
+            'pickup_date' => $pickupDate,
+            'pickup_time' => $pickupTime,
+            'return_date' => $returnDate,
+            'return_time' => $returnTime,
+            'airport' => trim($_POST['airport'] ?? ''),
+            'terminal' => trim($_POST['terminal'] ?? ''),
+            'gate' => trim($_POST['gate'] ?? ''),
+            'hotel_name' => trim($_POST['hotel_name'] ?? ''),
+            'trip_type' => trim($_POST['trip_type'] ?? 'one_way'),
+            'payment_failed' => 1,
+            'hold_ref' => $refCode,
+        ];
+        if ($childSeat) $params['addon_child_seat'] = 1;
+        if ($extraDriver) $params['addon_extra_driver'] = 1;
+        if (!empty($extraOptions['meet_greet'])) $params['meet_greet'] = 1;
+        return 'booking.php?' . http_build_query($params);
+    };
+
+    // Trường hợp A: Khách đang thử thanh toán lại từ màn hình Payment Failed (đã có hold_ref)
+    if ($holdRef !== '') {
+        $existingHold = findBookingByRef($pdo, $holdRef);
+        if (!$existingHold || (int)$existingHold['user_id'] !== $userId || $existingHold['status'] !== 'PENDING_PAYMENT' || (int)$existingHold['lockedUntilTs'] <= time()) {
+            header('Location: activities.php?expired=1&ref=' . urlencode($holdRef));
+            exit;
+        }
+
+        if ($paymentOutcome === 'fail') {
+            // Vẫn lỗi -> giữ nguyên mốc khóa 10 phút cũ và báo lại ở Step 3
+            header('Location: ' . $buildStep3FailUrl($holdRef));
+            exit;
+        }
+
+        $statusLabel = ($service === 'chauffeur') ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
+        if (completePendingBooking($pdo, $holdRef, $userId, $statusLabel, $paymentMethod)) {
+            header('Location: booking-confirmed.php?ref=' . urlencode($holdRef));
+        } else {
+            header('Location: activities.php?expired=1&ref=' . urlencode($holdRef));
+        }
+        exit;
+    }
+
+    // Trường hợp B: Khách bấm thanh toán lần đầu
+    // Bước 1: Kiểm tra lại xe còn trống không (tránh trường hợp người khác vừa đặt hoặc đang khóa 10p)
+    $freshBookings = getBookingsForAvailability($pdo);
+    $isCarFree = true;
+    if ($targetCarId !== '' && $schedule['valid']) {
+        $isCarFree = isVehicleAvailable($targetCarId, $schedule['pickupTimestamp'], $schedule['returnTimestamp'], $freshBookings);
+    }
+
+    if (!$isCarFree) {
+        $redirectParams = http_build_query([
+            'step' => 1,
+            'service' => $service,
+            'chauffeur_type' => $chauffeurType,
+            'pickup_date' => $pickupDate,
+            'pickup_time' => $pickupTime,
+            'return_date' => $returnDate,
+            'return_time' => $returnTime,
+            'unavailable' => 1,
+        ]);
+        header('Location: booking.php?' . $redirectParams);
+        exit;
+    }
+
+    // Bước 2: Xác định trạng thái đơn dựa theo kết quả thanh toán
+    if ($paymentOutcome === 'fail') {
+        // Thanh toán gặp sự cố -> khóa xe 10 phút (600 giây) để user thanh toán lại
+        $status = 'PENDING_PAYMENT';
+        $statusLabel = 'Payment Pending (10m Hold)';
+        $lockedUntil = date('Y-m-d H:i:s', time() + 600);
+    } else {
+        // Thanh toán thành công -> chốt đơn luôn
+        $status = 'CONFIRMED';
+        $statusLabel = ($service === 'chauffeur') ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
+        $lockedUntil = null;
+    }
+
+    // Bước 3: Lưu đơn vào MySQL
+    createBookingRecord($pdo, [
         'ref' => $ref,
-        'car_id' => $selectedVehicle ? $selectedVehicle['id'] : $carId,
+        'user_id' => $userId,
+        'user_email' => $userEmail,
+        'car_id' => $targetCarId,
         'type' => $bookingType,
-        'serviceTitle' => $serviceLabel . ' (' . $vehName . ')',
+        'service_title' => $serviceLabel . ' (' . $vehName . ')',
         'pickup' => $pickup,
         'dropoff' => $returnLocation,
-        'pickup_at' => $schedule['valid'] ? $schedule['pickupStr'] : ($pickupDate . ' ' . $pickupTime),
-        'return_at' => $schedule['valid'] ? $schedule['returnStr'] : ($returnDate . ' ' . $returnTime),
+        'pickup_at' => $pickupAtStr,
+        'return_at' => $returnAtStr,
         'schedule' => $schedule['valid']
             ? $schedule['pickupDisplay'] . ' → ' . $schedule['returnDisplay']
             : date('d/m/Y') . ' at ' . $pickupTime,
-        'durationLabel' => $schedule['valid'] ? $schedule['durationLabel'] : '1 Day Rental',
-        'vehicleType' => $vehName,
-        'driverName' => ($service === 'chauffeur') ? 'Chauffeur Assigned · ' . $driverFullName : ($driverFullName . ' (DVLA Verified)'),
-        'driverVehicle' => $vehName . ' (LD26 ECV)',
-        'paymentMethod' => $paymentMethod,
-        'totalPayable' => round($totalPayable, 2),
-        'status' => 'CONFIRMED',
-        'statusLabel' => $statusLabel,
-        'createdAt' => date('d/m/Y H:i')
+        'duration_label' => $schedule['valid'] ? $schedule['durationLabel'] : '1 Day Rental',
+        'vehicle_type' => $vehName,
+        'driver_name' => ($service === 'chauffeur') ? 'Chauffeur Assigned · ' . $driverFullName : ($driverFullName . ' (DVLA Verified)'),
+        'driver_vehicle' => $vehName . ' (LD26 ECV)',
+        'payment_method' => $paymentMethod,
+        'total_payable' => round($totalPayable, 2),
+        'status' => $status,
+        'status_label' => $statusLabel,
+        'locked_until' => $lockedUntil,
     ]);
 
-    header('Location: activities.php?success=1&ref=' . $ref);
+    // Bước 4: Nếu lỗi -> ở lại Step 3 hiện giao diện Payment Failed; nếu thành công -> sang trang Booking Confirmed & Hóa đơn (US-19)
+    if ($paymentOutcome === 'fail') {
+        header('Location: ' . $buildStep3FailUrl($ref));
+    } else {
+        header('Location: booking-confirmed.php?ref=' . urlencode($ref));
+    }
     exit;
 }
 
@@ -185,6 +287,18 @@ if ($schedule['valid']) {
 
 // Tìm xe mà khách đã bấm chọn (nếu đang ở Step 2 hoặc Step 3)
 $carId = trim($_GET['car_id'] ?? '');
+$holdRef = trim($_GET['hold_ref'] ?? '');
+$paymentFailed = !empty($_GET['payment_failed']);
+$activeHoldBooking = null;
+if ($holdRef !== '' && !empty($_SESSION['user'])) {
+    $foundHold = findBookingByRef($pdo, $holdRef);
+    $currentUid = (int)($_SESSION['user']['id'] ?? 0);
+    if ($foundHold && (int)$foundHold['user_id'] === $currentUid && $foundHold['status'] === 'PENDING_PAYMENT' && (int)$foundHold['lockedUntilTs'] > time()) {
+        $activeHoldBooking = $foundHold;
+    }
+}
+$serverNowTs = time();
+
 $selectedVehicle = null;
 if ($carId !== '') {
     $selectedVehicle = findVehicleById($vehicles, $carId);
@@ -194,11 +308,13 @@ if ($carId !== '') {
 if ($step > 1) {
     $isStillAvailable = false;
     if ($selectedVehicle && $schedule['valid']) {
+        $ignoreRef = $activeHoldBooking ? $activeHoldBooking['ref'] : '';
         $isStillAvailable = isVehicleAvailable(
             $selectedVehicle['id'],
             $schedule['pickupTimestamp'],
             $schedule['returnTimestamp'],
-            $existingBookings
+            $existingBookings,
+            $ignoreRef
         );
     }
 
@@ -251,7 +367,7 @@ $scheduleQueryParams = http_build_query([
     'car_size' => $carSize,
 ]);
 
-// Kiểm tra form Step 2, đăng nhập và tuổi (>= 18) trước khi cho sang Step 3 (Payment)
+// Check Step 2 form, login status and age (>= 17) before proceeding to Step 3 (Payment)
 $ageError = '';
 if ($step === 3) {
     $missingRequired = false;
@@ -312,7 +428,62 @@ if ($step === 3) {
 
         if (!canProceedToSelfDrivePayment($_SESSION['user'], $service)) {
             $step = 2;
-            $ageError = 'Chưa đủ 18 tuổi để thuê xe tự lái (yêu cầu từ 18 tuổi trở lên). Bạn vẫn có thể sử dụng tài khoản cho dịch vụ Chauffeur Drive.';
+            $ageError = 'You must be at least 17 years old to rent a self-drive vehicle. You can still use your account for Chauffeur Drive.';
+        } elseif ($selectedVehicle && $pricing && $schedule['valid'] && !$activeHoldBooking) {
+            // Theo workflow: khi khách vào Step 3 thanh toán, tự động giữ xe 10 phút với đồng hồ đếm ngược
+            $currentUid = (int)($_SESSION['user']['id'] ?? 0);
+            $currentEmail = trim($_SESSION['user']['email'] ?? '');
+            $pickupAtStr = $schedule['pickupStr'];
+            $returnAtStr = $schedule['returnStr'];
+
+            // Kiểm tra xem user này đã có sẵn 1 đơn giữ xe 10p cho đúng xe & lịch này chưa (tránh tạo trùng khi F5)
+            foreach ($existingBookings as $eb) {
+                if (
+                    strtoupper($eb['status'] ?? '') === 'PENDING_PAYMENT' &&
+                    (int)($eb['user_id'] ?? 0) === $currentUid &&
+                    ($eb['car_id'] ?? '') === $selectedVehicle['id'] &&
+                    ($eb['pickup_at'] ?? '') === $pickupAtStr &&
+                    ($eb['return_at'] ?? '') === $returnAtStr
+                ) {
+                    $activeHoldBooking = findBookingByRef($pdo, $eb['ref']);
+                    break;
+                }
+            }
+
+            // Nếu chưa có -> tạo đơn PENDING_PAYMENT mới khóa xe đúng 10 phút (600 giây)
+            if (!$activeHoldBooking) {
+                $refPrefix = ($service === 'chauffeur') ? 'LDN-' : 'PHC-';
+                $newHoldRef = $refPrefix . strtoupper(substr(uniqid(), -5));
+                $driverFullName = trim($_SESSION['user']['full_name'] ?? 'Lead Driver');
+                $vehName = $selectedVehicle['name'];
+                $finalDropoff = $effectiveReturnLocation !== '' ? $effectiveReturnLocation : $pickupStation;
+                $bookingType = ($service === 'chauffeur') ? 'Executive Chauffeur Drive' : 'Self-Drive Car Rental';
+
+                createBookingRecord($pdo, [
+                    'ref' => $newHoldRef,
+                    'user_id' => $currentUid,
+                    'user_email' => $currentEmail,
+                    'car_id' => $selectedVehicle['id'],
+                    'type' => $bookingType,
+                    'service_title' => $serviceLabel . ' (' . $vehName . ')',
+                    'pickup' => $pickupStation,
+                    'dropoff' => $finalDropoff,
+                    'pickup_at' => $pickupAtStr,
+                    'return_at' => $returnAtStr,
+                    'schedule' => $schedule['pickupDisplay'] . ' → ' . $schedule['returnDisplay'],
+                    'duration_label' => $schedule['durationLabel'],
+                    'vehicle_type' => $vehName,
+                    'driver_name' => ($service === 'chauffeur') ? 'Chauffeur Assigned · ' . $driverFullName : ($driverFullName . ' (DVLA Verified)'),
+                    'driver_vehicle' => $vehName . ' (LD26 ECV)',
+                    'payment_method' => 'VISA •••• 4242',
+                    'total_payable' => round($pricing['totalPayable'], 2),
+                    'status' => 'PENDING_PAYMENT',
+                    'status_label' => 'Payment Pending (10m Hold)',
+                    'locked_until' => date('Y-m-d H:i:s', time() + 600),
+                ]);
+
+                $activeHoldBooking = findBookingByRef($pdo, $newHoldRef);
+            }
         }
     }
 }
