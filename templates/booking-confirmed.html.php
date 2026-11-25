@@ -74,8 +74,21 @@
               Booking Confirmed
             </h1>
             <p class="text-sm text-slate-600 mt-1">
-              Your executive electric vehicle is reserved and allocated. A confirmation email has been sent.
+              Your executive electric vehicle is reserved and allocated. Confirmation email sent to
+              <strong class="text-slate-900"><?= htmlspecialchars($recipientEmail ?? '') ?></strong>.
             </p>
+            <?php if (!empty($resendEmailNotice)): ?>
+              <p class="mt-2 inline-block px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+                ✓ <?= htmlspecialchars($resendEmailNotice) ?>
+              </p>
+            <?php endif; ?>
+            <form action="booking-confirmed.php?ref=<?= urlencode($booking['ref']) ?>" method="POST" class="no-print mt-2.5 flex flex-wrap items-center gap-2">
+              <input type="hidden" name="action" value="resend_email">
+              <span class="text-xs text-slate-500">Didn't receive the email?</span>
+              <button type="submit" class="px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition cursor-pointer">
+                Resend Confirmation Email
+              </button>
+            </form>
           </div>
         </div>
         <div class="shrink-0">
@@ -150,10 +163,17 @@
               <span>Subtotal</span>
               <span class="font-mono">£<?= number_format($subtotal, 2) ?></span>
             </div>
-            <div class="flex items-center justify-between text-emerald-700 font-medium">
-              <span>15% Online Discount</span>
-              <span class="font-mono">-£<?= number_format($discount, 2) ?></span>
-            </div>
+            <?php if ($discount > 0): ?>
+              <div class="flex items-center justify-between text-emerald-700 font-medium">
+                <span>15% Online Discount</span>
+                <span class="font-mono">-£<?= number_format($discount, 2) ?></span>
+              </div>
+            <?php else: ?>
+              <div class="flex items-center justify-between text-amber-800 font-medium">
+                <span>Standard Gross Tariff (Call Centre)</span>
+                <span class="font-mono text-xs uppercase">No 15% Discount</span>
+              </div>
+            <?php endif; ?>
             <div class="flex items-center justify-between text-slate-700 pb-3 border-b border-black/10">
               <span>VAT (20%)</span>
               <span class="font-mono">£<?= number_format($vat, 2) ?></span>

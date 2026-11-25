@@ -50,7 +50,8 @@ $formData = [
 $fieldErrors = [];
 $successMessage = '';
 $isEditing = false;
-$bookingCount = isset($_SESSION['bookings']) ? count($_SESSION['bookings']) : 0;
+$userBookings = getUserBookings($pdo, $userId, $userRow['email'] ?? '');
+$bookingCount = count($userBookings);
 $joinedDate = !empty($userRow['created_at']) ? date('d/m/Y', strtotime($userRow['created_at'])) : date('d/m/Y');
 
 // Handle profile update submission

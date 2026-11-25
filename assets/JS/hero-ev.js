@@ -445,7 +445,24 @@
         if (updateSummaryAndValidation()) {
           syncToMainForm();
           closeModal();
+          const url = new URL(window.location.href);
+          if (hiddenPickupDate) url.searchParams.set('pickup_date', hiddenPickupDate.value);
+          if (hiddenPickupTime) url.searchParams.set('pickup_time', hiddenPickupTime.value);
+          if (hiddenReturnDate) url.searchParams.set('return_date', hiddenReturnDate.value);
+          if (hiddenReturnTime) url.searchParams.set('return_time', hiddenReturnTime.value);
+          const carSizeSelect = document.getElementById('carSizeSelect');
+          if (carSizeSelect) url.searchParams.set('car_size', carSizeSelect.value);
+          window.location.href = url.toString();
         }
+      });
+    }
+
+    const carSizeSelect = document.getElementById('carSizeSelect');
+    if (carSizeSelect) {
+      carSizeSelect.addEventListener('change', function () {
+        const url = new URL(window.location.href);
+        url.searchParams.set('car_size', carSizeSelect.value);
+        window.location.href = url.toString();
       });
     }
 

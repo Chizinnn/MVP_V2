@@ -1192,7 +1192,7 @@ body::-webkit-scrollbar {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: 1.25fr 0.85fr 1fr;
+  grid-template-columns: 1.25fr 0.85fr;
   gap: clamp(32px, 5vw, 88px);
   align-items: start;
 }

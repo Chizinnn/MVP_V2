@@ -597,3 +597,304 @@ function deleteBookingRecord($pdo, $ref, $userId)
 
     return $stmt->rowCount() > 0;
 }
+
+// ========================================================
+// TẦNG DỮ LIỆU ĐỊA ĐIỂM (MYSQL - LOCATION VALIDATION US-10)
+// ========================================================
+
+// 1. Lấy danh sách địa điểm hợp lệ (trong vùng phục vụ London) để gợi ý
+function getSupportedLocations($pdo)
+{
+    $stmt = $pdo->query("SELECT id, label, keywords FROM locations WHERE is_supported = 1 ORDER BY label ASC");
+    return $stmt->fetchAll();
+}
+
+// 2. Chuẩn hóa chuỗi tìm kiếm địa điểm
+function normalizeLocationQuery($input)
+{
+    $clean = trim((string)$input);
+    $clean = preg_replace('/\s+/', ' ', $clean);
+    return strtolower($clean);
+}
+
+// 3. Tìm địa điểm khớp theo label hoặc keywords trong bảng locations
+function findLocationByQuery($pdo, $input)
+{
+    $query = normalizeLocationQuery($input);
+    if ($query === '') {
+        return null;
+    }
+
+    // Ưu tiên khớp chính xác label trước
+    $exactStmt = $pdo->prepare("SELECT id, label, keywords, is_supported FROM locations WHERE LOWER(label) = ? LIMIT 1");
+    $exactStmt->execute([$query]);
+    $exact = $exactStmt->fetch();
+    if ($exact) {
+        return $exact;
+    }
+
+    // Tìm khớp linh hoạt theo label hoặc keywords
+    $like = '%' . $query . '%';
+    $likeStmt = $pdo->prepare("
+        SELECT id, label, keywords, is_supported
+        FROM locations
+        WHERE LOWER(label) LIKE ? OR LOWER(keywords) LIKE ?
+        ORDER BY is_supported DESC, id ASC
+        LIMIT 1
+    ");
+    $likeStmt->execute([$like, $like]);
+    $match = $likeStmt->fetch();
+
+    return $match ?: null;
+}
+
+// 4. Kiểm tra hợp lệ điểm đón & điểm trả theo quy tắc US-10 AC3
+function validateBookingLocations($pdo, $service, $chauffeurType, $pickupInput, $dropoffInput = '')
+{
+    $pickupLoc = findLocationByQuery($pdo, $pickupInput);
+    if (!$pickupLoc) {
+        return [
+            'valid' => false,
+            'error' => 'Pick-up location not recognised. Please enter a valid London street, station, or landmark.',
+            'pickupLabel' => '',
+            'dropoffLabel' => '',
+        ];
+    }
+
+    if ((int)$pickupLoc['is_supported'] !== 1) {
+        return [
+            'valid' => false,
+            'error' => 'Pick-up location is outside our supported London service area.',
+            'pickupLabel' => '',
+            'dropoffLabel' => '',
+        ];
+    }
+
+    $dropoffClean = trim((string)$dropoffInput);
+
+    // Self-Drive hoặc Chauffeur Daily Hire cho phép bỏ trống điểm trả
+    if ($dropoffClean === '') {
+        if ($service === 'self_drive') {
+            return [
+                'valid' => true,
+                'error' => '',
+                'pickupLabel' => $pickupLoc['label'],
+                'dropoffLabel' => $pickupLoc['label'],
+            ];
+        }
+        if ($chauffeurType === 'daily') {
+            return [
+                'valid' => true,
+                'error' => '',
+                'pickupLabel' => $pickupLoc['label'],
+                'dropoffLabel' => 'As directed by passenger',
+            ];
+        }
+        return [
+            'valid' => false,
+            'error' => 'Please enter a valid drop-off destination.',
+            'pickupLabel' => '',
+            'dropoffLabel' => '',
+        ];
+    }
+
+    $dropoffLoc = findLocationByQuery($pdo, $dropoffClean);
+    if (!$dropoffLoc) {
+        return [
+            'valid' => false,
+            'error' => 'Drop-off location not recognised. Please enter a valid London street, station, or landmark.',
+            'pickupLabel' => '',
+            'dropoffLabel' => '',
+        ];
+    }
+
+    if ((int)$dropoffLoc['is_supported'] !== 1) {
+        return [
+            'valid' => false,
+            'error' => 'Drop-off location is outside our supported London service area.',
+            'pickupLabel' => '',
+            'dropoffLabel' => '',
+        ];
+    }
+
+    // Chauffeur Drive (trừ Daily Hire) không cho phép điểm đón và điểm trả trùng nhau
+    if ($service === 'chauffeur' && $chauffeurType !== 'daily' && (int)$pickupLoc['id'] === (int)$dropoffLoc['id']) {
+        return [
+            'valid' => false,
+            'error' => 'For Chauffeur Drive, pick-up and drop-off locations cannot be the same.',
+            'pickupLabel' => '',
+            'dropoffLabel' => '',
+        ];
+    }
+
+    return [
+        'valid' => true,
+        'error' => '',
+        'pickupLabel' => $pickupLoc['label'],
+        'dropoffLabel' => $dropoffLoc['label'],
+    ];
+}
+
+// ========================================================
+// TẦNG DỮ LIỆU CALL CENTRE (US-12a, US-24a, US-24b)
+// ========================================================
+
+// 1. Chuẩn hóa số điện thoại để so khớp linh hoạt (bỏ khoảng trắng, dấu gạch, ngoặc)
+function normalizePhoneNumber($phone)
+{
+    return preg_replace('/[\s\-\(\)]+/', '', trim((string)$phone));
+}
+
+// 2. Tìm khách hàng theo Email hoặc Số điện thoại (US-12a)
+function findUserByEmailOrPhone($pdo, $keyword)
+{
+    $clean = trim((string)$keyword);
+    if ($clean === '') {
+        return null;
+    }
+
+    // Ưu tiên tìm chính xác theo email nếu có dạng email hoặc khớp cột email
+    $stmt = $pdo->prepare("
+        SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, role, is_active, created_at
+        FROM users
+        WHERE role = 'customer' AND LOWER(email) = LOWER(?)
+        LIMIT 1
+    ");
+    $stmt->execute([$clean]);
+    $user = $stmt->fetch();
+    if ($user) {
+        return $user;
+    }
+
+    // Tìm theo số điện thoại đã chuẩn hóa
+    $normalizedInput = normalizePhoneNumber($clean);
+    if ($normalizedInput === '') {
+        return null;
+    }
+
+    $stmt = $pdo->query("
+        SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, role, is_active, created_at
+        FROM users
+        WHERE role = 'customer' AND phone <> ''
+    ");
+    foreach ($stmt->fetchAll() as $row) {
+        if (normalizePhoneNumber($row['phone']) === $normalizedInput) {
+            return $row;
+        }
+    }
+
+    return null;
+}
+
+// 3. Xác minh danh tính người gọi: Họ tên + Ngày sinh (fallback Địa chỉ / SĐT nếu chưa có DoB) (US-24a)
+function verifyCustomerIdentity($user, $fullNameInput, $secondaryInput)
+{
+    if (!$user || empty($user['id'])) {
+        return false;
+    }
+
+    $normName = function ($val) {
+        return strtolower(preg_replace('/\s+/', ' ', trim((string)$val)));
+    };
+
+    if ($normName($fullNameInput) === '' || $normName($fullNameInput) !== $normName($user['full_name'] ?? '')) {
+        return false;
+    }
+
+    $secClean = trim((string)$secondaryInput);
+    if ($secClean === '') {
+        return false;
+    }
+
+    $storedDob = trim((string)($user['dob'] ?? ''));
+    if ($storedDob !== '') {
+        $inputDobIso = normalizeDobToIso($secClean);
+        if ($inputDobIso !== '' && $inputDobIso === $storedDob) {
+            return true;
+        }
+    }
+
+    // Fallback: khớp địa chỉ hoặc số điện thoại nếu tài khoản cũ chưa có DoB (hoặc nhân viên xác minh theo địa chỉ)
+    $storedAddr = $normName($user['address'] ?? '');
+    if ($storedAddr !== '' && $normName($secClean) === $storedAddr) {
+        return true;
+    }
+
+    $storedPhone = normalizePhoneNumber($user['phone'] ?? '');
+    if ($storedPhone !== '' && normalizePhoneNumber($secClean) === $storedPhone) {
+        return true;
+    }
+
+    return false;
+}
+
+// 4. Sinh mật khẩu mặc định đạt chuẩn bảo mật (8+ ký tự, có chữ hoa, số, ký tự đặc biệt)
+function generateDefaultCustomerPassword()
+{
+    $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    $lower = 'abcdefghjkmnpqrstuvwxyz';
+    $digits = '23456789';
+    $special = '!@#$%*';
+    $all = $upper . $lower . $digits;
+
+    $chars = [
+        $upper[random_int(0, strlen($upper) - 1)],
+        $lower[random_int(0, strlen($lower) - 1)],
+        $digits[random_int(0, strlen($digits) - 1)],
+        $special[random_int(0, strlen($special) - 1)],
+    ];
+
+    for ($i = 0; $i < 6; $i++) {
+        $chars[] = $all[random_int(0, strlen($all) - 1)];
+    }
+
+    shuffle($chars);
+    return implode('', $chars);
+}
+
+// 5. Tạo nhanh tài khoản Active cho khách gọi điện chưa có tài khoản (US-24b)
+function createQuickActiveUser($pdo, $data)
+{
+    $fullName = trim((string)($data['full_name'] ?? ''));
+    $email = trim((string)($data['email'] ?? ''));
+    $phone = trim((string)($data['phone'] ?? ''));
+    $address = trim((string)($data['address'] ?? ''));
+    $dobInput = trim((string)($data['dob'] ?? ''));
+    $dobIso = normalizeDobToIso($dobInput);
+
+    if ($fullName === '' || $email === '' || $phone === '' || $address === '' || $dobInput === '') {
+        return ['ok' => false, 'error' => 'Please fill in all required customer details (Full Name, Email, Phone, Address, Date of Birth).'];
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return ['ok' => false, 'error' => 'Please enter a valid email address.'];
+    }
+    if ($dobIso === '') {
+        return ['ok' => false, 'error' => 'Please enter a valid Date of Birth in DD/MM/YYYY or YYYY-MM-DD format.'];
+    }
+
+    $checkStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
+    $checkStmt->execute([$email]);
+    if ($checkStmt->fetch()) {
+        return ['ok' => false, 'error' => 'An account with this email already exists. Please search and verify the existing customer instead.'];
+    }
+
+    $plainPassword = generateDefaultCustomerPassword();
+    $hash = password_hash($plainPassword, PASSWORD_DEFAULT);
+
+    $insertStmt = $pdo->prepare("
+        INSERT INTO users (full_name, email, phone, address, dob, card_number, card_expiry, role, password_hash, is_active, activation_token)
+        VALUES (?, ?, ?, ?, ?, '', '', 'customer', ?, 1, '')
+    ");
+    $insertStmt->execute([$fullName, $email, $phone, $address, $dobIso, $hash]);
+
+    $newId = (int)$pdo->lastInsertId();
+    $fetchStmt = $pdo->prepare("SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, role, is_active, created_at FROM users WHERE id = ? LIMIT 1");
+    $fetchStmt->execute([$newId]);
+    $user = $fetchStmt->fetch();
+
+    return [
+        'ok' => true,
+        'user' => $user,
+        'default_password' => $plainPassword,
+    ];
+}

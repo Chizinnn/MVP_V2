@@ -12,6 +12,13 @@ require_once __DIR__ . '/includes/DataFunction.php';
 
 $pdo = getDbConnection();
 $existingBookings = getBookingsForAvailability($pdo);
+$supportedLocations = getSupportedLocations($pdo);
+
+// Xác định chế độ Call Centre Staff (đặt hộ khách hàng qua điện thoại - US-12b)
+$isStaffLoggedIn = !empty($_SESSION['staff']) && ($_SESSION['staff']['role'] ?? '') === 'staff';
+$isCallCentreMode = $isStaffLoggedIn && !empty($_SESSION['acting_customer']);
+$activeBookingUser = $isCallCentreMode ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
+$applyOnlineDiscount = !$isCallCentreMode;
 
 // ========================================================
 // 1. XỬ LÝ KHI KHÁCH BẤM THANH TOÁN Ở STEP 3 (POST)
@@ -20,16 +27,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $service = ($_POST['service'] ?? 'self_drive') === 'chauffeur' ? 'chauffeur' : 'self_drive';
     $chauffeurType = trim($_POST['chauffeur_type'] ?? 'airport');
 
-    // Chốt chặn bảo mật: Phải đăng nhập & hoàn thiện hồ sơ (và đủ 18 tuổi nếu thuê xe tự lái)
-    if (empty($_SESSION['user'])) {
+    // Chốt chặn bảo mật: Phải đăng nhập (hoặc Staff đã chọn khách) & hoàn thiện hồ sơ (và đủ 17 tuổi nếu thuê xe tự lái)
+    if ($isStaffLoggedIn && empty($_SESSION['acting_customer'])) {
+        header('Location: call-centre.php');
+        exit;
+    }
+    if (empty($activeBookingUser)) {
         header('Location: login.php?redirect=' . urlencode('booking.php?step=1'));
         exit;
     }
-    if (!isUserProfileComplete($_SESSION['user'])) {
+    if (!$isCallCentreMode && !isUserProfileComplete($activeBookingUser)) {
         header('Location: login.php?mode=profile&redirect=' . urlencode('booking.php?step=1'));
         exit;
     }
-    if (!canProceedToSelfDrivePayment($_SESSION['user'], $service)) {
+    if (!canProceedToSelfDrivePayment($activeBookingUser, $service)) {
         header('Location: booking.php?step=2&service=' . urlencode($service) . '&car_id=' . urlencode(trim($_POST['car_id'] ?? '')));
         exit;
     }
@@ -65,25 +76,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
     $rentalDays = $schedule['valid'] ? $schedule['days'] : 1;
 
-    // Tính lại tổng tiền ở phía server cho an toàn
+    // Tính lại tổng tiền ở phía server cho an toàn (Call Centre áp dụng Standard Gross Tariff - không giảm 15%)
     if ($selectedVehicle) {
-        $pricing = calculateRentalPrice($selectedVehicle, $rentalDays, $childSeat, $extraDriver, true, $extraOptions);
+        $pricing = calculateRentalPrice($selectedVehicle, $rentalDays, $childSeat, $extraDriver, $applyOnlineDiscount, $extraOptions);
         $totalPayable = $pricing['totalPayable'];
     } else {
         $totalAmount = (float)($_POST['total_amount'] ?? 40.80);
-        $totalPayable = $totalAmount * 0.85 * 1.20;
+        $totalPayable = $applyOnlineDiscount ? ($totalAmount * 0.85 * 1.20) : ($totalAmount * 1.20);
     }
 
-    $driverFullName = trim($_SESSION['user']['full_name'] ?? 'Lead Driver');
-    $userId = (int)($_SESSION['user']['id'] ?? 0);
-    $userEmail = trim($_SESSION['user']['email'] ?? '');
+    $driverFullName = trim($activeBookingUser['full_name'] ?? 'Lead Driver');
+    $userId = (int)($activeBookingUser['id'] ?? 0);
+    $userEmail = trim($activeBookingUser['email'] ?? '');
     $refPrefix = ($service === 'chauffeur') ? 'LDN-' : 'PHC-';
     $ref = $refPrefix . strtoupper(substr(uniqid(), -5));
 
     $serviceLabel = getServiceLabel($service, $chauffeurType);
     $bookingType = ($service === 'chauffeur') ? 'Executive Chauffeur Drive' : 'Self-Drive Car Rental';
-    $paymentMethod = ($_POST['payment_method'] ?? 'visa') === 'paypal' ? 'PayPal •••• 9012' : 'VISA •••• 4242';
-    $paymentOutcome = ($_POST['payment_outcome'] ?? 'success') === 'fail' ? 'fail' : 'success';
+    if ($isCallCentreMode) {
+        $paymentMethodKey = ($_POST['payment_method'] ?? '') === 'pay_at_pickup' ? 'pay_at_pickup' : 'pay_to_driver';
+        $paymentMethod = $paymentMethodKey === 'pay_at_pickup' ? 'Pay at Pickup' : 'Pay to Driver';
+        $paymentOutcome = 'success';
+    } else {
+        $cardDigits = preg_replace('/\D/', '', (string)($activeBookingUser['card_number'] ?? ''));
+        $cardLast4 = strlen($cardDigits) >= 4 ? substr($cardDigits, -4) : ($cardDigits !== '' ? $cardDigits : '4242');
+        $paymentMethodKey = ($_POST['payment_method'] ?? 'visa') === 'paypal' ? 'paypal' : 'visa';
+        $paymentMethod = $paymentMethodKey === 'paypal' ? 'PayPal •••• 9012' : ('VISA •••• ' . $cardLast4);
+        $paymentOutcome = ($_POST['payment_outcome'] ?? 'success') === 'fail' ? 'fail' : 'success';
+
+        // Tài khoản demo thanh toán lỗi (fail@ecar.co.uk): tự động từ chối thẻ VISA để test luồng Hold 10 phút,
+        // và cho phép chuyển sang PayPal để thanh toán lại thành công.
+        if (strtolower($userEmail) === 'fail@ecar.co.uk' && $paymentMethodKey === 'visa') {
+            $paymentOutcome = 'fail';
+        }
+    }
 
     $targetCarId = $selectedVehicle ? $selectedVehicle['id'] : $carId;
     $pickupAtStr = $schedule['valid'] ? $schedule['pickupStr'] : ($pickupDate . ' ' . $pickupTime);
@@ -176,7 +202,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     } else {
         // Thanh toán thành công -> chốt đơn luôn
         $status = 'CONFIRMED';
-        $statusLabel = ($service === 'chauffeur') ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
+        if ($isCallCentreMode) {
+            $statusLabel = 'Confirmed · ' . $paymentMethod;
+        } else {
+            $statusLabel = ($service === 'chauffeur') ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
+        }
         $lockedUntil = null;
     }
 
@@ -305,6 +335,7 @@ if ($carId !== '') {
 }
 
 // Nếu vào Step 2 hoặc 3 mà chưa chọn xe (hoặc xe đã bị đặt mất) -> quay về Step 1
+$showUnavailableBanner = !empty($_GET['unavailable']);
 if ($step > 1) {
     $isStillAvailable = false;
     if ($selectedVehicle && $schedule['valid']) {
@@ -319,21 +350,38 @@ if ($step > 1) {
     }
 
     if (!$isStillAvailable) {
+        if ($selectedVehicle) {
+            $showUnavailableBanner = true;
+        }
         $step = 1;
         $selectedVehicle = null;
         $carId = '';
+        if ($schedule['valid'] && empty($availableVehicles)) {
+            $alternativeSchedules = findAlternativeSchedules(
+                $vehicles,
+                $schedule['pickupTimestamp'],
+                $schedule['returnTimestamp'],
+                $existingBookings,
+                $carSize
+            );
+        }
     }
 }
 
 // Chỉnh lại thời điểm yêu cầu đăng nhập: khi khách bắt đầu đặt xe (Step >= 2)
 // Step 1 (duyệt & xem xe) không cần đăng nhập (US-06a).
+// Nếu là Staff tổng đài nhưng chưa chọn khách -> đưa về call-centre.php.
 if ($step >= 2) {
     $currentBookingUrl = 'booking.php?' . http_build_query($_GET);
-    if (empty($_SESSION['user'])) {
+    if ($isStaffLoggedIn && empty($_SESSION['acting_customer'])) {
+        header('Location: call-centre.php');
+        exit;
+    }
+    if (empty($activeBookingUser)) {
         header('Location: login.php?redirect=' . urlencode($currentBookingUrl));
         exit;
     }
-    if (!isUserProfileComplete($_SESSION['user'])) {
+    if (!$isCallCentreMode && !isUserProfileComplete($activeBookingUser)) {
         header('Location: login.php?mode=profile&redirect=' . urlencode($currentBookingUrl));
         exit;
     }
@@ -351,8 +399,12 @@ $extraOptions = [
 // Tính bảng giá cho xe đang chọn
 $pricing = null;
 if ($selectedVehicle) {
-    $pricing = calculateRentalPrice($selectedVehicle, $schedule['days'], $childSeat, $extraDriver, true, $extraOptions);
+    $pricing = calculateRentalPrice($selectedVehicle, $schedule['days'], $childSeat, $extraDriver, $applyOnlineDiscount, $extraOptions);
 }
+
+$savedCardDigits = preg_replace('/\D/', '', (string)($activeBookingUser['card_number'] ?? ''));
+$savedCardLast4 = strlen($savedCardDigits) >= 4 ? substr($savedCardDigits, -4) : ($savedCardDigits !== '' ? $savedCardDigits : '4242');
+$savedCardExpiry = trim((string)($activeBookingUser['card_expiry'] ?? ''));
 
 // Chuỗi URL dùng chung để giữ ngày giờ & loại dịch vụ khi chuyển bước
 $scheduleQueryParams = http_build_query([
@@ -397,7 +449,19 @@ if ($step === 3) {
         $step = 2;
         $ageError = 'Please fill in all required fields (*) before continuing to payment.';
     } else {
-        $step3Params = [
+        $locPickupInput = ($service === 'chauffeur' && $chauffeurType === 'airport') ? $airport : $pickupStation;
+        $locValidation = validateBookingLocations($pdo, $service, $chauffeurType, $locPickupInput, $returnLocation);
+
+        if (!$locValidation['valid']) {
+            $step = 2;
+            $ageError = $locValidation['error'];
+        } else {
+            if ($service !== 'chauffeur' || $chauffeurType !== 'airport') {
+                $pickupStation = $locValidation['pickupLabel'];
+            }
+            $effectiveReturnLocation = $locValidation['dropoffLabel'];
+
+            $step3Params = [
             'step' => 3,
             'service' => $service,
             'chauffeur_type' => $chauffeurType,
@@ -421,69 +485,17 @@ if ($step === 3) {
 
         $targetStep3Url = 'booking.php?' . http_build_query($step3Params);
 
-        if (empty($_SESSION['user'])) {
-            header('Location: login.php?redirect=' . urlencode($targetStep3Url));
+        if (empty($activeBookingUser)) {
+            header('Location: ' . ($isStaffLoggedIn ? 'call-centre.php' : 'login.php?redirect=' . urlencode($targetStep3Url)));
             exit;
         }
 
-        if (!canProceedToSelfDrivePayment($_SESSION['user'], $service)) {
+        if (!canProceedToSelfDrivePayment($activeBookingUser, $service)) {
             $step = 2;
-            $ageError = 'You must be at least 17 years old to rent a self-drive vehicle. You can still use your account for Chauffeur Drive.';
-        } elseif ($selectedVehicle && $pricing && $schedule['valid'] && !$activeHoldBooking) {
-            // Theo workflow: khi khách vào Step 3 thanh toán, tự động giữ xe 10 phút với đồng hồ đếm ngược
-            $currentUid = (int)($_SESSION['user']['id'] ?? 0);
-            $currentEmail = trim($_SESSION['user']['email'] ?? '');
-            $pickupAtStr = $schedule['pickupStr'];
-            $returnAtStr = $schedule['returnStr'];
-
-            // Kiểm tra xem user này đã có sẵn 1 đơn giữ xe 10p cho đúng xe & lịch này chưa (tránh tạo trùng khi F5)
-            foreach ($existingBookings as $eb) {
-                if (
-                    strtoupper($eb['status'] ?? '') === 'PENDING_PAYMENT' &&
-                    (int)($eb['user_id'] ?? 0) === $currentUid &&
-                    ($eb['car_id'] ?? '') === $selectedVehicle['id'] &&
-                    ($eb['pickup_at'] ?? '') === $pickupAtStr &&
-                    ($eb['return_at'] ?? '') === $returnAtStr
-                ) {
-                    $activeHoldBooking = findBookingByRef($pdo, $eb['ref']);
-                    break;
-                }
-            }
-
-            // Nếu chưa có -> tạo đơn PENDING_PAYMENT mới khóa xe đúng 10 phút (600 giây)
-            if (!$activeHoldBooking) {
-                $refPrefix = ($service === 'chauffeur') ? 'LDN-' : 'PHC-';
-                $newHoldRef = $refPrefix . strtoupper(substr(uniqid(), -5));
-                $driverFullName = trim($_SESSION['user']['full_name'] ?? 'Lead Driver');
-                $vehName = $selectedVehicle['name'];
-                $finalDropoff = $effectiveReturnLocation !== '' ? $effectiveReturnLocation : $pickupStation;
-                $bookingType = ($service === 'chauffeur') ? 'Executive Chauffeur Drive' : 'Self-Drive Car Rental';
-
-                createBookingRecord($pdo, [
-                    'ref' => $newHoldRef,
-                    'user_id' => $currentUid,
-                    'user_email' => $currentEmail,
-                    'car_id' => $selectedVehicle['id'],
-                    'type' => $bookingType,
-                    'service_title' => $serviceLabel . ' (' . $vehName . ')',
-                    'pickup' => $pickupStation,
-                    'dropoff' => $finalDropoff,
-                    'pickup_at' => $pickupAtStr,
-                    'return_at' => $returnAtStr,
-                    'schedule' => $schedule['pickupDisplay'] . ' → ' . $schedule['returnDisplay'],
-                    'duration_label' => $schedule['durationLabel'],
-                    'vehicle_type' => $vehName,
-                    'driver_name' => ($service === 'chauffeur') ? 'Chauffeur Assigned · ' . $driverFullName : ($driverFullName . ' (DVLA Verified)'),
-                    'driver_vehicle' => $vehName . ' (LD26 ECV)',
-                    'payment_method' => 'VISA •••• 4242',
-                    'total_payable' => round($pricing['totalPayable'], 2),
-                    'status' => 'PENDING_PAYMENT',
-                    'status_label' => 'Payment Pending (10m Hold)',
-                    'locked_until' => date('Y-m-d H:i:s', time() + 600),
-                ]);
-
-                $activeHoldBooking = findBookingByRef($pdo, $newHoldRef);
-            }
+            $ageError = 'Customer must be at least 17 years old to rent a self-drive vehicle. Chauffeur Drive is still available.';
+        }
+        // Hướng B: Không tự động khóa xe 10 phút khi vừa vào GET Step 3.
+        // Chỉ tạo PENDING_PAYMENT và khóa xe 10 phút khi khách bấm thanh toán bị lỗi (POST process_payment -> fail).
         }
     }
 }

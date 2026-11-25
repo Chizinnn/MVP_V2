@@ -9,14 +9,17 @@ session_start();
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
-if (empty($_SESSION['user'])) {
+$isCallCentreMode = !empty($_SESSION['staff']) && ($_SESSION['staff']['role'] ?? '') === 'staff' && !empty($_SESSION['acting_customer']);
+$bookingOwner = $isCallCentreMode ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
+
+if (empty($bookingOwner)) {
     header('Location: login.php?redirect=' . urlencode('activities.php'));
     exit;
 }
 
 $pdo = getDbConnection();
-$userId = (int)($_SESSION['user']['id'] ?? 0);
-$userEmail = trim($_SESSION['user']['email'] ?? '');
+$userId = (int)($bookingOwner['id'] ?? 0);
+$userEmail = trim($bookingOwner['email'] ?? '');
 $ref = trim($_GET['ref'] ?? '');
 
 $booking = $ref !== '' ? findBookingByRef($pdo, $ref) : null;
@@ -27,16 +30,35 @@ if (
     ((int)$booking['user_id'] !== $userId && $booking['user_email'] !== $userEmail) ||
     $booking['status'] !== 'CONFIRMED'
 ) {
-    header('Location: activities.php');
+    header('Location: ' . ($isCallCentreMode ? 'call-centre.php' : 'activities.php'));
     exit;
 }
 
-// Tính lại chi tiết hóa đơn (Subtotal -> giảm 15% Online -> VAT 20% = Total Paid)
+// Xử lý bấm nút Resend Confirmation Email (POST + PRG để F5 không tự gửi lại - US-18a AC6)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'resend_email') {
+    $recipientEmail = $booking['user_email'] !== '' ? $booking['user_email'] : $userEmail;
+    $_SESSION['resend_email_notice'] = 'Confirmation email has been resent to ' . $recipientEmail . '.';
+    header('Location: booking-confirmed.php?ref=' . urlencode($booking['ref']));
+    exit;
+}
+
+$resendEmailNotice = $_SESSION['resend_email_notice'] ?? '';
+unset($_SESSION['resend_email_notice']);
+$recipientEmail = $booking['user_email'] !== '' ? $booking['user_email'] : $userEmail;
+
+// Tính lại chi tiết hóa đơn (Online: -15% rồi +20% VAT; Call Centre: Standard Gross Tariff +20% VAT)
 $totalPaid = (float)($booking['totalPayable'] ?? 0);
-$subtotal = round($totalPaid / 1.02, 2);
-$discount = round($subtotal * 0.15, 2);
-$afterDiscount = round($subtotal - $discount, 2);
-$vat = round($totalPaid - $afterDiscount, 2);
+$isPhoneBooking = in_array($booking['paymentMethod'] ?? '', ['Pay to Driver', 'Pay at Pickup'], true);
+if ($isPhoneBooking) {
+    $subtotal = round($totalPaid / 1.20, 2);
+    $discount = 0.0;
+    $vat = round($totalPaid - $subtotal, 2);
+} else {
+    $subtotal = round($totalPaid / 1.02, 2);
+    $discount = round($subtotal * 0.15, 2);
+    $afterDiscount = round($subtotal - $discount, 2);
+    $vat = round($totalPaid - $afterDiscount, 2);
+}
 
 // Nếu bấm "Download Receipt" -> tải về file hóa đơn HTML độc lập
 if (!empty($_GET['download'])) {

@@ -5,7 +5,13 @@ $returnDisplay = $hasSchedule ? $schedule['returnDisplay'] : ($returnDate . ' ' 
 $durationStr = $hasSchedule ? $schedule['durationLabel'] : 'Invalid Schedule';
 
 $fuelLabel = ($car['category'] ?? '') === 'ev' ? '100% Electric' : 'Hybrid / Petrol';
-$backUrl = 'booking.php?step=1&' . $scheduleQueryParams;
+if (($fromPage ?? '') === 'home') {
+    $backUrl = 'hero-ev.php?' . $scheduleQueryParams;
+    $backLabel = 'Back to Home';
+} else {
+    $backUrl = 'booking.php?step=1&' . $scheduleQueryParams;
+    $backLabel = 'Back to Available Vehicles';
+}
 $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $scheduleQueryParams;
 ?>
 <!DOCTYPE html>
@@ -56,7 +62,7 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
     <div class="flex items-center justify-between gap-4">
       <a href="<?= htmlspecialchars($backUrl) ?>" class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 hover:text-emerald-800 transition">
         <span>←</span>
-        <span>Back to Available Vehicles</span>
+        <span><?= htmlspecialchars($backLabel) ?></span>
       </a>
       <span class="text-xs font-mono text-slate-500 uppercase">
         <?= htmlspecialchars($car['classCode']) ?> · <?= htmlspecialchars($car['category']) ?>
@@ -104,7 +110,7 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
             <?= htmlspecialchars($car['name']) ?>
           </h1>
           <p class="text-xs text-slate-500">
-            Pick-up Station: <strong class="text-slate-700"><?= htmlspecialchars($pickupStation) ?></strong>
+            Pick-up Station: <strong class="text-slate-700"><?= $pickupStation !== '' ? htmlspecialchars($pickupStation) : 'Select in Step 2' ?></strong>
           </p>
         </div>
 

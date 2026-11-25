@@ -9,6 +9,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once __DIR__ . '/includes/vehicles.php';
+require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
 $activeService = $_GET['service'] ?? 'self_drive';
@@ -21,24 +22,86 @@ if (!in_array($chauffeurTab, ['airport', 'hotel', 'daily', 'long_journey'], true
     $chauffeurTab = 'airport';
 }
 
-// Danh sách xe tự lái tiêu biểu hiển thị ở trang chủ
-$selfDriveIds = ['polestar-2', 'tesla-model-y', 'lexus-es-300h', 'bmw-i5-edrive'];
-$selfDriveFleet = [];
-foreach ($selfDriveIds as $id) {
-    $car = findVehicleById($vehicles, $id);
-    if ($car) {
-        $selfDriveFleet[] = $car;
-    }
+$pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d'));
+$pickupTime = trim($_GET['pickup_time'] ?? '13:00');
+$returnDate = trim($_GET['return_date'] ?? date('Y-m-d', strtotime('+1 day')));
+$returnTime = trim($_GET['return_time'] ?? '10:00');
+$carSize = trim($_GET['car_size'] ?? 'all');
+
+$schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
+if (!$schedule['valid']) {
+    $pickupDate = date('Y-m-d');
+    $pickupTime = '13:00';
+    $returnDate = date('Y-m-d', strtotime('+1 day'));
+    $returnTime = '10:00';
+    $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
 }
 
-// Danh sách xe có tài xế được yêu thích nhất
-$popularChauffeurIds = ['mercedes-s-class', 'bmw-7-series', 'range-rover-autobiography'];
-$popularChauffeurFleet = [];
-foreach ($popularChauffeurIds as $id) {
-    $car = findVehicleById($vehicles, $id);
-    if ($car) {
-        $popularChauffeurFleet[] = $car;
+$existingBookings = [];
+$bookingCount = 0;
+try {
+    $pdo = getDbConnection();
+    $existingBookings = getBookingsForAvailability($pdo);
+    if (!empty($_SESSION['user'])) {
+        $userId = (int)($_SESSION['user']['id'] ?? 0);
+        $userEmail = trim($_SESSION['user']['email'] ?? '');
+        $bookingCount = count(getUserBookings($pdo, $userId, $userEmail));
     }
+} catch (PDOException $e) {
+    $existingBookings = [];
+    $bookingCount = 0;
 }
+
+$allAvailable = getAvailableVehicles(
+    $vehicles,
+    $schedule['pickupTimestamp'],
+    $schedule['returnTimestamp'],
+    $existingBookings,
+    $carSize
+);
+
+$homeScheduleQueryParams = http_build_query([
+    'pickup_date' => $pickupDate,
+    'pickup_time' => $pickupTime,
+    'return_date' => $returnDate,
+    'return_time' => $returnTime,
+    'car_size' => $carSize,
+]);
+
+// Hàm đơn giản: chọn tối đa $limit xe còn trống (ưu tiên các xe trong $preferredIds trước)
+function pickAvailableCars($allAvailable, $preferredIds, $limit)
+{
+    $result = [];
+    $pickedIds = [];
+
+    // Bước 1: Lấy các xe ưu tiên nếu đang trống
+    foreach ($allAvailable as $car) {
+        if (in_array($car['id'], $preferredIds, true)) {
+            $result[] = $car;
+            $pickedIds[] = $car['id'];
+        }
+    }
+
+    // Bước 2: Nếu chưa đủ số lượng $limit thì lấy thêm xe trống khác bù vào
+    foreach ($allAvailable as $car) {
+        if (count($result) >= $limit) {
+            break;
+        }
+        if (!in_array($car['id'], $pickedIds, true)) {
+            $result[] = $car;
+            $pickedIds[] = $car['id'];
+        }
+    }
+
+    return array_slice($result, 0, $limit);
+}
+
+// Danh sách xe tự lái còn trống hiển thị ở trang chủ (tối đa 4 xe)
+$selfDriveIds = ['polestar-2', 'tesla-model-y', 'lexus-es-300h', 'bmw-i5-edrive'];
+$selfDriveFleet = pickAvailableCars($allAvailable, $selfDriveIds, 4);
+
+// Danh sách xe có tài xế còn trống được yêu thích nhất (tối đa 3 xe)
+$popularChauffeurIds = ['mercedes-s-class', 'bmw-7-series', 'range-rover-autobiography'];
+$popularChauffeurFleet = pickAvailableCars($allAvailable, $popularChauffeurIds, 3);
 
 include __DIR__ . '/templates/hero-ev.html.php';

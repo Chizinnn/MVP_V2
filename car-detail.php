@@ -7,12 +7,14 @@
 session_start();
 
 require_once __DIR__ . '/includes/vehicles.php';
+require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
-$existingBookings = $_SESSION['bookings'] ?? [];
+$pdo = getDbConnection();
+$existingBookings = getBookingsForAvailability($pdo);
 
-// Lấy thông tin ngày giờ từ URL (nếu thiếu thì dùng mặc định)
-$pickupStation = trim($_GET['pickup'] ?? 'London Heathrow Airport (LHR)');
+// Lấy thông tin ngày giờ từ URL (nếu thiếu thì dùng mặc định; giữ pickup rỗng nếu chưa chọn để khách nhập ở Step 2)
+$pickupStation = trim($_GET['pickup'] ?? '');
 $pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d'));
 $pickupTime = trim($_GET['pickup_time'] ?? '13:00');
 $returnDate = trim($_GET['return_date'] ?? date('Y-m-d', strtotime('+1 day')));
@@ -26,6 +28,7 @@ $chauffeurType = $_GET['chauffeur_type'] ?? 'airport';
 if (!in_array($chauffeurType, ['airport', 'hotel', 'daily', 'long_journey'], true)) {
     $chauffeurType = 'airport';
 }
+$fromPage = trim($_GET['from'] ?? '');
 
 // Chuỗi URL để giữ lại lịch trình khi quay về hoặc chuyển sang Step 2
 $scheduleQueryParams = http_build_query([
@@ -39,8 +42,8 @@ $scheduleQueryParams = http_build_query([
     'car_size' => $carSize,
 ]);
 
-// Tìm xe theo car_id
-$carId = trim($_GET['car_id'] ?? '');
+// Tìm xe theo car_id (hỗ trợ cả id dự phòng)
+$carId = trim($_GET['car_id'] ?? $_GET['id'] ?? '');
 $car = null;
 if ($carId !== '') {
     $car = findVehicleById($vehicles, $carId);

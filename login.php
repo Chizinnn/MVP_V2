@@ -37,7 +37,7 @@ $redirect = sanitizeRedirect($_GET['redirect'] ?? $_POST['redirect'] ?? 'hero-ev
 
 // Handle Logout
 if (($_GET['action'] ?? '') === 'logout') {
-    unset($_SESSION['user']);
+    unset($_SESSION['user'], $_SESSION['staff'], $_SESSION['acting_customer']);
     header('Location: ' . $redirect);
     exit;
 }
@@ -46,6 +46,12 @@ $allowedModes = ['login', 'register', 'activate_sent', 'activate', 'forgot', 're
 $mode = $_GET['mode'] ?? $_POST['mode'] ?? 'login';
 if (!in_array($mode, $allowedModes, true)) {
     $mode = 'login';
+}
+
+// If already logged in as Call Centre Staff, go straight to Call Centre Desk
+if (!empty($_SESSION['staff'])) {
+    header('Location: call-centre.php');
+    exit;
 }
 
 // If already logged in:
@@ -137,7 +143,7 @@ try {
             if ($emailValue === '' || $password === '') {
                 $error = 'Please enter both email and password.';
             } else {
-                $stmt = $pdo->prepare('SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, password_hash, is_active, activation_token FROM users WHERE email = ? LIMIT 1');
+                $stmt = $pdo->prepare('SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, role, password_hash, is_active, activation_token FROM users WHERE email = ? LIMIT 1');
                 $stmt->execute([$emailValue]);
                 $user = $stmt->fetch();
 
@@ -153,9 +159,24 @@ try {
                             'title' => 'Account Activation Email',
                             'to' => $user['email'],
                             'link' => buildAuthActionUrl('activate', $token, $redirect),
-                            'linkLabel' => 'Activate Account Now →',
+                            'linkLabel' => 'Open Activation Link →',
                         ];
+                    } elseif (($user['role'] ?? 'customer') === 'staff') {
+                        unset($_SESSION['user'], $_SESSION['acting_customer']);
+                        $_SESSION['staff'] = [
+                            'id'        => (int)$user['id'],
+                            'full_name' => $user['full_name'],
+                            'email'     => $user['email'],
+                            'role'      => 'staff',
+                        ];
+
+                        $staffTarget = ($redirect !== '' && $redirect !== 'hero-ev.php' && $redirect !== 'index.php')
+                            ? $redirect
+                            : 'call-centre.php';
+                        header('Location: ' . $staffTarget);
+                        exit;
                     } else {
+                        unset($_SESSION['staff'], $_SESSION['acting_customer']);
                         $_SESSION['user'] = [
                             'id'          => (int)$user['id'],
                             'full_name'   => $user['full_name'],
@@ -165,6 +186,7 @@ try {
                             'dob'         => $user['dob'] ?? '',
                             'card_number' => $user['card_number'] ?? '',
                             'card_expiry' => $user['card_expiry'] ?? '',
+                            'role'        => 'customer',
                         ];
 
                         if (!isUserProfileComplete($_SESSION['user'])) {

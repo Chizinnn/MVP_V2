@@ -58,6 +58,11 @@ $isSelfDrive = ($activeService === 'self_drive');
   <link rel="stylesheet" href="assets/CSS/style.css">
 </head>
 <body class="bg-slate-100 text-enterprise-slate antialiased font-sans enterprise-hero-viewport">
+<?php
+  $isStaffHeader = !empty($_SESSION['staff']) && ($_SESSION['staff']['role'] ?? '') === 'staff';
+  $staffHeader = $_SESSION['staff'] ?? null;
+  $actingCustHeader = $_SESSION['acting_customer'] ?? null;
+?>
 
   <!-- ========================================================
        AUREN LUXURY EXECUTIVE HEADER (FIGMA IMPORT)
@@ -66,43 +71,73 @@ $isSelfDrive = ($activeService === 'self_drive');
   <header class="auren-header-glass text-white sticky top-0 z-40 shadow-2xl transition-all">
     <div class="max-w-[1440px] mx-auto px-4 sm:px-8 h-20 flex items-center justify-between gap-4">
       
-      <!-- Brand Logo: Diamond mark + ECAR -->
-      <div class="flex items-center gap-3 shrink-0">
-        <a href="hero-ev.php" class="flex items-center gap-3 group text-white">
+      <!-- Brand Logo: Diamond mark + ECAR (+ Staff Context Pill when in Call Centre Mode) -->
+      <div class="flex items-center gap-3 min-w-0">
+        <a href="hero-ev.php" class="flex items-center gap-3 group text-white shrink-0">
           <div class="brand-mark border-white/80 group-hover:border-emerald-400 transition-colors">
             <span class="font-bold">E</span>
           </div>
           <span class="text-xs sm:text-sm font-black tracking-[0.28em] text-white">ECAR</span>
         </a>
+        <?php if ($isStaffHeader): ?>
+          <div class="hidden lg:flex items-center gap-2 ml-2 px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/35 text-[11px] truncate">
+            <span class="font-mono font-bold uppercase tracking-wider text-emerald-300">Call Centre</span>
+            <span class="text-white/30">|</span>
+            <span class="text-slate-200">Staff: <strong class="text-white"><?= htmlspecialchars($staffHeader['full_name'] ?? 'Staff') ?></strong></span>
+            <span class="text-white/30">|</span>
+            <?php if (!empty($actingCustHeader)): ?>
+              <span class="text-emerald-200 truncate">Booking for: <strong class="text-white"><?= htmlspecialchars($actingCustHeader['full_name'] ?? 'Customer') ?></strong></span>
+            <?php else: ?>
+              <span class="text-amber-300 font-semibold">No caller selected</span>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
       </div>
 
-      <!-- Right Actions: Why ECAR, Special Offers, Register & Sign In -->
+      <!-- Right Actions: Why ECAR, Special Offers, Register & Sign In (or Staff Desk) -->
       <div class="flex items-center gap-3 shrink-0">
-        <a href="hero-ev.php#reviewsSection" class="hidden md:inline-block text-xs font-semibold tracking-wider text-slate-300 hover:text-white transition-colors pr-2">
-          Why ECAR
-        </a>
+        <?php if (!$isStaffHeader): ?>
+          <a href="hero-ev.php#reviewsSection" class="hidden md:inline-block text-xs font-semibold tracking-wider text-slate-300 hover:text-white transition-colors pr-2">
+            Why ECAR
+          </a>
 
-        <span class="hidden md:inline-block h-4 w-px bg-white/25 mr-1" aria-hidden="true"></span>
+          <span class="hidden md:inline-block h-4 w-px bg-white/25 mr-1" aria-hidden="true"></span>
 
-        <!-- Special Offers: 15% discount -->
-        <a 
-          href="hero-ev.php#special-offer"
-          id="btnSpecialOffersPromo"
-          class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-mono text-[11px] font-bold hover:bg-emerald-900 transition-all cursor-pointer"
-          title="Click to view 15% Online Discount Offer"
-        >
-          <span>Offer</span>
-          <span class="text-white">-15%</span>
-        </a>
+          <!-- Special Offers: 15% discount -->
+          <a 
+            href="hero-ev.php#special-offer"
+            id="btnSpecialOffersPromo"
+            class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-mono text-[11px] font-bold hover:bg-emerald-900 transition-all cursor-pointer"
+            title="Click to view 15% Online Discount Offer"
+          >
+            <span>Offer</span>
+            <span class="text-white">-15%</span>
+          </a>
+        <?php endif; ?>
 
-        <!-- Sign In / Register / User Account Dropdown -->
-        <?php if (!empty($_SESSION['user'])): ?>
+        <!-- Sign In / Register / User Account Dropdown / Staff Desk -->
+        <?php if ($isStaffHeader): ?>
+          <div class="flex items-center gap-2 shrink-0">
+            <a
+              href="call-centre.php"
+              class="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs tracking-wider transition-all shadow-md shrink-0 cursor-pointer"
+            >
+              <?= !empty($actingCustHeader) ? 'Switch Customer' : 'Call Centre Desk →' ?>
+            </a>
+            <a
+              href="login.php?action=logout&amp;redirect=hero-ev.php"
+              class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs tracking-wider transition-all border border-white/25 shrink-0 cursor-pointer"
+            >
+              Sign Out
+            </a>
+          </div>
+        <?php elseif (!empty($_SESSION['user'])): ?>
           <?php
             $u = $_SESSION['user'];
             $uName = $u['full_name'] ?? 'Member';
             $uInitial = strtoupper(substr($uName, 0, 1));
             $uDob = !empty($u['dob']) ? date('d/m/Y', strtotime($u['dob'])) : 'Not set';
-            $bookingCount = isset($_SESSION['bookings']) ? count($_SESSION['bookings']) : 0;
+            $bookingCount = (int)($bookingCount ?? 0);
           ?>
           <div class="relative shrink-0" id="userMenuWrapper">
             <button
@@ -250,10 +285,10 @@ $isSelfDrive = ($activeService === 'self_drive');
         <!-- Main Form (Car Rental Standard: Method GET to booking.php) -->
         <form id="formSelfDrive" action="booking.php" method="GET" class="space-y-4">
           <input type="hidden" name="service" value="self_drive">
-          <input type="hidden" name="pickup_date" id="inputPickupDate" value="<?= date('Y-m-d') ?>">
-          <input type="hidden" name="pickup_time" id="inputPickupTime" value="13:00">
-          <input type="hidden" name="return_date" id="inputReturnDate" value="<?= date('Y-m-d', strtotime('+1 day')) ?>">
-          <input type="hidden" name="return_time" id="inputReturnTime" value="10:00">
+          <input type="hidden" name="pickup_date" id="inputPickupDate" value="<?= htmlspecialchars($pickupDate) ?>">
+          <input type="hidden" name="pickup_time" id="inputPickupTime" value="<?= htmlspecialchars($pickupTime) ?>">
+          <input type="hidden" name="return_date" id="inputReturnDate" value="<?= htmlspecialchars($returnDate) ?>">
+          <input type="hidden" name="return_time" id="inputReturnTime" value="<?= htmlspecialchars($returnTime) ?>">
 
           <!-- Row 2: Unified Rental Time + Car Size + Action Button (inline on form) -->
           <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
@@ -293,12 +328,12 @@ $isSelfDrive = ($activeService === 'self_drive');
                 name="car_size"
                 class="w-full bg-transparent text-base sm:text-lg font-extrabold text-slate-900 focus:outline-none cursor-pointer py-0.5"
               >
-                <option value="all">All Sizes</option>
-                <option value="saloon">Saloon (4 Seats)</option>
-                <option value="estate">Estate (4 Seats+)</option>
-                <option value="mpv">MPV (7-8 Seats)</option>
-                <option value="ev">Electric EV</option>
-                <option value="vip">VIP Luxury</option>
+                <option value="all" <?= ($carSize ?? 'all') === 'all' ? 'selected' : '' ?>>All Sizes</option>
+                <option value="saloon" <?= ($carSize ?? 'all') === 'saloon' ? 'selected' : '' ?>>Saloon (4 Seats)</option>
+                <option value="estate" <?= ($carSize ?? 'all') === 'estate' ? 'selected' : '' ?>>Estate (4 Seats+)</option>
+                <option value="mpv" <?= ($carSize ?? 'all') === 'mpv' ? 'selected' : '' ?>>MPV (7-8 Seats)</option>
+                <option value="ev" <?= ($carSize ?? 'all') === 'ev' ? 'selected' : '' ?>>Electric EV</option>
+                <option value="vip" <?= ($carSize ?? 'all') === 'vip' ? 'selected' : '' ?>>VIP Luxury</option>
               </select>
             </div>
 
@@ -363,10 +398,10 @@ $isSelfDrive = ($activeService === 'self_drive');
         <form id="formChauffeurDrive" action="booking.php" method="GET" class="space-y-4">
           <input type="hidden" name="service" value="chauffeur">
           <input type="hidden" name="chauffeur_type" id="inputChauffeurType" value="<?= htmlspecialchars($activeChauffeurTab) ?>">
-          <input type="hidden" name="pickup_date" id="chaufPickupDate" value="<?= date('Y-m-d') ?>">
-          <input type="hidden" name="pickup_time" id="chaufPickupTime" value="13:00">
-          <input type="hidden" name="return_date" id="chaufReturnDate" value="<?= date('Y-m-d', strtotime('+1 day')) ?>">
-          <input type="hidden" name="return_time" id="chaufReturnTime" value="10:00">
+          <input type="hidden" name="pickup_date" id="chaufPickupDate" value="<?= htmlspecialchars($pickupDate) ?>">
+          <input type="hidden" name="pickup_time" id="chaufPickupTime" value="<?= htmlspecialchars($pickupTime) ?>">
+          <input type="hidden" name="return_date" id="chaufReturnDate" value="<?= htmlspecialchars($returnDate) ?>">
+          <input type="hidden" name="return_time" id="chaufReturnTime" value="<?= htmlspecialchars($returnTime) ?>">
 
           <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
 
@@ -513,20 +548,19 @@ $isSelfDrive = ($activeService === 'self_drive');
   <!-- ========================================================
        SECTION 2: SELF-DRIVE FLEET SHOWCASE (US-09a)
        ======================================================== -->
-  <?php if (!empty($selfDriveFleet)): ?>
     <section class="bg-white py-14 sm:py-16 px-4 sm:px-6 border-b border-slate-200">
       <div class="max-w-[1400px] mx-auto space-y-8">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span class="text-xs font-mono font-bold uppercase tracking-widest text-emerald-600">
-              SELF-DRIVE FLEET
+              SELF-DRIVE · AVAILABLE FOR SELECTED SCHEDULE
             </span>
             <h2 class="font-serif text-2xl sm:text-3xl font-bold text-[#101513] mt-1">
               Electric &amp; Executive Self-Drive Vehicles
             </h2>
           </div>
           <a
-            href="booking.php?step=1&amp;service=self_drive"
+            href="booking.php?step=1&amp;service=self_drive&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>"
             class="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#101513] font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition shrink-0 self-start sm:self-auto"
           >
             <span>Explore All</span>
@@ -534,53 +568,66 @@ $isSelfDrive = ($activeService === 'self_drive');
           </a>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <?php foreach ($selfDriveFleet as $car): ?>
-            <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition">
-              <div>
-                <a href="car-detail.php?id=<?= urlencode($car['id']) ?>&amp;service=self_drive" class="block aspect-[16/10] bg-slate-100 overflow-hidden">
-                  <img
-                    src="<?= htmlspecialchars($car['image']) ?>"
-                    alt="<?= htmlspecialchars($car['name']) ?>"
-                    class="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                </a>
-                <div class="p-5 space-y-1.5">
-                  <h3 class="text-base font-bold text-[#101513] leading-snug">
-                    <a href="car-detail.php?id=<?= urlencode($car['id']) ?>&amp;service=self_drive" class="hover:text-emerald-700 transition">
-                      <?= htmlspecialchars($car['name']) ?>
-                    </a>
-                  </h3>
-                  <p class="text-xs text-slate-500 font-medium">
-                    <?= (int)$car['seats'] ?> Seats · <?= (int)$car['bags'] ?> Bags · <?= htmlspecialchars($car['classBadge']) ?>
-                  </p>
+        <?php if (!empty($selfDriveFleet)): ?>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <?php foreach ($selfDriveFleet as $car): ?>
+              <?php
+                $detailUrl = 'car-detail.php?car_id=' . urlencode($car['id']) . '&service=self_drive&from=home&' . $homeScheduleQueryParams;
+                $bookStep2Url = 'booking.php?step=2&service=self_drive&car_id=' . urlencode($car['id']) . '&' . $homeScheduleQueryParams;
+              ?>
+              <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition">
+                <div>
+                  <a href="<?= htmlspecialchars($detailUrl) ?>" class="block aspect-[16/10] bg-slate-100 overflow-hidden">
+                    <img
+                      src="<?= htmlspecialchars($car['image']) ?>"
+                      alt="<?= htmlspecialchars($car['name']) ?>"
+                      class="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </a>
+                  <div class="p-5 space-y-1.5">
+                    <h3 class="text-base font-bold text-[#101513] leading-snug">
+                      <a href="<?= htmlspecialchars($detailUrl) ?>" class="hover:text-emerald-700 transition">
+                        <?= htmlspecialchars($car['name']) ?>
+                      </a>
+                    </h3>
+                    <p class="text-xs text-slate-500 font-medium">
+                      <?= (int)$car['seats'] ?> Seats · <?= (int)$car['bags'] ?> Bags · <?= htmlspecialchars($car['classBadge']) ?>
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                <div class="whitespace-nowrap">
-                  <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
-                  <span class="text-xs text-slate-500">/day</span>
+                <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                  <div class="whitespace-nowrap">
+                    <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
+                    <span class="text-xs text-slate-500">/day</span>
+                  </div>
+                  <a
+                    href="<?= htmlspecialchars($bookStep2Url) ?>"
+                    class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
+                  >
+                    Book →
+                  </a>
                 </div>
-                <a
-                  href="booking.php?step=1&amp;service=self_drive&amp;car_id=<?= urlencode($car['id']) ?>"
-                  class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
-                >
-                  Book →
-                </a>
-              </div>
-            </article>
-          <?php endforeach; ?>
-        </div>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        <?php else: ?>
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p class="text-sm font-semibold text-amber-950">
+              No Self-Drive vehicles are available for the selected schedule. Please adjust your rental dates or check alternative times.
+            </p>
+            <a href="booking.php?step=1&amp;service=self_drive&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>" class="h-10 px-4 rounded-xl bg-amber-900 text-white font-bold text-xs inline-flex items-center justify-center shrink-0">
+              Check Alternative Times →
+            </a>
+          </div>
+        <?php endif; ?>
       </div>
     </section>
-  <?php endif; ?>
 
   <!-- ========================================================
        SECTION 3: MOST POPULAR CHAUFFEUR VEHICLES (US-09a)
        ======================================================== -->
-  <?php if (!empty($popularChauffeurFleet)): ?>
     <section class="bg-white py-14 sm:py-16 px-4 sm:px-6 border-b border-slate-200">
       <div class="max-w-[1400px] mx-auto space-y-8">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -593,7 +640,7 @@ $isSelfDrive = ($activeService === 'self_drive');
             </h2>
           </div>
           <a
-            href="booking.php?step=1&amp;service=chauffeur"
+            href="booking.php?step=1&amp;service=chauffeur&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>"
             class="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#101513] font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition shrink-0 self-start sm:self-auto"
           >
             <span>Explore Chauffeur</span>
@@ -601,51 +648,65 @@ $isSelfDrive = ($activeService === 'self_drive');
           </a>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <?php foreach ($popularChauffeurFleet as $car): ?>
-            <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition">
-              <div>
-                <a href="car-detail.php?id=<?= urlencode($car['id']) ?>&amp;service=chauffeur" class="block aspect-[16/10] bg-slate-100 overflow-hidden relative">
-                  <img
-                    src="<?= htmlspecialchars($car['image']) ?>"
-                    alt="<?= htmlspecialchars($car['name']) ?>"
-                    class="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
-                    Most Popular
-                  </span>
-                </a>
-                <div class="p-5 space-y-1.5">
-                  <h3 class="text-base font-bold text-[#101513] leading-snug">
-                    <a href="car-detail.php?id=<?= urlencode($car['id']) ?>&amp;service=chauffeur" class="hover:text-emerald-700 transition">
-                      <?= htmlspecialchars($car['name']) ?>
-                    </a>
-                  </h3>
-                  <p class="text-xs text-slate-500 font-medium">
-                    <?= (int)$car['seats'] ?> Passengers · <?= (int)$car['bags'] ?> Bags · Chauffeur Included
-                  </p>
+        <?php if (!empty($popularChauffeurFleet)): ?>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <?php foreach ($popularChauffeurFleet as $car): ?>
+              <?php
+                $chaufDetailUrl = 'car-detail.php?car_id=' . urlencode($car['id']) . '&service=chauffeur&from=home&' . $homeScheduleQueryParams;
+                $chaufBookStep2Url = 'booking.php?step=2&service=chauffeur&car_id=' . urlencode($car['id']) . '&' . $homeScheduleQueryParams;
+              ?>
+              <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition">
+                <div>
+                  <a href="<?= htmlspecialchars($chaufDetailUrl) ?>" class="block aspect-[16/10] bg-slate-100 overflow-hidden relative">
+                    <img
+                      src="<?= htmlspecialchars($car['image']) ?>"
+                      alt="<?= htmlspecialchars($car['name']) ?>"
+                      class="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                    <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
+                      Most Popular
+                    </span>
+                  </a>
+                  <div class="p-5 space-y-1.5">
+                    <h3 class="text-base font-bold text-[#101513] leading-snug">
+                      <a href="<?= htmlspecialchars($chaufDetailUrl) ?>" class="hover:text-emerald-700 transition">
+                        <?= htmlspecialchars($car['name']) ?>
+                      </a>
+                    </h3>
+                    <p class="text-xs text-slate-500 font-medium">
+                      <?= (int)$car['seats'] ?> Passengers · <?= (int)$car['bags'] ?> Bags · Chauffeur Included
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                <div class="whitespace-nowrap">
-                  <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
-                  <span class="text-xs text-slate-500">/day</span>
+                <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                  <div class="whitespace-nowrap">
+                    <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
+                    <span class="text-xs text-slate-500">/day</span>
+                  </div>
+                  <a
+                    href="<?= htmlspecialchars($chaufBookStep2Url) ?>"
+                    class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
+                  >
+                    Book Chauffeur →
+                  </a>
                 </div>
-                <a
-                  href="booking.php?step=1&amp;service=chauffeur&amp;car_id=<?= urlencode($car['id']) ?>"
-                  class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
-                >
-                  Book Chauffeur →
-                </a>
-              </div>
-            </article>
-          <?php endforeach; ?>
-        </div>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        <?php else: ?>
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p class="text-sm font-semibold text-amber-950">
+              No Chauffeur vehicles are available for the selected schedule.
+            </p>
+            <a href="booking.php?step=1&amp;service=chauffeur&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>" class="h-10 px-4 rounded-xl bg-amber-900 text-white font-bold text-xs inline-flex items-center justify-center shrink-0">
+              Check Alternative Times →
+            </a>
+          </div>
+        <?php endif; ?>
       </div>
     </section>
-  <?php endif; ?>
 
   <!-- FOOTER -->
   <?php include __DIR__ . '/partials/footer.html.php'; ?>

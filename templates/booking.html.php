@@ -84,6 +84,7 @@ $sortOptions = [
   <link rel="stylesheet" href="assets/CSS/style.css?v=2">
 </head>
 <body class="bg-[#F4F1EA] text-[#101513] min-h-screen flex flex-col justify-between">
+  <?php include __DIR__ . '/partials/staff-banner.html.php'; ?>
 
   <!-- THE SUITE CONTAINER -->
   <div class="suite-fullscreen-page !relative !inset-auto !z-auto max-w-[1440px] mx-auto p-4 sm:p-6 lg:p-8 w-full">
@@ -91,7 +92,14 @@ $sortOptions = [
     <!-- Top Heading Bar (Compact) -->
     <div class="suite-checkout-heading">
       <div>
-        <a href="index.php" class="suite-back-link">
+        <?php
+          $backHomeParams = ['service' => $service];
+          if ($service === 'chauffeur' && !empty($chauffeurType)) {
+              $backHomeParams['tab'] = $chauffeurType;
+          }
+          $backHomeUrl = 'index.php?' . http_build_query($backHomeParams);
+        ?>
+        <a href="<?= htmlspecialchars($backHomeUrl) ?>" class="suite-back-link">
           <span>←</span>
           <span>Back to Home</span>
         </a>
@@ -148,30 +156,30 @@ $sortOptions = [
       <div class="flex items-center gap-3 sm:gap-6">
         <a href="booking.php?step=1&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam) ?>" class="suite-step-pill <?= $step === 1 ? 'active' : '' ?>">
           <span class="suite-step-num">1</span>
-          <span class="suite-step-name">1. Choose Vehicle</span>
+          <span class="suite-step-name">Choose Vehicle</span>
         </a>
         <span class="text-slate-300 text-xs">→</span>
         <?php if ($step >= 2 && $selectedVehicle): ?>
           <a href="booking.php?step=2&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam) ?>" class="suite-step-pill <?= $step === 2 ? 'active' : '' ?>">
             <span class="suite-step-num">2</span>
-            <span class="suite-step-name">2. Pick-up &amp; Return</span>
+            <span class="suite-step-name">Pick-up &amp; Return</span>
           </a>
         <?php else: ?>
           <span class="suite-step-pill locked pointer-events-none select-none">
             <span class="suite-step-num">2</span>
-            <span class="suite-step-name">2. Pick-up &amp; Return</span>
+            <span class="suite-step-name">Pick-up &amp; Return</span>
           </span>
         <?php endif; ?>
         <span class="text-slate-300 text-xs">→</span>
         <?php if ($step >= 3 && $selectedVehicle): ?>
           <a href="booking.php?step=3&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam . $addonParam) ?>" class="suite-step-pill active">
             <span class="suite-step-num">3</span>
-            <span class="suite-step-name">3. Payment</span>
+            <span class="suite-step-name">Payment</span>
           </a>
         <?php else: ?>
           <span class="suite-step-pill locked pointer-events-none select-none">
             <span class="suite-step-num">3</span>
-            <span class="suite-step-name">3. Payment</span>
+            <span class="suite-step-name">Payment</span>
           </span>
         <?php endif; ?>
       </div>
@@ -183,7 +191,7 @@ $sortOptions = [
            ======================================================== -->
       <section id="checkoutStep1" class="mt-6 sm:mt-8 space-y-6">
 
-        <?php if (!empty($_GET['unavailable'])): ?>
+        <?php if (!empty($showUnavailableBanner)): ?>
           <div class="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950 flex items-start gap-3">
             <span class="px-2 py-0.5 rounded bg-amber-200 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-900 shrink-0 mt-0.5">Unavailable</span>
             <p class="font-medium leading-relaxed">
@@ -349,7 +357,7 @@ $sortOptions = [
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <?php foreach ($availableVehicles as $car): ?>
               <?php
-                $cardPrice = calculateRentalPrice($car, $rentalDays);
+                $cardPrice = calculateRentalPrice($car, $rentalDays, false, false, !empty($applyOnlineDiscount));
                 $detailUrl = 'car-detail.php?car_id=' . urlencode($car['id']) . '&' . $scheduleQueryParams;
                 $selectUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $scheduleQueryParams;
               ?>
@@ -476,14 +484,26 @@ $sortOptions = [
 
               <?php if ($service === 'self_drive'): ?>
                 <div class="space-y-5">
-                  <div class="suite-field">
+                  <div class="suite-field relative js-loc-picker">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Pick-up Location *</label>
-                    <input name="pickup" type="text" placeholder="Enter pick-up address or station" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900 placeholder:text-slate-400" required value="<?= htmlspecialchars($pickupStation) ?>">
+                    <div class="relative flex items-center">
+                      <input name="pickup" type="text" autocomplete="off" placeholder="Enter pick-up address or station" class="js-loc-input suite-underline-input !text-base sm:!text-lg !py-2.5 !pr-10 font-medium text-slate-900 placeholder:text-slate-400" required value="<?= htmlspecialchars($pickupStation) ?>">
+                      <button type="button" aria-label="Show supported London locations" class="js-loc-toggle absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/5 transition cursor-pointer">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                    </div>
+                    <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
 
-                  <div class="suite-field">
+                  <div class="suite-field relative js-loc-picker">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Return Location <span class="text-slate-400 font-normal">(Optional)</span></label>
-                    <input name="return_location" type="text" placeholder="Same as pick-up location if left blank" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900 placeholder:text-slate-400" value="<?= htmlspecialchars($returnLocation) ?>">
+                    <div class="relative flex items-center">
+                      <input name="return_location" type="text" autocomplete="off" placeholder="Same as pick-up location if left blank" class="js-loc-input suite-underline-input !text-base sm:!text-lg !py-2.5 !pr-10 font-medium text-slate-900 placeholder:text-slate-400" value="<?= htmlspecialchars($returnLocation) ?>">
+                      <button type="button" aria-label="Show supported London locations" class="js-loc-toggle absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/5 transition cursor-pointer">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                    </div>
+                    <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
                 </div>
 
@@ -534,9 +554,15 @@ $sortOptions = [
                     <input name="gate" type="text" required placeholder="e.g. Gate 3 / Arrivals Gate A" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($gate) ?>">
                   </div>
 
-                  <div class="suite-field">
+                  <div class="suite-field relative js-loc-picker">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Drop-off Destination *</label>
-                    <input name="return_location" type="text" required placeholder="Hotel, postcode or London address..." class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                    <div class="relative flex items-center">
+                      <input name="return_location" type="text" autocomplete="off" required placeholder="Hotel, postcode or London address..." class="js-loc-input suite-underline-input !text-base sm:!text-lg !py-2.5 !pr-10 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                      <button type="button" aria-label="Show supported London locations" class="js-loc-toggle absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/5 transition cursor-pointer">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                    </div>
+                    <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
 
                   <label class="flex items-center justify-between p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 cursor-pointer text-sm select-none transition">
@@ -554,13 +580,25 @@ $sortOptions = [
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Hotel Name *</label>
                     <input name="hotel_name" type="text" required placeholder="e.g. The Savoy, The Ritz, Claridge's..." class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($hotelName) ?>">
                   </div>
-                  <div class="suite-field">
+                  <div class="suite-field relative js-loc-picker">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Pick-up Address *</label>
-                    <input name="pickup" type="text" required placeholder="Hotel entrance or meeting point" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($pickupStation) ?>">
+                    <div class="relative flex items-center">
+                      <input name="pickup" type="text" autocomplete="off" required placeholder="Hotel entrance or meeting point" class="js-loc-input suite-underline-input !text-base sm:!text-lg !py-2.5 !pr-10 font-medium text-slate-900" value="<?= htmlspecialchars($pickupStation) ?>">
+                      <button type="button" aria-label="Show supported London locations" class="js-loc-toggle absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/5 transition cursor-pointer">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                    </div>
+                    <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
-                  <div class="suite-field">
+                  <div class="suite-field relative js-loc-picker">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Drop-off Destination *</label>
-                    <input name="return_location" type="text" required placeholder="City destination or airport" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                    <div class="relative flex items-center">
+                      <input name="return_location" type="text" autocomplete="off" required placeholder="City destination or airport" class="js-loc-input suite-underline-input !text-base sm:!text-lg !py-2.5 !pr-10 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                      <button type="button" aria-label="Show supported London locations" class="js-loc-toggle absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/5 transition cursor-pointer">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                    </div>
+                    <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
                 </div>
 
@@ -569,25 +607,49 @@ $sortOptions = [
                   <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-900">
                     <strong>8-Hour Chauffeur Block:</strong> As-directed executive chauffeur at your disposal.
                   </div>
-                  <div class="suite-field">
+                  <div class="suite-field relative js-loc-picker">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Pick-up Location *</label>
-                    <input name="pickup" type="text" required placeholder="Address, hotel or headquarters" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($pickupStation) ?>">
+                    <div class="relative flex items-center">
+                      <input name="pickup" type="text" autocomplete="off" required placeholder="Address, hotel or headquarters" class="js-loc-input suite-underline-input !text-base sm:!text-lg !py-2.5 !pr-10 font-medium text-slate-900" value="<?= htmlspecialchars($pickupStation) ?>">
+                      <button type="button" aria-label="Show supported London locations" class="js-loc-toggle absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/5 transition cursor-pointer">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                    </div>
+                    <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
-                  <div class="suite-field">
+                  <div class="suite-field relative js-loc-picker">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Drop-off <span class="text-slate-400 font-normal">(Optional)</span></label>
-                    <input name="return_location" type="text" placeholder="Leave blank for as-directed service" class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                    <div class="relative flex items-center">
+                      <input name="return_location" type="text" autocomplete="off" placeholder="Leave blank for as-directed service" class="js-loc-input suite-underline-input !text-base sm:!text-lg !py-2.5 !pr-10 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                      <button type="button" aria-label="Show supported London locations" class="js-loc-toggle absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/5 transition cursor-pointer">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                    </div>
+                    <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
                 </div>
 
               <?php else: /* long_journey */ ?>
                 <div class="space-y-4">
-                  <div class="suite-field">
+                  <div class="suite-field relative js-loc-picker">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Pick-up City / Address *</label>
-                    <input name="pickup" type="text" required placeholder="e.g. Central London, Heathrow..." class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($pickupStation) ?>">
+                    <div class="relative flex items-center">
+                      <input name="pickup" type="text" autocomplete="off" required placeholder="e.g. Central London, Heathrow..." class="js-loc-input suite-underline-input !text-base sm:!text-lg !py-2.5 !pr-10 font-medium text-slate-900" value="<?= htmlspecialchars($pickupStation) ?>">
+                      <button type="button" aria-label="Show supported London locations" class="js-loc-toggle absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/5 transition cursor-pointer">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                    </div>
+                    <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
-                  <div class="suite-field">
+                  <div class="suite-field relative js-loc-picker">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Destination City *</label>
-                    <input name="return_location" type="text" required placeholder="e.g. Oxford, Manchester, Edinburgh..." class="suite-underline-input !text-base sm:!text-lg !py-2.5 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                    <div class="relative flex items-center">
+                      <input name="return_location" type="text" autocomplete="off" required placeholder="e.g. Oxford, Manchester, Edinburgh..." class="js-loc-input suite-underline-input !text-base sm:!text-lg !py-2.5 !pr-10 font-medium text-slate-900" value="<?= htmlspecialchars($returnLocation) ?>">
+                      <button type="button" aria-label="Show supported London locations" class="js-loc-toggle absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/5 transition cursor-pointer">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                      </button>
+                    </div>
+                    <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
                   <div class="suite-field">
                     <label class="suite-field-label !text-xs sm:!text-sm !font-bold !text-slate-700 !mb-1.5">Trip Type</label>
@@ -722,8 +784,9 @@ $sortOptions = [
 
         <!-- Right: Payment & Confirm (Synchronized with Step 2 style) -->
         <aside class="suite-concierge-panel flex flex-col justify-between">
-          <form action="booking.php" method="POST" class="h-full flex flex-col justify-between gap-6">
+          <form id="step3PaymentForm" action="booking.php" method="POST" class="h-full flex flex-col justify-between gap-6">
             <input type="hidden" name="action" value="process_payment">
+            <input type="hidden" name="payment_outcome" id="step3PaymentOutcomeInput" value="success">
             <?php if (!empty($activeHoldBooking)): ?>
               <input type="hidden" name="hold_ref" value="<?= htmlspecialchars($activeHoldBooking['ref']) ?>">
             <?php endif; ?>
@@ -773,10 +836,17 @@ $sortOptions = [
                     <strong class="font-mono text-slate-900">£<?= number_format($pricing['addonsTotal'], 2) ?></strong>
                   </div>
                 <?php endif; ?>
-                <div class="flex items-center justify-between text-emerald-700 font-medium">
-                  <span>15% Online Discount</span>
-                  <strong class="font-mono">-£<?= number_format($pricing['discount'], 2) ?></strong>
-                </div>
+                <?php if (!empty($applyOnlineDiscount)): ?>
+                  <div class="flex items-center justify-between text-emerald-700 font-medium">
+                    <span>15% Online Discount</span>
+                    <strong class="font-mono">-£<?= number_format($pricing['discount'], 2) ?></strong>
+                  </div>
+                <?php else: ?>
+                  <div class="flex items-center justify-between text-amber-800 font-medium">
+                    <span>Standard Gross Tariff (Call Centre)</span>
+                    <strong class="font-mono text-xs uppercase tracking-wider">No 15% Online Discount</strong>
+                  </div>
+                <?php endif; ?>
                 <div class="flex items-center justify-between text-slate-700 pb-4 border-b border-black/10">
                   <span>VAT (20%)</span>
                   <strong class="font-mono text-slate-900">£<?= number_format($pricing['vat'], 2) ?></strong>
@@ -790,39 +860,73 @@ $sortOptions = [
                 </div>
               </div>
 
-              <!-- Payment Method (VISA / PayPal - Last 4 digits) -->
-              <div class="mt-6 pt-5 border-t border-black/10">
-                <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Payment Method</p>
-                <div class="grid grid-cols-2 gap-3">
-                  <label class="cursor-pointer select-none">
-                    <input type="radio" name="payment_method" value="visa" checked class="peer sr-only">
-                    <div class="p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition flex items-center justify-between">
+              <?php if (!empty($isCallCentreMode)): ?>
+                <!-- Call Centre Phone Booking Payment Method (US-12b) -->
+                <?php
+                  $ccPayValue = ($service === 'chauffeur') ? 'pay_to_driver' : 'pay_at_pickup';
+                  $ccPayLabel = ($service === 'chauffeur') ? 'Pay to Driver' : 'Pay at Pickup';
+                ?>
+                <div class="mt-6 pt-5 border-t border-black/10">
+                  <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Payment Method (Call Centre)</p>
+                  <label class="block select-none">
+                    <input type="radio" name="payment_method" value="<?= htmlspecialchars($ccPayValue) ?>" checked class="sr-only">
+                    <div class="p-4 rounded-xl bg-emerald-50/80 border-2 border-emerald-700 flex items-center justify-between">
                       <div>
-                        <span class="block text-sm font-extrabold text-slate-900">VISA</span>
-                        <span class="block text-xs font-mono text-slate-600 mt-0.5">•••• 4242</span>
+                        <span class="block text-sm font-extrabold text-slate-900"><?= htmlspecialchars($ccPayLabel) ?></span>
+                        <span class="block text-xs text-slate-600 mt-0.5">
+                          Booking is confirmed immediately. Customer pays upon pick-up / delivery.
+                        </span>
                       </div>
-                      <span class="w-4 h-4 rounded-full border-2 border-slate-400 flex items-center justify-center"></span>
-                    </div>
-                  </label>
-
-                  <label class="cursor-pointer select-none">
-                    <input type="radio" name="payment_method" value="paypal" class="peer sr-only">
-                    <div class="p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition flex items-center justify-between">
-                      <div>
-                        <span class="block text-sm font-extrabold text-slate-900">PayPal</span>
-                        <span class="block text-xs font-mono text-slate-600 mt-0.5">•••• 9012</span>
-                      </div>
-                      <span class="w-4 h-4 rounded-full border-2 border-slate-400 flex items-center justify-center"></span>
+                      <span class="px-2.5 py-1 rounded bg-emerald-700 text-white font-mono text-[10px] font-bold uppercase">
+                        CONFIRMED
+                      </span>
                     </div>
                   </label>
                 </div>
-              </div>
+              <?php else: ?>
+                <!-- Payment Method (VISA / PayPal - Last 4 digits) -->
+                <div class="mt-6 pt-5 border-t border-black/10">
+                  <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Payment Method</p>
+                  <div class="grid grid-cols-2 gap-3">
+                    <label class="cursor-pointer select-none">
+                      <input type="radio" name="payment_method" value="visa" checked class="peer sr-only">
+                      <div class="p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition flex items-center justify-between">
+                        <div>
+                          <span class="block text-sm font-extrabold text-slate-900">VISA</span>
+                          <span class="block text-xs font-mono text-slate-600 mt-0.5">•••• 4242</span>
+                        </div>
+                        <span class="w-4 h-4 rounded-full border-2 border-slate-400 flex items-center justify-center"></span>
+                      </div>
+                    </label>
+
+                    <label class="cursor-pointer select-none">
+                      <input type="radio" name="payment_method" value="paypal" class="peer sr-only">
+                      <div class="p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition flex items-center justify-between">
+                        <div>
+                          <span class="block text-sm font-extrabold text-slate-900">PayPal</span>
+                          <span class="block text-xs font-mono text-slate-600 mt-0.5">•••• 9012</span>
+                        </div>
+                        <span class="w-4 h-4 rounded-full border-2 border-slate-400 flex items-center justify-center"></span>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+              <?php endif; ?>
             </div>
 
             <!-- Action -->
             <div class="pt-5 border-t border-black/10 space-y-2.5">
               <div class="flex items-center gap-3">
-                <?php if (!empty($paymentFailed) && !empty($activeHoldBooking)): ?>
+                <?php if (!empty($isCallCentreMode)): ?>
+                  <a href="booking.php?step=2&amp;<?= htmlspecialchars($scheduleQueryParams . $carParam . $addonParam) ?>" class="h-12 px-5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 transition whitespace-nowrap shrink-0 cursor-pointer">
+                    ← Back
+                  </a>
+                  <button type="submit" name="payment_outcome" value="success" class="js-step3-retry-btn suite-cta-btn flex-1 h-12 !mt-0 px-6 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer">
+                    <span>Confirm Phone Booking</span>
+                    <span class="font-mono">£<?= number_format($pricing['totalPayable'], 2) ?></span>
+                    <span>→</span>
+                  </button>
+                <?php elseif (!empty($paymentFailed) && !empty($activeHoldBooking)): ?>
                   <a href="activities.php?pending_payment=1&amp;ref=<?= urlencode($activeHoldBooking['ref']) ?>" class="h-12 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 transition whitespace-nowrap shrink-0 cursor-pointer">
                     View in My Bookings
                   </a>
@@ -842,12 +946,35 @@ $sortOptions = [
                   </button>
                 <?php endif; ?>
               </div>
-              <button type="submit" name="payment_outcome" value="fail" class="w-full h-10 px-4 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs inline-flex items-center justify-center gap-2 transition cursor-pointer">
-                <span>Simulate Payment Issue (Keep Pending Payment)</span>
-              </button>
+              <?php if (empty($isCallCentreMode)): ?>
+                <button type="submit" name="payment_outcome" value="fail" class="w-full h-10 px-4 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs inline-flex items-center justify-center gap-2 transition cursor-pointer">
+                  <span>Simulate Payment Issue (Keep Pending Payment)</span>
+                </button>
+              <?php endif; ?>
             </div>
           </form>
         </aside>
+      </div>
+
+      <!-- Processing Payment Overlay (US-17a AC5/AC6 & US-17b AC5) -->
+      <div id="paymentProcessingOverlay" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="processingTitle">
+        <div class="w-full max-w-md rounded-2xl bg-[#141a18] text-white border border-white/15 shadow-2xl p-7 text-center space-y-5">
+          <div class="w-14 h-14 mx-auto rounded-full border-4 border-emerald-500/25 border-t-emerald-400 animate-spin" aria-hidden="true"></div>
+          <div class="space-y-1.5">
+            <p class="text-[11px] font-mono uppercase tracking-widest text-emerald-400 font-bold">Secure Gateway</p>
+            <h3 id="processingTitle" class="text-xl sm:text-2xl font-serif text-white">Processing Payment...</h3>
+            <p id="processingMethodLabel" class="text-sm text-slate-300">
+              Authorising transaction with your selected payment method.
+            </p>
+          </div>
+          <div class="rounded-xl bg-black/40 border border-white/10 px-4 py-3 flex items-center justify-between text-sm">
+            <span class="text-slate-400">Amount</span>
+            <strong class="font-mono text-lg text-emerald-400">£<?= number_format($pricing['totalPayable'], 2) ?></strong>
+          </div>
+          <p class="text-xs text-slate-400">
+            Please do not close or refresh this window while we confirm your booking.
+          </p>
+        </div>
       </div>
 
     <?php endif; ?>
@@ -899,6 +1026,145 @@ $sortOptions = [
 
       updateStep3Timer();
       setInterval(updateStep3Timer, 1000);
+    }
+
+    // Custom clickable location dropdown + live keyword filtering (replaces native datalist)
+    const londonLocations = <?= json_encode(array_values($supportedLocations ?? []), JSON_UNESCAPED_UNICODE) ?>;
+    const locPickers = document.querySelectorAll('.js-loc-picker');
+
+    function closeAllLocMenus(exceptMenu) {
+      locPickers.forEach(function (picker) {
+        const menu = picker.querySelector('.js-loc-menu');
+        if (menu && menu !== exceptMenu) {
+          menu.classList.add('hidden');
+        }
+      });
+    }
+
+    locPickers.forEach(function (picker) {
+      const input = picker.querySelector('.js-loc-input');
+      const toggleBtn = picker.querySelector('.js-loc-toggle');
+      const menu = picker.querySelector('.js-loc-menu');
+      if (!input || !menu) return;
+
+      function renderLocMenu(filterText) {
+        const q = (filterText || '').trim().toLowerCase();
+        const matches = londonLocations.filter(function (loc) {
+          if (!q) return true;
+          const label = (loc.label || '').toLowerCase();
+          const keywords = (loc.keywords || '').toLowerCase();
+          return label.includes(q) || keywords.includes(q);
+        });
+
+        menu.innerHTML = '';
+        if (matches.length === 0) {
+          const emptyEl = document.createElement('div');
+          emptyEl.className = 'px-4 py-2.5 text-xs text-slate-500';
+          emptyEl.textContent = 'No matching London location found.';
+          menu.appendChild(emptyEl);
+          return;
+        }
+
+        matches.forEach(function (loc) {
+          const itemBtn = document.createElement('button');
+          itemBtn.type = 'button';
+          itemBtn.className = 'w-full text-left px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-emerald-50 hover:text-emerald-900 transition cursor-pointer flex items-center justify-between gap-2';
+          itemBtn.textContent = loc.label;
+          itemBtn.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            input.value = loc.label;
+            menu.classList.add('hidden');
+          });
+          menu.appendChild(itemBtn);
+        });
+      }
+
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          const isHidden = menu.classList.contains('hidden');
+          closeAllLocMenus(menu);
+          if (isHidden) {
+            renderLocMenu('');
+            menu.classList.remove('hidden');
+            input.focus();
+          } else {
+            menu.classList.add('hidden');
+          }
+        });
+      }
+
+      input.addEventListener('focus', function () {
+        closeAllLocMenus(menu);
+        renderLocMenu(input.value);
+        menu.classList.remove('hidden');
+      });
+
+      input.addEventListener('input', function () {
+        renderLocMenu(input.value);
+        menu.classList.remove('hidden');
+      });
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.js-loc-picker')) {
+        closeAllLocMenus(null);
+      }
+    });
+
+    // Processing Payment screen & double-submit protection (Step 3)
+    const step3Form = document.getElementById('step3PaymentForm');
+    const processingOverlay = document.getElementById('paymentProcessingOverlay');
+    const processingTitle = document.getElementById('processingTitle');
+    const processingMethodLabel = document.getElementById('processingMethodLabel');
+    const outcomeInput = document.getElementById('step3PaymentOutcomeInput');
+
+    if (step3Form && processingOverlay) {
+      let isSubmittingPayment = false;
+      let clickedOutcome = 'success';
+
+      step3Form.querySelectorAll('button[type="submit"][name="payment_outcome"]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          clickedOutcome = btn.value || 'success';
+        });
+      });
+
+      step3Form.addEventListener('submit', function (e) {
+        if (isSubmittingPayment) {
+          e.preventDefault();
+          return;
+        }
+        e.preventDefault();
+        isSubmittingPayment = true;
+
+        if (outcomeInput) {
+          outcomeInput.value = clickedOutcome;
+        }
+
+        const selectedMethod = step3Form.querySelector('input[name="payment_method"]:checked');
+        const methodVal = selectedMethod ? selectedMethod.value : 'visa';
+
+        if (processingTitle && processingMethodLabel) {
+          if (methodVal === 'paypal') {
+            processingTitle.textContent = 'Connecting to PayPal...';
+            processingMethodLabel.textContent = 'Authorising your PayPal payment and verifying vehicle availability.';
+          } else {
+            processingTitle.textContent = 'Processing VISA Check...';
+            processingMethodLabel.textContent = 'Verifying 3-D Secure card authorisation and vehicle availability.';
+          }
+        }
+
+        step3Form.querySelectorAll('button[type="submit"]').forEach(function (btn) {
+          btn.disabled = true;
+          btn.classList.add('opacity-60', 'cursor-not-allowed');
+        });
+
+        processingOverlay.classList.remove('hidden');
+
+        setTimeout(function () {
+          step3Form.submit();
+        }, 2500);
+      });
     }
   </script>
 </body>

@@ -40,17 +40,16 @@
 </head>
 <body class="min-h-screen flex flex-col antialiased bg-[#F8F6F0] text-[#101513]">
 
-  <main class="flex-grow max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
-    <div class="flex flex-col lg:flex-row gap-8 items-start">
+  <main class="flex-grow w-full min-h-screen flex flex-col lg:flex-row">
 
-      <!-- CỘT TRÁI: 2 Tab My Profile | My Bookings -->
+      <!-- LEFT COLUMN: Full-height Sidebar (My Profile | My Bookings) -->
       <?php
         $activeTab = 'profile';
         include __DIR__ . '/../includes/account-sidebar.php';
       ?>
 
-      <!-- CỘT PHẢI: Chi tiết Account Information -->
-      <div class="flex-1 w-full min-w-0 space-y-5">
+      <!-- RIGHT COLUMN: Chi tiết Account Information -->
+      <div class="flex-1 w-full min-w-0 px-6 sm:px-10 lg:px-14 py-8 sm:py-12 space-y-6">
 
         <?php if ($successMessage !== ''): ?>
           <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-semibold text-emerald-800">
@@ -285,7 +284,6 @@
         </section>
 
       </div>
-    </div>
   </main>
 
   <script>
