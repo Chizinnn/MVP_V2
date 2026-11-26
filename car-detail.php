@@ -42,18 +42,23 @@ $scheduleQueryParams = http_build_query([
     'car_size' => $carSize,
 ]);
 
-// Tìm xe theo car_id (hỗ trợ cả id dự phòng)
+// Tìm xe theo car_id từ MySQL (kèm thông tin tài xế nếu là Chauffeur)
 $carId = trim($_GET['car_id'] ?? $_GET['id'] ?? '');
 $car = null;
 if ($carId !== '') {
-    $car = findVehicleById($vehicles, $carId);
+    $car = findVehicleWithDriverById($pdo, $carId);
+    if (!$car) {
+        $car = findVehicleById($vehicles, $carId);
+    }
 }
 
-// Nếu không tìm thấy xe -> quay lại danh sách xe ở Step 1
-if (!$car) {
+// Nếu không tìm thấy xe hoặc xe không hỗ trợ loại dịch vụ đang chọn -> quay lại danh sách xe ở Step 1
+if (!$car || !vehicleSupportsService($car, $service)) {
     header('Location: booking.php?step=1&' . $scheduleQueryParams);
     exit;
 }
+
+$serviceLabel = getServiceLabel($service, $chauffeurType);
 
 // Kiểm tra lịch trình và trạng thái còn trống của xe
 $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
@@ -69,8 +74,8 @@ if ($schedule['valid']) {
     );
 }
 
-// Tính bảng giá chung (chưa áp dụng discount ở trang xem chi tiết)
-$pricing = calculateRentalPrice($car, $rentalDays, false, false, false);
+// Tính bảng giá theo đúng service (self_drive hoặc chauffeur)
+$pricing = calculateRentalPrice($car, $rentalDays, false, false, false, ['service' => $service]);
 
 // Hiển thị giao diện chi tiết xe
 include __DIR__ . '/templates/car-detail.html.php';

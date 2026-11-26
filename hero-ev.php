@@ -41,6 +41,10 @@ $existingBookings = [];
 $bookingCount = 0;
 try {
     $pdo = getDbConnection();
+    $dbVehicles = getVehiclesFromDb($pdo, 'all');
+    if (!empty($dbVehicles)) {
+        $vehicles = $dbVehicles;
+    }
     $existingBookings = getBookingsForAvailability($pdo);
     if (!empty($_SESSION['user'])) {
         $userId = (int)($_SESSION['user']['id'] ?? 0);
@@ -52,12 +56,22 @@ try {
     $bookingCount = 0;
 }
 
-$allAvailable = getAvailableVehicles(
+$allAvailableSelfDrive = getAvailableVehicles(
     $vehicles,
     $schedule['pickupTimestamp'],
     $schedule['returnTimestamp'],
     $existingBookings,
-    $carSize
+    $carSize,
+    'self_drive'
+);
+
+$allAvailableChauffeur = getAvailableVehicles(
+    $vehicles,
+    $schedule['pickupTimestamp'],
+    $schedule['returnTimestamp'],
+    $existingBookings,
+    $carSize,
+    'chauffeur'
 );
 
 $homeScheduleQueryParams = http_build_query([
@@ -98,10 +112,10 @@ function pickAvailableCars($allAvailable, $preferredIds, $limit)
 
 // Danh sách xe tự lái còn trống hiển thị ở trang chủ (tối đa 4 xe)
 $selfDriveIds = ['polestar-2', 'tesla-model-y', 'lexus-es-300h', 'bmw-i5-edrive'];
-$selfDriveFleet = pickAvailableCars($allAvailable, $selfDriveIds, 4);
+$selfDriveFleet = pickAvailableCars($allAvailableSelfDrive, $selfDriveIds, 4);
 
 // Danh sách xe có tài xế còn trống được yêu thích nhất (tối đa 3 xe)
 $popularChauffeurIds = ['mercedes-s-class', 'bmw-7-series', 'range-rover-autobiography'];
-$popularChauffeurFleet = pickAvailableCars($allAvailable, $popularChauffeurIds, 3);
+$popularChauffeurFleet = pickAvailableCars($allAvailableChauffeur, $popularChauffeurIds, 3);
 
 include __DIR__ . '/templates/hero-ev.html.php';

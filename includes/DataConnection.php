@@ -217,5 +217,157 @@ function getDbConnection()
         }
     }
 
+    // Tạo bảng cars (chi tiết xe + phân loại dịch vụ self_drive / chauffeur / both)
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS cars (
+            id VARCHAR(64) PRIMARY KEY,
+            name VARCHAR(255) NOT NULL,
+            category VARCHAR(32) NOT NULL,
+            class_code VARCHAR(32) NOT NULL,
+            class_badge VARCHAR(64) DEFAULT '',
+            service_type ENUM('self_drive', 'chauffeur', 'both') NOT NULL DEFAULT 'both',
+            seats INT NOT NULL DEFAULT 4,
+            bags INT NOT NULL DEFAULT 2,
+            fuel_type VARCHAR(64) NOT NULL DEFAULT 'Hybrid / Petrol',
+            transmission VARCHAR(32) NOT NULL DEFAULT 'Automatic',
+            registration_plate VARCHAR(20) NOT NULL DEFAULT '',
+            colour VARCHAR(32) NOT NULL DEFAULT 'Obsidian Black',
+            gross_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+            chauffeur_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+            description TEXT,
+            amenities TEXT,
+            image_url VARCHAR(500) NOT NULL DEFAULT '',
+            tags VARCHAR(255) DEFAULT '',
+            status ENUM('Available', 'Maintenance', 'Deactivated') NOT NULL DEFAULT 'Available',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_service_status (service_type, status),
+            INDEX idx_category (category)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+
+    // Tạo bảng drivers (tài xế gắn theo từng xe Chauffeur)
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS drivers (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            car_id VARCHAR(64) NOT NULL UNIQUE,
+            full_name VARCHAR(255) NOT NULL,
+            phone VARCHAR(50) NOT NULL DEFAULT '',
+            tfl_badge_no VARCHAR(50) NOT NULL DEFAULT '',
+            tfl_expiry DATE NULL,
+            experience_years INT NOT NULL DEFAULT 5,
+            languages VARCHAR(128) NOT NULL DEFAULT 'English',
+            rating DECIMAL(3,2) NOT NULL DEFAULT 4.90,
+            bio VARCHAR(255) DEFAULT '',
+            status ENUM('Available', 'En-route', 'Busy', 'Off-duty', 'Suspended') NOT NULL DEFAULT 'Available',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_drivers_car FOREIGN KEY (car_id) REFERENCES cars(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+
+    // Seed dữ liệu bảng cars nếu đang trống (lấy từ danh sách chuẩn 24 xe)
+    $carCount = (int) $pdo->query("SELECT COUNT(*) FROM cars")->fetchColumn();
+    if ($carCount === 0) {
+        require __DIR__ . '/vehicles.php';
+
+        $carMeta = [
+            'toyota-camry'              => ['self_drive', 'LD24 CAM', 'Pearl White',     'Hybrid'],
+            'skoda-superb'              => ['self_drive', 'LN73 SUP', 'Graphite Grey',   'Petrol'],
+            'bmw-5-series'              => ['both',       'LD24 BMW', 'Carbon Black',    'Mild Hybrid'],
+            'mercedes-e-class'          => ['chauffeur',  'LN24 ECH', 'Obsidian Black',  'Mild Hybrid'],
+            'vw-passat-estate'          => ['self_drive', 'LA73 PAS', 'Reflex Silver',   'Diesel / Hybrid'],
+            'audi-a6-avant'             => ['both',       'LC24 AUD', 'Mythos Black',    'Mild Hybrid'],
+            'volvo-v90'                 => ['self_drive', 'LP73 VLV', 'Denim Blue',      'Plug-in Hybrid'],
+            'mercedes-v-class'          => ['chauffeur',  'LN24 VCL', 'Obsidian Black',  'Diesel'],
+            'ford-tourneo'              => ['both',       'LD73 FRD', 'Magnetic Grey',   'Diesel'],
+            'vw-multivan'               => ['both',       'LA24 MVN', 'Deep Black',      'Plug-in Hybrid'],
+            'tesla-model-y'             => ['both',       'EV24 TMY', 'Midnight Silver', '100% Electric'],
+            'tesla-model-3'             => ['self_drive', 'EV24 TM3', 'Pearl White',     '100% Electric'],
+            'kia-ev6'                   => ['self_drive', 'EV73 KIA', 'Runway Red',      '100% Electric'],
+            'mercedes-eqv'              => ['chauffeur',  'EV24 EQV', 'Obsidian Black',  '100% Electric'],
+            'mercedes-s-class'          => ['chauffeur',  'LN24 VIP', 'Obsidian Black',  'Mild Hybrid'],
+            'lexus-es-300h'             => ['both',       'LD24 LEX', 'Sonic Titanium',  'Self-Charging Hybrid'],
+            'audi-a4-sline'             => ['self_drive', 'LC73 A4S', 'Daytona Grey',    'Petrol'],
+            'bmw-3-touring'             => ['self_drive', 'LD73 B3T', 'Alpine White',    'Petrol / Hybrid'],
+            'mercedes-c-estate'         => ['both',       'LN73 CES', 'Selenite Grey',   'Mild Hybrid'],
+            'hyundai-staria'            => ['both',       'LA24 STR', 'Abyss Black',     'Hybrid'],
+            'polestar-2'                => ['self_drive', 'EV73 PLS', 'Magnesium',       '100% Electric'],
+            'bmw-i5-edrive'             => ['both',       'EV24 BI5', 'Sapphire Black',  '100% Electric'],
+            'bmw-7-series'              => ['chauffeur',  'LN24 B7S', 'Black Sapphire',  'Mild Hybrid'],
+            'range-rover-autobiography' => ['chauffeur',  'LN24 RRA', 'Santorini Black', 'Plug-in Hybrid'],
+        ];
+
+        $insertCarStmt = $pdo->prepare("
+            INSERT INTO cars (
+                id, name, category, class_code, class_badge, service_type,
+                seats, bags, fuel_type, transmission, registration_plate, colour,
+                gross_price, chauffeur_price, description, amenities, image_url, tags, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Automatic', ?, ?, ?, ?, ?, ?, ?, ?, 'Available')
+        ");
+
+        foreach ($vehicles as $v) {
+            $id = $v['id'];
+            $meta = $carMeta[$id] ?? ['both', 'LD24 ECV', 'Obsidian Black', 'Hybrid'];
+            $serviceType = $meta[0];
+            $gross = (float) $v['grossPrice'];
+            $chauffeurPrice = ($serviceType === 'chauffeur') ? $gross : ($gross + 15.00);
+            $amenities = ($serviceType === 'self_drive')
+                ? 'Unlimited UK Mileage,24/7 Roadside Recovery,ULEZ Exempt'
+                : 'TFL PHV Chauffeur,Fuel & Congestion Included,Flight Tracking,45m Free Airport Wait,Onboard Wi-Fi & Water';
+
+            $insertCarStmt->execute([
+                $id,
+                $v['name'],
+                $v['category'],
+                $v['classCode'],
+                $v['classBadge'] ?? '',
+                $serviceType,
+                (int) $v['seats'],
+                (int) $v['bags'],
+                $meta[3],
+                $meta[1],
+                $meta[2],
+                $gross,
+                $chauffeurPrice,
+                $v['desc'] ?? '',
+                $amenities,
+                $v['image'] ?? '',
+                implode(',', $v['tags'] ?? []),
+            ]);
+        }
+    }
+
+    // Seed dữ liệu bảng drivers cho các xe hỗ trợ Chauffeur ('chauffeur' hoặc 'both')
+    $driverCount = (int) $pdo->query("SELECT COUNT(*) FROM drivers")->fetchColumn();
+    if ($driverCount === 0) {
+        $seedDrivers = [
+            ['mercedes-s-class',          'Arthur Pendelton',   '+44 7700 901001', 'TFL-PHV-88412', '2028-09-30', 12, 'English, French',        4.98, 'Senior VIP chauffeur specialising in Heathrow Private Jet & Mayfair transfers.'],
+            ['bmw-7-series',              'Marcus Vance',       '+44 7700 901002', 'TFL-PHV-88419', '2028-06-15', 10, 'English, German',        4.96, 'Executive diplomatic chauffeur with advanced defensive driving certification.'],
+            ['range-rover-autobiography', 'Sebastian Thorne',   '+44 7700 901003', 'TFL-PHV-88425', '2028-11-20', 11, 'English',                4.97, 'Flagship SUV specialist for long-distance estates, Ascot, and Cotswolds hires.'],
+            ['mercedes-e-class',          'James Whitaker',     '+44 7700 901004', 'TFL-PHV-88431', '2028-04-12', 8,  'English',                4.92, 'Corporate Canary Wharf & City of London business transfer specialist.'],
+            ['mercedes-v-class',          'Daniel Okafor',      '+44 7700 901005', 'TFL-PHV-88440', '2028-08-01', 9,  'English',                4.94, 'Group & family airport Meet & Greet specialist with luggage assistance.'],
+            ['mercedes-eqv',              'Noah Lindqvist',     '+44 7700 901006', 'TFL-PHV-88452', '2028-10-18', 7,  'English, Swedish',       4.91, 'Zero-emission electric MPV chauffeur for Central London corporate groups.'],
+            ['bmw-5-series',              'Harrison Cole',      '+44 7700 901007', 'TFL-PHV-88463', '2028-03-22', 6,  'English',                4.89, 'Punctual executive saloon chauffeur for West End hotels and stations.'],
+            ['audi-a6-avant',             'Thomas Gallagher',   '+44 7700 901008', 'TFL-PHV-88470', '2028-07-11', 7,  'English',                4.88, 'Estate transfer specialist for international arrivals with heavy luggage.'],
+            ['ford-tourneo',              'Callum Reid',        '+44 7700 901009', 'TFL-PHV-88481', '2028-05-05', 8,  'English',                4.87, '8-seater tour and large-group airport transfer chauffeur.'],
+            ['vw-multivan',               'Ethan Brooks',       '+44 7700 901010', 'TFL-PHV-88492', '2028-12-01', 6,  'English, Spanish',       4.90, 'Family-friendly MPV chauffeur with child seat fitting expertise.'],
+            ['tesla-model-y',             'Lucas Sterling',     '+44 7700 901011', 'TFL-PHV-88504', '2028-09-14', 5,  'English',                4.91, 'Eco-fleet EV specialist for ULEZ Central London & Gatwick transfers.'],
+            ['lexus-es-300h',             'Kenji Takahashi',    '+44 7700 901012', 'TFL-PHV-88515', '2028-11-08', 9,  'English, Japanese',      4.95, 'Quiet hybrid executive chauffeur praised for smooth City commutes.'],
+            ['mercedes-c-estate',         'Oliver Grant',       '+44 7700 901013', 'TFL-PHV-88522', '2028-02-28', 6,  'English',                4.86, 'Reliable estate chauffeur for hotel-to-airport luggage transfers.'],
+            ['hyundai-staria',            'Samuel Hughes',      '+44 7700 901014', 'TFL-PHV-88539', '2028-06-30', 7,  'English, Welsh',         4.89, 'Panoramic 7-seater lounge chauffeur for London sightseeing & daily hire.'],
+            ['bmw-i5-edrive',             'Alexander Bennett',  '+44 7700 901015', 'TFL-PHV-88547', '2028-10-05', 8,  'English, French',        4.93, 'All-electric executive chauffeur for VIP daily hire and corporate roadshows.'],
+        ];
+
+        $insertDriverStmt = $pdo->prepare("
+            INSERT INTO drivers (
+                car_id, full_name, phone, tfl_badge_no, tfl_expiry,
+                experience_years, languages, rating, bio, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Available')
+        ");
+
+        foreach ($seedDrivers as $d) {
+            $insertDriverStmt->execute($d);
+        }
+    }
+
     return $pdo;
 }

@@ -143,12 +143,138 @@ function isVehicleAvailable($carId, $reqStart, $reqEnd, $bookings, $ignoreRef = 
     return true;
 }
 
-// Hàm 4: Lọc ra danh sách tất cả các xe đang trống (và đúng Car Size nếu có chọn)
-function getAvailableVehicles($vehicles, $reqStart, $reqEnd, $bookings, $carSize = 'all')
+// Helper: Kiểm tra xe có hỗ trợ loại dịch vụ (self_drive / chauffeur) hay không
+function vehicleSupportsService($vehicle, $service = 'all')
+{
+    if ($service === '' || $service === 'all') {
+        return true;
+    }
+    $serviceType = $vehicle['serviceType'] ?? 'both';
+    return $serviceType === 'both' || $serviceType === $service;
+}
+
+// Helper: Chuẩn hóa dữ liệu 1 dòng từ bảng cars (+ LEFT JOIN drivers) thành cấu trúc chuẩn
+function mapVehicleRow($row)
+{
+    $gross = (float)($row['gross_price'] ?? 0);
+    $chauffeurPrice = (float)($row['chauffeur_price'] ?? $gross);
+    $amenitiesRaw = (string)($row['amenities'] ?? '');
+    $tagsRaw = (string)($row['tags'] ?? '');
+
+    $driver = null;
+    if (!empty($row['driver_full_name'])) {
+        $driver = [
+            'id' => (int)($row['driver_id'] ?? 0),
+            'fullName' => $row['driver_full_name'],
+            'phone' => $row['driver_phone'] ?? '',
+            'tflBadgeNo' => $row['driver_tfl_badge_no'] ?? '',
+            'tflExpiry' => $row['driver_tfl_expiry'] ?? '',
+            'experienceYears' => (int)($row['driver_experience_years'] ?? 5),
+            'languages' => $row['driver_languages'] ?? 'English',
+            'rating' => (float)($row['driver_rating'] ?? 4.9),
+            'bio' => $row['driver_bio'] ?? '',
+            'status' => $row['driver_status'] ?? 'Available',
+        ];
+    }
+
+    return [
+        'id' => $row['id'] ?? '',
+        'name' => $row['name'] ?? '',
+        'category' => $row['category'] ?? 'saloon',
+        'classCode' => $row['class_code'] ?? 'Class A',
+        'classBadge' => $row['class_badge'] ?? '',
+        'serviceType' => $row['service_type'] ?? 'both',
+        'seats' => (int)($row['seats'] ?? 4),
+        'bags' => (int)($row['bags'] ?? 2),
+        'fuelType' => $row['fuel_type'] ?? 'Hybrid / Petrol',
+        'transmission' => $row['transmission'] ?? 'Automatic',
+        'registrationPlate' => $row['registration_plate'] ?? '',
+        'colour' => $row['colour'] ?? 'Obsidian Black',
+        'grossPrice' => $gross,
+        'netPrice' => round($gross * 0.85, 2),
+        'chauffeurPrice' => $chauffeurPrice,
+        'chauffeurNetPrice' => round($chauffeurPrice * 0.85, 2),
+        'desc' => $row['description'] ?? '',
+        'amenities' => array_values(array_filter(array_map('trim', explode(',', $amenitiesRaw)))),
+        'image' => $row['image_url'] ?? '',
+        'tags' => array_values(array_filter(array_map('trim', explode(',', $tagsRaw)))),
+        'status' => $row['status'] ?? 'Available',
+        'driver' => $driver,
+    ];
+}
+
+// Lấy danh sách xe từ MySQL (kèm thông tin tài xế), có thể lọc theo service ('self_drive' | 'chauffeur' | 'all')
+function getVehiclesFromDb($pdo, $service = 'all')
+{
+    $sql = "SELECT c.*,
+                   d.id AS driver_id,
+                   d.full_name AS driver_full_name,
+                   d.phone AS driver_phone,
+                   d.tfl_badge_no AS driver_tfl_badge_no,
+                   d.tfl_expiry AS driver_tfl_expiry,
+                   d.experience_years AS driver_experience_years,
+                   d.languages AS driver_languages,
+                   d.rating AS driver_rating,
+                   d.bio AS driver_bio,
+                   d.status AS driver_status
+            FROM cars c
+            LEFT JOIN drivers d ON c.id = d.car_id
+            WHERE c.status = 'Available'";
+
+    if ($service === 'self_drive') {
+        $sql .= " AND c.service_type IN ('self_drive', 'both')";
+    } elseif ($service === 'chauffeur') {
+        $sql .= " AND c.service_type IN ('chauffeur', 'both') AND (d.id IS NULL OR d.status = 'Available')";
+    }
+
+    $sql .= " ORDER BY FIELD(c.category, 'saloon', 'estate', 'mpv', 'ev', 'vip'), c.gross_price ASC";
+
+    $rows = $pdo->query($sql)->fetchAll();
+    $list = [];
+    foreach ($rows as $row) {
+        $list[] = mapVehicleRow($row);
+    }
+    return $list;
+}
+
+// Lấy chi tiết 1 xe kèm tài xế theo car_id từ MySQL
+function findVehicleWithDriverById($pdo, $carId)
+{
+    $sql = "SELECT c.*,
+                   d.id AS driver_id,
+                   d.full_name AS driver_full_name,
+                   d.phone AS driver_phone,
+                   d.tfl_badge_no AS driver_tfl_badge_no,
+                   d.tfl_expiry AS driver_tfl_expiry,
+                   d.experience_years AS driver_experience_years,
+                   d.languages AS driver_languages,
+                   d.rating AS driver_rating,
+                   d.bio AS driver_bio,
+                   d.status AS driver_status
+            FROM cars c
+            LEFT JOIN drivers d ON c.id = d.car_id
+            WHERE c.id = ?
+            LIMIT 1";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$carId]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return null;
+    }
+    return mapVehicleRow($row);
+}
+
+// Hàm 4: Lọc ra danh sách tất cả các xe đang trống (theo Car Size và Service Type nếu có chọn)
+function getAvailableVehicles($vehicles, $reqStart, $reqEnd, $bookings, $carSize = 'all', $service = 'all')
 {
     $availableList = [];
 
     foreach ($vehicles as $vehicle) {
+        // Lọc theo loại dịch vụ (self_drive / chauffeur) nếu xe có serviceType
+        if (!vehicleSupportsService($vehicle, $service)) {
+            continue;
+        }
+
         // Nếu người dùng chọn 1 car size cụ thể thì lọc theo category đó
         if ($carSize !== '' && $carSize !== 'all') {
             if (($vehicle['category'] ?? '') !== $carSize) {
@@ -166,7 +292,7 @@ function getAvailableVehicles($vehicles, $reqStart, $reqEnd, $bookings, $carSize
 }
 
 // Hàm 4b: Tìm các khung giờ lân cận còn xe trống khi khung giờ hiện tại hết xe (US-11a)
-function findAlternativeSchedules($vehicles, $reqStart, $reqEnd, $bookings, $carSize = 'all', $limit = 4)
+function findAlternativeSchedules($vehicles, $reqStart, $reqEnd, $bookings, $carSize = 'all', $limit = 4, $service = 'all')
 {
     $durationSeconds = $reqEnd - $reqStart;
     if ($durationSeconds <= 0) {
@@ -183,7 +309,7 @@ function findAlternativeSchedules($vehicles, $reqStart, $reqEnd, $bookings, $car
             continue;
         }
         $altEnd = $altStart + $durationSeconds;
-        $available = getAvailableVehicles($vehicles, $altStart, $altEnd, $bookings, $carSize);
+        $available = getAvailableVehicles($vehicles, $altStart, $altEnd, $bookings, $carSize, $service);
 
         if (!empty($available)) {
             $alternatives[] = [
@@ -220,7 +346,12 @@ function findVehicleById($vehicles, $carId)
 function calculateRentalPrice($vehicle, $rentalDays, $childSeat = false, $extraDriver = false, $applyDiscount = true, $extraOptions = [])
 {
     $days = ($rentalDays < 1) ? 1 : (int)$rentalDays;
-    $dailyRate = (float)($vehicle['grossPrice'] ?? 0);
+    $service = $extraOptions['service'] ?? 'self_drive';
+    if ($service === 'chauffeur' && isset($vehicle['chauffeurPrice'])) {
+        $dailyRate = (float)$vehicle['chauffeurPrice'];
+    } else {
+        $dailyRate = (float)($vehicle['grossPrice'] ?? 0);
+    }
     $baseFare = $dailyRate * $days;
 
     // Phụ phí khứ hồi cho dịch vụ đường dài (Long Journey Round Trip)

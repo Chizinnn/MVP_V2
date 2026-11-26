@@ -11,6 +11,10 @@ require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
 $pdo = getDbConnection();
+$dbVehicles = getVehiclesFromDb($pdo, 'all');
+if (!empty($dbVehicles)) {
+    $vehicles = $dbVehicles;
+}
 $existingBookings = getBookingsForAvailability($pdo);
 $supportedLocations = getSupportedLocations($pdo);
 
@@ -46,7 +50,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     }
 
     $carId = trim($_POST['car_id'] ?? '');
-    $selectedVehicle = findVehicleById($vehicles, $carId);
+    $selectedVehicle = findVehicleWithDriverById($pdo, $carId);
+    if (!$selectedVehicle) {
+        $selectedVehicle = findVehicleById($vehicles, $carId);
+    }
     $vehName = $selectedVehicle ? $selectedVehicle['name'] : ($_POST['veh_name'] ?? 'Executive Saloon');
 
     // Xác định điểm đón & điểm trả theo từng loại dịch vụ
@@ -69,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $extraDriver = !empty($_POST['addon_extra_driver']);
 
     $extraOptions = [
+        'service' => $service,
         'meet_greet' => ($service === 'chauffeur' && $chauffeurType === 'airport' && !empty($_POST['meet_greet'])),
         'round_trip' => ($service === 'chauffeur' && $chauffeurType === 'long_journey' && ($_POST['trip_type'] ?? 'one_way') === 'round_trip'),
     ];
@@ -210,6 +218,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         $lockedUntil = null;
     }
 
+    $assignedDriverText = $driverFullName . ' (DVLA Verified)';
+    if ($service === 'chauffeur') {
+        $chauffeurName = $selectedVehicle['driver']['fullName'] ?? '';
+        $chauffeurBadge = $selectedVehicle['driver']['tflBadgeNo'] ?? '';
+        if ($chauffeurName !== '') {
+            $assignedDriverText = $chauffeurName . ($chauffeurBadge !== '' ? ' (' . $chauffeurBadge . ')' : ' (TFL Chauffeur)');
+        } else {
+            $assignedDriverText = 'Chauffeur Assigned · ' . $driverFullName;
+        }
+    }
+    $vehiclePlate = !empty($selectedVehicle['registrationPlate']) ? $selectedVehicle['registrationPlate'] : 'LD26 ECV';
+
     // Bước 3: Lưu đơn vào MySQL
     createBookingRecord($pdo, [
         'ref' => $ref,
@@ -227,8 +247,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
             : date('d/m/Y') . ' at ' . $pickupTime,
         'duration_label' => $schedule['valid'] ? $schedule['durationLabel'] : '1 Day Rental',
         'vehicle_type' => $vehName,
-        'driver_name' => ($service === 'chauffeur') ? 'Chauffeur Assigned · ' . $driverFullName : ($driverFullName . ' (DVLA Verified)'),
-        'driver_vehicle' => $vehName . ' (LD26 ECV)',
+        'driver_name' => $assignedDriverText,
+        'driver_vehicle' => $vehName . ' (' . $vehiclePlate . ')',
         'payment_method' => $paymentMethod,
         'total_payable' => round($totalPayable, 2),
         'status' => $status,
@@ -301,7 +321,8 @@ if ($schedule['valid']) {
         $schedule['pickupTimestamp'],
         $schedule['returnTimestamp'],
         $existingBookings,
-        $carSize
+        $carSize,
+        $service
     );
 
     if ($step === 1 && empty($availableVehicles)) {
@@ -310,7 +331,9 @@ if ($schedule['valid']) {
             $schedule['pickupTimestamp'],
             $schedule['returnTimestamp'],
             $existingBookings,
-            $carSize
+            $carSize,
+            4,
+            $service
         );
     }
 }
@@ -331,7 +354,13 @@ $serverNowTs = time();
 
 $selectedVehicle = null;
 if ($carId !== '') {
-    $selectedVehicle = findVehicleById($vehicles, $carId);
+    $selectedVehicle = findVehicleWithDriverById($pdo, $carId);
+    if (!$selectedVehicle) {
+        $selectedVehicle = findVehicleById($vehicles, $carId);
+    }
+    if ($selectedVehicle && !vehicleSupportsService($selectedVehicle, $service)) {
+        $selectedVehicle = null;
+    }
 }
 
 // Nếu vào Step 2 hoặc 3 mà chưa chọn xe (hoặc xe đã bị đặt mất) -> quay về Step 1
@@ -392,6 +421,7 @@ $childSeat = isset($_GET['addon_child_seat']);
 $extraDriver = isset($_GET['addon_extra_driver']);
 
 $extraOptions = [
+    'service' => $service,
     'meet_greet' => ($service === 'chauffeur' && $chauffeurType === 'airport' && $meetGreet),
     'round_trip' => ($service === 'chauffeur' && $chauffeurType === 'long_journey' && $tripType === 'round_trip'),
 ];

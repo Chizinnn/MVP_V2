@@ -357,7 +357,7 @@ $sortOptions = [
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <?php foreach ($availableVehicles as $car): ?>
               <?php
-                $cardPrice = calculateRentalPrice($car, $rentalDays, false, false, !empty($applyOnlineDiscount));
+                $cardPrice = calculateRentalPrice($car, $rentalDays, false, false, !empty($applyOnlineDiscount), ['service' => $service]);
                 $detailUrl = 'car-detail.php?car_id=' . urlencode($car['id']) . '&' . $scheduleQueryParams;
                 $selectUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $scheduleQueryParams;
               ?>
@@ -399,7 +399,7 @@ $sortOptions = [
                 <div class="px-4 py-3.5 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-3">
                   <div>
                     <div class="flex items-baseline gap-1">
-                      <strong class="text-lg font-mono font-extrabold text-emerald-700">£<?= number_format((float)$car['grossPrice'], 0) ?></strong>
+                      <strong class="text-lg font-mono font-extrabold text-emerald-700">£<?= number_format((float)$cardPrice['dailyRate'], 0) ?></strong>
                       <span class="text-[11px] text-slate-500 font-medium">/day</span>
                     </div>
                     <?php if ($rentalDays > 1): ?>
@@ -446,7 +446,8 @@ $sortOptions = [
                 <h3 class="text-xl sm:text-2xl font-serif text-white leading-snug"><?= htmlspecialchars($selectedVehicle['name']) ?></h3>
               </div>
               <div class="text-right shrink-0">
-                <strong class="text-xl font-mono font-bold text-emerald-400">£<?= number_format((float)$selectedVehicle['grossPrice'], 0) ?></strong>
+                <?php $step2Rate = ($service === 'chauffeur' && isset($selectedVehicle['chauffeurPrice'])) ? (float)$selectedVehicle['chauffeurPrice'] : (float)$selectedVehicle['grossPrice']; ?>
+                <strong class="text-xl font-mono font-bold text-emerald-400">£<?= number_format($step2Rate, 0) ?></strong>
                 <span class="block text-[10px] text-slate-400">/day</span>
               </div>
             </div>
@@ -946,11 +947,6 @@ $sortOptions = [
                   </button>
                 <?php endif; ?>
               </div>
-              <?php if (empty($isCallCentreMode)): ?>
-                <button type="submit" name="payment_outcome" value="fail" class="w-full h-10 px-4 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs inline-flex items-center justify-center gap-2 transition cursor-pointer">
-                  <span>Simulate Payment Issue (Keep Pending Payment)</span>
-                </button>
-              <?php endif; ?>
             </div>
           </form>
         </aside>

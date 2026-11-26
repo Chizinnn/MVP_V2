@@ -4,7 +4,15 @@ $pickupDisplay = $hasSchedule ? $schedule['pickupDisplay'] : ($pickupDate . ' ' 
 $returnDisplay = $hasSchedule ? $schedule['returnDisplay'] : ($returnDate . ' ' . $returnTime);
 $durationStr = $hasSchedule ? $schedule['durationLabel'] : 'Invalid Schedule';
 
-$fuelLabel = ($car['category'] ?? '') === 'ev' ? '100% Electric' : 'Hybrid / Petrol';
+$isChauffeur = ($service ?? 'self_drive') === 'chauffeur';
+$fuelLabel = !empty($car['fuelType']) ? $car['fuelType'] : (($car['category'] ?? '') === 'ev' ? '100% Electric' : 'Hybrid / Petrol');
+$transmissionLabel = !empty($car['transmission']) ? $car['transmission'] : 'Automatic';
+$assignedDriver = $car['driver'] ?? null;
+$amenitiesList = !empty($car['amenities']) ? $car['amenities'] : (
+    $isChauffeur
+        ? ['TFL PHV Chauffeur', 'Fuel & Congestion Included', 'Flight Tracking', '45m Free Airport Wait']
+        : ['Unlimited UK Mileage', '24/7 Roadside Recovery', 'DVLA Licence Verification']
+);
 if (($fromPage ?? '') === 'home') {
     $backUrl = 'hero-ev.php?' . $scheduleQueryParams;
     $backLabel = 'Back to Home';
@@ -104,17 +112,21 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
         <!-- Title & Location -->
         <div>
           <p class="text-[11px] font-mono uppercase tracking-widest text-emerald-800 font-bold">
-            <?= htmlspecialchars($car['classCode']) ?> · Self-Drive Rental
+            <?= htmlspecialchars($car['classCode']) ?> · <?= $isChauffeur ? htmlspecialchars($serviceLabel ?? 'Executive Chauffeur Drive') : 'Self-Drive Rental' ?>
           </p>
           <h1 class="text-2xl sm:text-3xl font-serif font-bold text-slate-900">
             <?= htmlspecialchars($car['name']) ?>
           </h1>
           <p class="text-xs text-slate-500">
-            Pick-up Station: <strong class="text-slate-700"><?= $pickupStation !== '' ? htmlspecialchars($pickupStation) : 'Select in Step 2' ?></strong>
+            <?= $isChauffeur ? 'Pick-up Location:' : 'Pick-up Station:' ?>
+            <strong class="text-slate-700"><?= $pickupStation !== '' ? htmlspecialchars($pickupStation) : 'Select in Step 2' ?></strong>
+            <?php if (!empty($car['registrationPlate'])): ?>
+              · Reg: <strong class="font-mono text-slate-700"><?= htmlspecialchars($car['registrationPlate']) ?></strong>
+            <?php endif; ?>
           </p>
         </div>
 
-        <!-- Key Specs (4 basic items) -->
+        <!-- Key Specs (4 items) -->
         <div>
           <h2 class="px-3 py-2 text-sm font-bold uppercase tracking-wider text-slate-900">Specifications</h2>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -122,16 +134,59 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
               <small class="block text-[11px] text-slate-500">Seats</small>
               <strong class="text-sm font-bold text-slate-900"><?= (int)$car['seats'] ?> Seats</strong>
             </div>
-            <div class="p-3 rounded-xl bg-white border ">
+            <div class="p-3 rounded-xl bg-white border">
+              <small class="block text-[11px] text-slate-500">Luggage</small>
+              <strong class="text-sm font-bold text-slate-900"><?= (int)$car['bags'] ?> Bags</strong>
+            </div>
+            <div class="p-3 rounded-xl bg-white border">
               <small class="block text-[11px] text-slate-500">Fuel / Drive</small>
               <strong class="text-sm font-bold text-slate-900"><?= htmlspecialchars($fuelLabel) ?></strong>
             </div>
-            <div class="p-3 rounded-xl bg-white border">
-              <small class="block text-[11px] text-slate-500">Transmission</small>
-              <strong class="text-sm font-bold text-slate-900">Automatic</strong>
-            </div>
+            <?php if ($isChauffeur): ?>
+              <div class="p-3 rounded-xl bg-white border">
+                <small class="block text-[11px] text-slate-500">Exterior</small>
+                <strong class="text-sm font-bold text-slate-900"><?= htmlspecialchars($car['colour'] ?? 'Obsidian Black') ?></strong>
+              </div>
+            <?php else: ?>
+              <div class="p-3 rounded-xl bg-white border">
+                <small class="block text-[11px] text-slate-500">Transmission</small>
+                <strong class="text-sm font-bold text-slate-900"><?= htmlspecialchars($transmissionLabel) ?></strong>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
+
+        <?php if ($isChauffeur && $assignedDriver): ?>
+          <!-- Assigned Chauffeur Card (Only for Hire with Driver) -->
+          <div class="bg-white rounded-2xl border border-emerald-200 p-6 space-y-4 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-[11px] font-mono uppercase tracking-widest text-emerald-800 font-bold">Assigned Chauffeur</p>
+                <h2 class="text-lg font-serif font-bold text-slate-900"><?= htmlspecialchars($assignedDriver['fullName']) ?></h2>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-bold">
+                ★ <?= number_format((float)$assignedDriver['rating'], 2) ?> · TFL PHV
+              </span>
+            </div>
+            <?php if (!empty($assignedDriver['bio'])): ?>
+              <p class="text-sm text-slate-600 leading-relaxed"><?= htmlspecialchars($assignedDriver['bio']) ?></p>
+            <?php endif; ?>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">
+              <div>
+                <span class="text-slate-400 block">TFL Badge</span>
+                <strong class="font-mono text-slate-800"><?= htmlspecialchars($assignedDriver['tflBadgeNo']) ?></strong>
+              </div>
+              <div>
+                <span class="text-slate-400 block">Experience</span>
+                <strong class="text-slate-800"><?= (int)$assignedDriver['experienceYears'] ?>+ Years</strong>
+              </div>
+              <div>
+                <span class="text-slate-400 block">Languages</span>
+                <strong class="text-slate-800"><?= htmlspecialchars($assignedDriver['languages']) ?></strong>
+              </div>
+            </div>
+          </div>
+        <?php endif; ?>
 
         <!-- Description -->
         <div>
@@ -143,19 +198,19 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
 
         <!-- Included Features -->
         <div class="bg-white rounded-2xl border border-black/10 p-6 space-y-3 shadow-xs">
-          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Included with Rental</h2>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">
+            <?= $isChauffeur ? 'Included with Chauffeur Service' : 'Included with Self-Drive Rental' ?>
+          </h2>
           <ul class="space-y-2 text-sm text-slate-700">
+            <?php foreach ($amenitiesList as $amenity): ?>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-700 font-bold">✓</span>
+                <span><?= htmlspecialchars($amenity) ?></span>
+              </li>
+            <?php endforeach; ?>
             <li class="flex items-center gap-2">
               <span class="text-emerald-700 font-bold">✓</span>
-              <span>Unlimited UK mileage included</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="text-emerald-700 font-bold">✓</span>
-              <span>24/7 Roadside breakdown recovery</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="text-emerald-700 font-bold">✓</span>
-              <span>DVLA licence verification &amp; free 24h cancellation</span>
+              <span><?= $isChauffeur ? 'Free 24h amendment & cancellation' : 'DVLA licence verification & free 24h cancellation' ?></span>
             </li>
           </ul>
         </div>
@@ -168,7 +223,7 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
         <!-- Price Header -->
         <div class="flex items-baseline justify-between border-b border-slate-100 pb-4">
           <div>
-            <span class="text-xs text-slate-500 block">Daily Rate</span>
+            <span class="text-xs text-slate-500 block"><?= $isChauffeur ? 'Chauffeur Rate' : 'Daily Rate' ?></span>
             <div class="flex items-baseline gap-1">
               <strong class="text-3xl font-mono font-extrabold text-emerald-700">£<?= number_format($pricing['dailyRate'], 0) ?></strong>
               <span class="text-xs text-slate-500 font-medium">/day</span>
@@ -184,7 +239,7 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
               <strong class="text-slate-900 font-mono"><?= htmlspecialchars($pickupDisplay) ?></strong>
             </div>
             <div>
-              <span class="text-slate-400 uppercase font-mono text-[10px] block">Return</span>
+              <span class="text-slate-400 uppercase font-mono text-[10px] block"><?= $isChauffeur ? 'Drop-off / End' : 'Return' ?></span>
               <strong class="text-slate-900 font-mono"><?= htmlspecialchars($returnDisplay) ?></strong>
             </div>
           </div>
@@ -216,7 +271,7 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
             href="<?= htmlspecialchars($bookUrl) ?>"
             class="w-full py-3.5 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-md"
           >
-            <span>Rent This Vehicle</span>
+            <span><?= $isChauffeur ? 'Book with Chauffeur' : 'Rent This Vehicle' ?></span>
             <span>→</span>
           </a>
         <?php else: ?>

@@ -5,9 +5,15 @@
  */
 
 require_once __DIR__ . '/includes/vehicles.php';
+require_once __DIR__ . '/includes/DataConnection.php';
+require_once __DIR__ . '/includes/DataFunction.php';
 
 $searchQuery = trim($_GET['q'] ?? '');
 $activeCategory = $_GET['category'] ?? 'all';
+$activeService = $_GET['service'] ?? 'all';
+if (!in_array($activeService, ['all', 'self_drive', 'chauffeur'], true)) {
+    $activeService = 'all';
+}
 $pickup = trim($_GET['pickup'] ?? '');
 $returnLocation = trim($_GET['return_location'] ?? '');
 if (empty($returnLocation)) {
@@ -15,6 +21,15 @@ if (empty($returnLocation)) {
 }
 
 $cars = $vehicles;
+try {
+    $pdo = getDbConnection();
+    $dbCars = getVehiclesFromDb($pdo, $activeService);
+    if (!empty($dbCars)) {
+        $cars = $dbCars;
+    }
+} catch (PDOException $e) {
+    $cars = $vehicles;
+}
 
 // Filter by category
 if (!empty($activeCategory) && $activeCategory !== 'all') {
