@@ -96,7 +96,7 @@
 
         <!-- Sign In Button -->
         <a 
-          href="hero-ev.php#signin"
+          href="login.php?redirect=search-cars.php"
           id="btnNavAuth" 
           class="px-4 py-1.5 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs tracking-wider transition-all shadow-md shrink-0 cursor-pointer"
         >
@@ -276,7 +276,7 @@
                   </p>
 
                   <a 
-                    href="booking.php?step=1&veh=<?= urlencode($car['category'] === 'mpv' ? 'mpv' : ($car['category'] === 'ev' ? 'ev' : ($car['category'] === 'estate' ? 'estate' : 'saloon'))) ?>" 
+                    href="booking.php?step=2&amp;car_id=<?= urlencode($car['id']) ?>" 
                     class="w-full py-2 bg-enterprise-green hover:bg-enterprise-greenDark text-white font-extrabold rounded-lg text-xs uppercase tracking-wider transition-all shadow-sm flex items-center justify-center gap-2"
                   >
                     <span>Book This Vehicle (-15%)</span>

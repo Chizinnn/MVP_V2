@@ -97,7 +97,11 @@ if (!empty($_GET['download'])) {
     <div class="row"><span>Payment Method</span><strong><?= htmlspecialchars($booking['paymentMethod']) ?></strong></div>
     <div class="row"><span>Status</span><strong>Paid &amp; Confirmed</strong></div>
     <div class="row"><span>Subtotal</span><span>£<?= number_format($subtotal, 2) ?></span></div>
-    <div class="row"><span>15% Online Discount</span><span>-£<?= number_format($discount, 2) ?></span></div>
+    <?php if ($discount > 0): ?>
+      <div class="row"><span>15% Online Discount</span><span>-£<?= number_format($discount, 2) ?></span></div>
+    <?php else: ?>
+      <div class="row"><span>Standard Gross Tariff (Call Centre)</span><span>No 15% Discount</span></div>
+    <?php endif; ?>
     <div class="row"><span>VAT (20%)</span><span>£<?= number_format($vat, 2) ?></span></div>
     <div class="row total"><span>Total Paid (INCL. VAT)</span><span>£<?= number_format($totalPaid, 2) ?></span></div>
   </div>
