@@ -267,7 +267,7 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <span class="font-mono text-[10px] uppercase tracking-widest text-emerald-700 font-bold">
-              Verified Caller Profile · US-12a
+              Verified Caller Profile
             </span>
             <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">
               <?= htmlspecialchars($actingCustomer['full_name']) ?>
