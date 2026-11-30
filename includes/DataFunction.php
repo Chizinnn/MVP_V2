@@ -291,6 +291,39 @@ function getAvailableVehicles($vehicles, $reqStart, $reqEnd, $bookings, $carSize
     return $availableList;
 }
 
+// Hàm 4a: Sắp xếp danh sách xe theo lựa chọn của khách ở Step 1
+// $sort: 'default' (giữ thứ tự Recommended từ DB) | 'price_asc' | 'price_desc' | 'seats_desc'
+function sortVehicles($vehicles, $sort = 'default', $service = 'self_drive')
+{
+    if ($sort === 'default' || count($vehicles) < 2) {
+        return $vehicles;
+    }
+
+    // Giá theo ngày đúng với loại dịch vụ đang xem (Chauffeur dùng chauffeurPrice)
+    $rateOf = function ($vehicle) use ($service) {
+        if ($service === 'chauffeur' && isset($vehicle['chauffeurPrice'])) {
+            return (float)$vehicle['chauffeurPrice'];
+        }
+        return (float)($vehicle['grossPrice'] ?? 0);
+    };
+
+    usort($vehicles, function ($a, $b) use ($sort, $rateOf) {
+        if ($sort === 'seats_desc') {
+            $cmp = (int)($b['seats'] ?? 0) <=> (int)($a['seats'] ?? 0);
+            // Cùng số ghế thì xe rẻ hơn đứng trước
+            return $cmp !== 0 ? $cmp : ($rateOf($a) <=> $rateOf($b));
+        }
+        $cmp = $rateOf($a) <=> $rateOf($b);
+        if ($sort === 'price_desc') {
+            $cmp = -$cmp;
+        }
+        // Cùng giá thì sắp theo tên để thứ tự luôn ổn định
+        return $cmp !== 0 ? $cmp : strcmp((string)($a['name'] ?? ''), (string)($b['name'] ?? ''));
+    });
+
+    return $vehicles;
+}
+
 // Hàm 4b: Tìm các khung giờ lân cận còn xe trống khi khung giờ hiện tại hết xe (US-11a)
 function findAlternativeSchedules($vehicles, $reqStart, $reqEnd, $bookings, $carSize = 'all', $limit = 4, $service = 'all')
 {

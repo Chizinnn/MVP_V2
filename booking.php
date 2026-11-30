@@ -309,6 +309,12 @@ $returnDate = trim($_GET['return_date'] ?? date('Y-m-d', strtotime('+1 day')));
 $returnTime = trim($_GET['return_time'] ?? '10:00');
 $carSize = trim($_GET['car_size'] ?? 'all');
 
+// Kiểu sắp xếp danh sách xe ở Step 1 (chỉ chấp nhận các giá trị trong whitelist)
+$sort = trim($_GET['sort'] ?? 'default');
+if (!in_array($sort, ['default', 'price_asc', 'price_desc', 'seats_desc'], true)) {
+    $sort = 'default';
+}
+
 // Kiểm tra ngày giờ hợp lệ
 $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
 
@@ -324,6 +330,8 @@ if ($schedule['valid']) {
         $carSize,
         $service
     );
+
+    $availableVehicles = sortVehicles($availableVehicles, $sort, $service);
 
     if ($step === 1 && empty($availableVehicles)) {
         $alternativeSchedules = findAlternativeSchedules(
@@ -447,6 +455,7 @@ $scheduleQueryParams = http_build_query([
     'return_date' => $returnDate,
     'return_time' => $returnTime,
     'car_size' => $carSize,
+    'sort' => $sort,
 ]);
 
 // Check Step 2 form, login status and age (>= 17) before proceeding to Step 3 (Payment)

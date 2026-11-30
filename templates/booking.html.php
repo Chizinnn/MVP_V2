@@ -203,6 +203,8 @@ $sortOptions = [
         <!-- Inline Search, Filter & Sort Bar (Keep user on results page) -->
         <form id="bookingInlineFilterForm" action="booking.php" method="GET" class="bg-white rounded-2xl border border-black/10 p-4 shadow-sm">
           <input type="hidden" name="step" value="1">
+          <input type="hidden" name="service" value="<?= htmlspecialchars($service) ?>">
+          <input type="hidden" name="chauffeur_type" value="<?= htmlspecialchars($chauffeurType) ?>">
           <input type="hidden" name="pickup" value="<?= htmlspecialchars($pickupStation) ?>">
           <input type="hidden" name="return_location" value="<?= htmlspecialchars($returnLocation) ?>">
 
