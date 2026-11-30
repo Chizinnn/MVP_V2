@@ -138,7 +138,7 @@ $current = $allSections[$section];
     </main>
 
     <footer class="px-5 sm:px-8 py-5 text-[11px] font-mono text-slate-400 border-t border-black/5">
-      ECAR Back Office · Actions are recorded in the audit log · Signed in as <?= e($staff['email']) ?>
+      ECAR Back Office · Signed in as <?= e($staff['email']) ?>
     </footer>
   </div>
 </div>
@@ -162,6 +162,6 @@ $current = $allSections[$section];
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
-<script src="assets/JS/admin.js?v=3"></script>
+<script src="assets/JS/admin.js?v=7"></script>
 </body>
 </html>

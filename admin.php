@@ -1,7 +1,7 @@
 <?php
 /**
- * Controller: ECAR Back-Office (Admin & Staff Portal)
- * Route: /admin.php?section=dashboard|bookings|enquiries|fleet|reports|staff|audit
+ * Controller: ECAR Staff Portal (Admin & Staff) - theo docs/ECar_MVP_AC_Final.docx
+ * Route: /admin.php?section=dashboard|staff   (Call Centre Desk = call-centre.php)
  *
  * Yêu cầu: đã import database/ecar_admin_staff.sql
  */
@@ -31,6 +31,17 @@ $account = loadStaffAccount($pdo, (int)($_SESSION['staff']['id'] ?? 0));
 if (!$account || ($account['account_status'] ?? 'Active') !== 'Active') {
     unset($_SESSION['staff'], $_SESSION['acting_customer'], $_SESSION['call_centre_lookup']);
     header('Location: login.php?blocked=1');
+    exit;
+}
+// Vai trò không có quyền đăng nhập (Manager / Operations chỉ là hồ sơ) -> đăng xuất
+if (!roleHasPortalAccess($pdo, $account['staff_role'] ?: 'call_centre')) {
+    unset($_SESSION['staff'], $_SESSION['acting_customer'], $_SESSION['call_centre_lookup']);
+    header('Location: login.php?noaccess=1');
+    exit;
+}
+// Mật khẩu tạm do Admin cấp phải được đổi ở lần đăng nhập đầu tiên
+if ((int)($account['must_change_password'] ?? 0) === 1) {
+    header('Location: login.php?mode=change_password');
     exit;
 }
 
@@ -87,7 +98,6 @@ if (!isset($allSections[$section])) {
 }
 if (!staffCan($permissions, $section)) {
     adminFlash('error', 'Access denied', 'Your role (' . $staff['role_label'] . ') cannot open ' . $allSections[$section]['label'] . '.');
-    logAudit($pdo, $staff, 'Access denied', 'security', 'section', $section, 'Blocked by role permissions');
     if (!staffCan($permissions, 'dashboard')) {
         header('Location: ' . staffHomeUrl($staffRole));
         exit;
@@ -112,156 +122,80 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         adminRedirect($returnUrl);
     }
 
-    // action => section cần quyền chỉnh sửa
+    // Chỉ Admin được quản lý tài khoản & vai trò staff (US-36 AC6)
     $actionSections = [
         'staff_create' => 'staff', 'staff_update' => 'staff',
-        'vehicle_status' => 'fleet', 'vehicle_update' => 'fleet', 'vehicle_create' => 'fleet',
-        'driver_update' => 'fleet', 'driver_create' => 'fleet',
-        'booking_note' => 'bookings',
-        'enquiry_assign' => 'enquiries', 'enquiry_reply' => 'enquiries', 'enquiry_reopen' => 'enquiries',
-        'vip_tag' => 'reports',
+        'driver_create' => 'drivers', 'driver_delete' => 'drivers', 'driver_vehicle' => 'drivers',
     ];
     if (!isset($actionSections[$action]) || !staffCan($permissions, $actionSections[$action], true)) {
-        adminFlash('error', 'Not permitted', 'Your role has read-only access to this area.');
+        adminFlash('error', 'Not permitted', 'Only a System Admin can manage staff accounts, roles and drivers.');
         adminRedirect($returnUrl);
     }
 
     switch ($action) {
-        // ----- US-36 Staff accounts -----
+        // AC2: tạo tài khoản staff
         case 'staff_create':
             $res = createStaffAccount($pdo, $_POST, $roles);
             if ($res['ok']) {
-                logAudit($pdo, $staff, 'Staff account created', 'staff', 'user', $res['email'], 'Role: ' . ($roles[$_POST['staff_role']]['label'] ?? $_POST['staff_role']));
-                adminFlash('success', 'Staff account created', 'Login details sent to ' . $res['email'] . '. Temporary password: ' . $res['temp_password']);
+                adminFlash('success', $res['can_sign_in'] ? 'Staff account created' : 'Staff record added', $res['can_sign_in']
+                    ? $res['email'] . ' (' . $res['role_label'] . ') · Login details emailed. Temporary password: ' . $res['temp_password']
+                    : $res['email'] . ' (' . $res['role_label'] . ') · Record only, no login is created for this role.');
             } else {
                 $_SESSION['admin_form']['staff_create'] = $_POST;
                 adminFlash('error', 'Could not create account', $res['error']);
             }
             break;
 
+        // AC3 / AC5: đổi vai trò hoặc trạng thái
         case 'staff_update':
             $field = (string)($_POST['field'] ?? '');
             $res = updateStaffAccount($pdo, $staff, (int)($_POST['user_id'] ?? 0), $field, (string)($_POST['value'] ?? ''), $roles);
             if ($res['ok']) {
                 $label = $field === 'staff_role' ? 'Staff role changed' : 'Staff status changed';
-                logAudit($pdo, $staff, $label, 'staff', 'user', $res['target']['email'], $res['old'] . ' -> ' . $res['new']);
-                adminFlash('success', $label, $res['target']['full_name'] . ': ' . $res['old'] . ' → ' . $res['new']);
+                $msg = $res['target']['full_name'] . ': ' . $res['old'] . ' → ' . $res['new'];
+                if (!empty($res['temp_password'])) {
+                    $msg .= ' · Login created and emailed. Temporary password: ' . $res['temp_password'];
+                } elseif (!empty($res['login_removed'])) {
+                    $msg .= ' · Login removed (this role is a record only).';
+                }
+                adminFlash('success', $label, $msg);
             } else {
                 adminFlash('error', 'Update failed', $res['error']);
             }
             break;
 
-        // ----- US-26 Fleet -----
-        case 'vehicle_status':
-            $res = updateVehicleStatus($pdo, (string)($_POST['car_id'] ?? ''), (string)($_POST['status'] ?? ''));
-            if ($res['ok']) {
-                logAudit($pdo, $staff, 'Vehicle status changed', 'fleet', 'car', $res['car']['id'], $res['old'] . ' -> ' . $res['new']);
-                adminFlash('success', 'Vehicle updated', $res['car']['name'] . ' is now ' . $res['new'] . '.');
-            } else {
-                adminFlash('error', 'Status not changed', $res['error']);
-            }
-            break;
-
-        case 'vehicle_update':
-            $res = updateVehicleRecord($pdo, (string)($_POST['car_id'] ?? ''), $_POST);
-            if ($res['ok']) {
-                logAudit($pdo, $staff, 'Vehicle record updated', 'fleet', 'car', $res['car']['id'], 'Plate, MOT, capacity or rates edited');
-                adminFlash('success', 'Vehicle saved', $res['car']['name'] . ' record updated.');
-            } else {
-                adminFlash('error', 'Vehicle not saved', $res['error']);
-            }
-            break;
-
-        case 'vehicle_create':
-            $res = createVehicleRecord($pdo, $_POST);
-            if ($res['ok']) {
-                logAudit($pdo, $staff, 'Vehicle added', 'fleet', 'car', $res['id'], $res['name']);
-                adminFlash('success', 'Vehicle added to fleet', $res['name'] . ' is now Available.');
-            } else {
-                $_SESSION['admin_form']['vehicle_create'] = $_POST;
-                adminFlash('error', 'Vehicle not added', $res['error']);
-            }
-            break;
-
-        case 'driver_update':
-            $res = updateDriverRecord($pdo, (int)($_POST['driver_id'] ?? 0), $_POST);
-            if ($res['ok']) {
-                logAudit($pdo, $staff, 'Driver record updated', 'fleet', 'driver', (string)$res['driver']['id'], $res['driver']['full_name'] . ': ' . $res['old'] . ' -> ' . $res['new']);
-                adminFlash('success', 'Driver saved', $res['driver']['full_name'] . ' is ' . $res['new'] . '.');
-                if ($res['warning'] !== '') {
-                    adminFlash('warning', 'Reassignment needed', $res['warning']);
-                }
-            } else {
-                adminFlash('error', 'Driver not saved', $res['error']);
-            }
-            break;
-
+        // Mục Drivers: Admin thêm tài xế (tài xế không có tài khoản đăng nhập)
         case 'driver_create':
-            $res = createDriverRecord($pdo, $_POST);
+            $res = createDriverProfile($pdo, $_POST);
             if ($res['ok']) {
-                logAudit($pdo, $staff, 'Driver added', 'fleet', 'driver', (string)$res['id'], $res['name']);
-                adminFlash('success', 'Driver added', $res['name'] . ' is ready for dispatch.');
+                adminFlash('success', 'Driver added', $res['name'] . ' added to Drivers'
+                    . ($res['has_car'] ? ' and is Available.' : ' as Off-duty (no vehicle yet).')
+                    . ($res['replaced'] !== '' ? ' ' . $res['replaced'] . ' no longer has a vehicle and is now Off-duty.' : ''));
             } else {
                 $_SESSION['admin_form']['driver_create'] = $_POST;
-                adminFlash('error', 'Driver not added', $res['error']);
+                adminFlash('error', 'Could not add driver', $res['error']);
             }
             break;
 
-        // ----- US-27a Booking notes -----
-        case 'booking_note':
-            $ref = (string)($_POST['ref'] ?? '');
-            $res = addBookingNote($pdo, $ref, $staff['id'], (string)($_POST['note'] ?? ''));
+        // Mục Drivers: Admin đổi / bỏ xe của tài xế
+        case 'driver_vehicle':
+            $res = assignDriverVehicle($pdo, (int)($_POST['driver_id'] ?? 0), (string)($_POST['car_id'] ?? ''));
             if ($res['ok']) {
-                logAudit($pdo, $staff, 'Booking note added', 'bookings', 'booking', $ref, mb_substr(trim((string)$_POST['note']), 0, 120));
-                adminFlash('success', 'Note saved', 'Internal note added to ' . $ref . '. Customers never see notes.');
+                adminFlash('success', 'Vehicle updated', $res['car_name'] !== ''
+                    ? $res['name'] . ' now drives the ' . $res['car_name'] . ' and is Available.' . ($res['replaced'] !== '' ? ' ' . $res['replaced'] . ' no longer has a vehicle and is now Off-duty.' : '')
+                    : $res['name'] . ' no longer has a vehicle and is now Off-duty.');
             } else {
-                adminFlash('error', 'Note not saved', $res['error']);
+                adminFlash('error', 'Vehicle not changed', $res['error']);
             }
             break;
 
-        // ----- US-06 Enquiries -----
-        case 'enquiry_assign':
-            $res = assignEnquiryToStaff($pdo, (int)($_POST['ticket_id'] ?? 0), $staff);
+        // Mục Drivers: Admin xóa tài xế
+        case 'driver_delete':
+            $res = deleteDriverProfile($pdo, (int)($_POST['driver_id'] ?? 0));
             if ($res['ok']) {
-                logAudit($pdo, $staff, 'Enquiry assigned', 'enquiries', 'enquiry', $res['ticket']['ticket_code'], 'Assigned to ' . $staff['full_name']);
-                adminFlash('success', 'Ticket claimed', $res['ticket']['ticket_code'] . ' is now In Progress with you.');
+                adminFlash('success', 'Driver deleted', $res['name'] . ' was removed' . ($res['car_name'] ? ' and the ' . $res['car_name'] . ' now has no driver' : '') . '.');
             } else {
-                adminFlash('error', 'Could not claim ticket', $res['error']);
-            }
-            break;
-
-        case 'enquiry_reply':
-            $ticketId = (int)($_POST['ticket_id'] ?? 0);
-            $res = replyToEnquiry($pdo, $ticketId, $staff, (string)($_POST['body'] ?? ''), $staffRole === 'admin');
-            if ($res['ok']) {
-                unset($_SESSION['enquiry_draft'][$ticketId]);
-                logAudit($pdo, $staff, 'Enquiry replied', 'enquiries', 'enquiry', $res['ticket']['ticket_code'], 'Reply emailed to ' . $res['ticket']['email'] . ' · Resolved');
-                adminFlash('success', 'Reply sent to customer', $res['ticket']['ticket_code'] . ' marked Resolved.');
-            } else {
-                $_SESSION['enquiry_draft'][$ticketId] = (string)($_POST['body'] ?? '');
-                adminFlash('error', 'Reply not sent', $res['error']);
-            }
-            break;
-
-        case 'enquiry_reopen':
-            $res = reopenEnquiry($pdo, (int)($_POST['ticket_id'] ?? 0));
-            if ($res['ok']) {
-                logAudit($pdo, $staff, 'Enquiry reopened', 'enquiries', 'enquiry', $res['ticket']['ticket_code'], 'Status -> ' . $res['status']);
-                adminFlash('info', 'Ticket reopened', $res['ticket']['ticket_code'] . ' is ' . $res['status'] . ' again.');
-            } else {
-                adminFlash('error', 'Could not reopen', $res['error']);
-            }
-            break;
-
-        // ----- US-32b VIP tag -----
-        case 'vip_tag':
-            $enable = ($_POST['enable'] ?? '0') === '1';
-            $res = setCustomerVipTag($pdo, (int)($_POST['user_id'] ?? 0), $enable);
-            if ($res['ok']) {
-                logAudit($pdo, $staff, $enable ? 'VIP tag applied' : 'VIP tag removed', 'reports', 'user', (string)$res['customer']['id'], $res['customer']['full_name'] . ' · ' . $res['tier'] . ' tier');
-                adminFlash('success', $enable ? 'VIP tag applied' : 'VIP tag removed', $res['customer']['full_name'] . ' (Customer #' . $res['customer']['id'] . ')');
-            } else {
-                adminFlash('error', 'VIP not changed', $res['error']);
+                adminFlash('error', 'Driver not deleted', $res['error']);
             }
             break;
     }
@@ -270,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ========================================================
-// GET: chuẩn bị dữ liệu cho từng section
+// GET: chuẩn bị dữ liệu cho từng chức năng
 // ========================================================
 $flashes = $_SESSION['admin_flash'] ?? [];
 unset($_SESSION['admin_flash']);
@@ -280,76 +214,20 @@ unset($_SESSION['admin_form']);
 $view = [];
 switch ($section) {
     case 'dashboard':
-        $view['stats'] = getDashboardStats($pdo);
+        $view['overview'] = getPortalOverview($pdo, $staff);
         break;
 
-    case 'bookings':
-        $q = trim((string)($_GET['q'] ?? ''));
-        $status = (string)($_GET['status'] ?? '');
-        $channel = (string)($_GET['channel'] ?? '');
-        $searchError = ($q !== '' && mb_strlen($q) < 3) ? 'Enter at least 3 characters (booking ref, email, name, phone or plate).' : '';
-        $view['q'] = $q;
-        $view['status'] = $status;
-        $view['channel'] = $channel;
-        $view['searchError'] = $searchError;
-        $view['results'] = $searchError === '' ? searchBookingsForStaff($pdo, $q, $status, $channel) : [];
-        $view['detail'] = null;
-        $ref = trim((string)($_GET['ref'] ?? ''));
-        if ($ref !== '') {
-            $view['detail'] = getBookingDetailForStaff($pdo, $ref);
-            if ($view['detail'] && empty($flashes)) {
-                logAudit($pdo, $staff, 'Booking viewed', 'bookings', 'booking', $ref, 'Opened booking drawer');
-            }
-            // Chỉ lộ đầy đủ liên hệ khi là Admin hoặc khách đã được xác minh ở Call Centre (US-27a AC2)
-            $acting = $_SESSION['acting_customer'] ?? null;
-            $view['revealContact'] = $view['detail'] && (
-                $staffRole === 'admin' ||
-                (!empty($acting['id']) && (int)$acting['id'] === (int)$view['detail']['booking']['user_id'])
-            );
-        }
-        break;
-
-    case 'enquiries':
-        $filters = [
-            'status' => (string)($_GET['status'] ?? ''),
-            'category' => (string)($_GET['category'] ?? ''),
-            'priority' => (string)($_GET['priority'] ?? ''),
-            'q' => trim((string)($_GET['q'] ?? '')),
-            'mine' => !empty($_GET['mine']) ? $staff['id'] : 0,
-        ];
-        $view['filters'] = $filters;
-        $view['tickets'] = listEnquiries($pdo, $filters);
-        $view['ticket'] = !empty($_GET['ticket']) ? getEnquiryWithThread($pdo, (int)$_GET['ticket']) : null;
-        $view['draft'] = $view['ticket'] ? ($_SESSION['enquiry_draft'][(int)$view['ticket']['id']] ?? '') : '';
-        $view['templates'] = enquiryReplyTemplates();
-        $view['counts'] = $pdo->query("SELECT status, COUNT(*) n FROM enquiries GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR);
-        break;
-
-    case 'fleet':
-        $view['tab'] = ($_GET['tab'] ?? 'vehicles') === 'drivers' ? 'drivers' : 'vehicles';
+    case 'drivers':
         $view['filters'] = [
-            'status' => (string)($_GET['status'] ?? ''),
-            'category' => (string)($_GET['category'] ?? ''),
             'q' => trim((string)($_GET['q'] ?? '')),
+            'status' => in_array($_GET['status'] ?? '', ['Available', 'En-route', 'Busy', 'Off-duty', 'Suspended'], true) ? $_GET['status'] : '',
+            'badge' => ($_GET['badge'] ?? '') === 'attention' ? 'attention' : '',
+            'vehicle' => ($_GET['vehicle'] ?? '') === 'none' ? 'none' : '',
         ];
-        $view['vehicles'] = listFleetVehicles($pdo, $view['filters']);
-        $view['drivers'] = listFleetDrivers($pdo);
-        $view['freeCars'] = listCarsWithoutDriver($pdo);
-        $view['editCar'] = (string)($_GET['edit'] ?? '');
-        $view['editDriver'] = (int)($_GET['driver'] ?? 0);
-        $view['today'] = dbToday($pdo);
-        break;
-
-    case 'reports':
-        $range = resolveReportRange($pdo, (string)($_GET['range'] ?? '30d'), (string)($_GET['from'] ?? ''), (string)($_GET['to'] ?? ''));
-        if ($range['error'] !== '') {
-            $flashes[] = ['type' => 'error', 'title' => 'Invalid date range', 'message' => $range['error']];
-        }
-        $view['range'] = $range;
-        $view['report'] = getFleetReport($pdo, $range['from'], $range['to']);
-        $view['tier'] = in_array($_GET['tier'] ?? '', ['Gold', 'Silver', 'Bronze'], true) ? $_GET['tier'] : '';
-        $view['sort'] = ($_GET['sort'] ?? '') === 'spend' ? 'spend' : 'trips';
-        $view['customers'] = getLoyalCustomers($pdo, $view['tier'], $view['sort']);
+        $view['drivers'] = listDriverProfiles($pdo, $view['filters']);
+        $view['summary'] = getDriverSummary($pdo);
+        $view['cars'] = listAssignableCars($pdo);
+        $view['today'] = (string)$pdo->query("SELECT CURDATE()")->fetchColumn();
         break;
 
     case 'staff':
@@ -359,20 +237,8 @@ switch ($section) {
             'q' => trim((string)($_GET['q'] ?? '')),
         ];
         $view['accounts'] = listStaffAccounts($pdo, $view['filters']);
-        $view['matrix'] = getPermissionMatrix($pdo);
+        $view['portalRoles'] = getPortalRoleCodes($pdo);
         $view['statusCounts'] = $pdo->query("SELECT account_status, COUNT(*) FROM users WHERE role = 'staff' GROUP BY account_status")->fetchAll(PDO::FETCH_KEY_PAIR);
-        break;
-
-    case 'audit':
-        $view['filters'] = [
-            'actor' => (string)($_GET['actor'] ?? ''),
-            'area' => (string)($_GET['area'] ?? ''),
-            'q' => trim((string)($_GET['q'] ?? '')),
-            'from' => isValidIsoDate($_GET['from'] ?? '') ? $_GET['from'] : '',
-            'to' => isValidIsoDate($_GET['to'] ?? '') ? $_GET['to'] : '',
-        ];
-        $view['logs'] = listAuditLogs($pdo, $view['filters']);
-        $view['options'] = getAuditFilterOptions($pdo);
         break;
 }
 

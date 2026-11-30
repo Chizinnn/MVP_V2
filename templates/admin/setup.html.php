@@ -16,7 +16,7 @@
       <p class="text-[11px] font-mono uppercase tracking-[0.24em] text-emerald-300">Back Office · One-time setup</p>
       <h1 class="font-['Playfair_Display',serif] text-3xl font-bold mt-1">Import the staff database first</h1>
     </div>
-    <p class="text-sm text-slate-300">The Admin &amp; Staff portal needs the extra tables for roles, audit log, enquiries and fleet records. Import this file into the <code class="font-mono text-emerald-300">ecar_mvp</code> database, then reload this page:</p>
+    <p class="text-sm text-slate-300">The Admin &amp; Staff portal needs the extra tables for staff roles and caller access records. Import this file into the <code class="font-mono text-emerald-300">ecar_mvp</code> database, then reload this page:</p>
     <ol class="space-y-2 text-sm text-slate-200 list-decimal list-inside">
       <li>Open <strong>phpMyAdmin</strong> → select <code class="font-mono">ecar_mvp</code> → <strong>Import</strong></li>
       <li>Choose <code class="font-mono text-emerald-300">database/ecar_admin_staff.sql</code> and click <strong>Import</strong></li>

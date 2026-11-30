@@ -119,6 +119,12 @@ $isSelfDrive = ($activeService === 'self_drive');
         <?php if ($isStaffHeader): ?>
           <div class="flex items-center gap-2 shrink-0">
             <a
+              href="admin.php"
+              class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs tracking-wider transition-all border border-white/25 shrink-0 cursor-pointer"
+            >
+              Back Office
+            </a>
+            <a
               href="call-centre.php"
               class="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs tracking-wider transition-all shadow-md shrink-0 cursor-pointer"
             >

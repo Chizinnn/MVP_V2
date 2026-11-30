@@ -18,6 +18,12 @@ if ((int)($_SESSION['user']['is_active'] ?? 1) !== 1) {
     exit;
 }
 
+// Tài khoản tạo qua Call Centre phải đổi mật khẩu mặc định trước (US-24b AC6)
+if (!empty($_SESSION['user']['must_change_password'])) {
+    header('Location: login.php?mode=change_password&redirect=' . urlencode('activities.php'));
+    exit;
+}
+
 $pdo = getDbConnection();
 $userId = (int)($_SESSION['user']['id'] ?? 0);
 $userEmail = trim($_SESSION['user']['email'] ?? '');

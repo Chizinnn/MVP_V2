@@ -30,6 +30,14 @@
         <span class="hidden sm:inline text-slate-300">
           Staff: <strong class="text-white"><?= htmlspecialchars($staff['full_name'] ?? 'Staff') ?></strong>
         </span>
+        <?php if (!empty($hasBackOffice)): ?>
+          <a
+            href="admin.php"
+            class="px-3.5 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-100 font-bold transition"
+          >
+            Back Office
+          </a>
+        <?php endif; ?>
         <a
           href="hero-ev.php"
           class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold transition"
@@ -135,7 +143,7 @@
         </div>
 
         <p class="text-xs text-slate-600">
-          Ask the caller for their <strong>Full Name</strong> and <strong>Date of Birth</strong> (DD/MM/YYYY or YYYY-MM-DD; or registered Address/Phone if DoB is unavailable) to unlock their profile and booking history.
+          Ask the caller for their <strong>Full Name</strong> and <strong>Date of Birth</strong> (DD/MM/YYYY or YYYY-MM-DD) to unlock their profile and booking history.
         </p>
 
         <form method="POST" action="call-centre.php" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
@@ -151,7 +159,7 @@
             >
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Date of Birth (or Address / Phone) *</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Date of Birth *</label>
             <input
               type="text"
               name="verify_secondary"

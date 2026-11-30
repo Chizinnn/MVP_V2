@@ -869,8 +869,8 @@ $sortOptions = [
               <?php if (!empty($isCallCentreMode)): ?>
                 <!-- Call Centre Phone Booking Payment Method (US-12b) -->
                 <?php
-                  $ccPayValue = ($service === 'chauffeur') ? 'pay_to_driver' : 'pay_at_pickup';
-                  $ccPayLabel = ($service === 'chauffeur') ? 'Pay to Driver' : 'Pay at Pickup';
+                  $ccPayValue = 'pay_at_pickup';
+                  $ccPayLabel = 'Pay at Pickup';
                 ?>
                 <div class="mt-6 pt-5 border-t border-black/10">
                   <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Payment Method (Call Centre)</p>
@@ -880,7 +880,7 @@ $sortOptions = [
                       <div>
                         <span class="block text-sm font-extrabold text-slate-900"><?= htmlspecialchars($ccPayLabel) ?></span>
                         <span class="block text-xs text-slate-600 mt-0.5">
-                          Booking is confirmed immediately. Customer pays upon pick-up / delivery.
+                          Booking is confirmed immediately. Paid to the driver or staff member at pickup.
                         </span>
                       </div>
                       <span class="px-2.5 py-1 rounded bg-emerald-700 text-white font-mono text-[10px] font-bold uppercase">

@@ -2,7 +2,6 @@
 $f = $view['filters'];
 $old = $oldForms['staff_create'] ?? [];
 $sc = $view['statusCounts'];
-$matrixSections = array_diff_key($allSections, ['dashboard' => true]);
 $inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white';
 ?>
 
@@ -31,7 +30,7 @@ $inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 tex
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 text-[10px] font-mono uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3">Staff member</th><th class="px-5 py-3">Role</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Last sign-in</th></tr></thead>
+        <thead class="bg-slate-50 text-[10px] font-mono uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3">Staff member</th><th class="px-5 py-3">Role</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Login</th></tr></thead>
         <tbody class="divide-y divide-slate-100">
           <?php foreach ($view['accounts'] as $a): ?>
             <?php $isSelf = (int)$a['id'] === (int)$staff['id']; ?>
@@ -39,7 +38,10 @@ $inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 tex
               <td class="px-5 py-3">
                 <div class="flex items-center gap-3">
                   <span class="w-10 h-10 rounded-full <?= $a['account_status'] === 'Active' ? 'bg-ecar-forest' : 'bg-slate-400' ?> text-white text-xs font-extrabold flex items-center justify-center"><?= e(initials($a['full_name'])) ?></span>
-                  <div><p class="font-bold text-slate-900"><?= e($a['full_name']) ?><?= $isSelf ? ' <span class="text-[10px] font-mono text-emerald-700">(you)</span>' : '' ?></p><p class="text-xs text-slate-500"><?= e($a['email']) ?></p></div>
+                  <div>
+                    <p class="font-bold text-slate-900"><?= e($a['full_name']) ?><?= $isSelf ? ' <span class="text-[10px] font-mono text-emerald-700">(you)</span>' : '' ?></p>
+                    <p class="text-xs text-slate-500"><?= e($a['email']) ?></p>
+                  </div>
                 </div>
               </td>
               <td class="px-5 py-3">
@@ -48,7 +50,7 @@ $inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 tex
                 <?php else: ?>
                   <form method="POST" action="admin.php?section=staff" class="js-guarded-form">
                     <?= csrfField() ?><?= returnField() ?><input type="hidden" name="action" value="staff_update"><input type="hidden" name="user_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="field" value="staff_role">
-                    <select name="value" class="js-status-select h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs font-bold" data-original="<?= e($a['staff_role']) ?>" data-confirm="<?= e('Change the role of ' . $a['full_name'] . '? Their access changes on their next page load.') ?>">
+                    <select name="value" class="js-status-select h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs font-bold" data-original="<?= e($a['staff_role']) ?>" data-confirm="<?= e('Change the role of ' . $a['full_name'] . '? Manager and Operations have no login (their password is removed). System Admin and Call Centre receive a temporary password.') ?>">
                       <?php foreach ($roles as $code => $role): ?><option value="<?= e($code) ?>" <?= $a['staff_role'] === $code ? 'selected' : '' ?>><?= e($role['label']) ?></option><?php endforeach; ?>
                     </select>
                   </form>
@@ -66,7 +68,13 @@ $inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 tex
                   </form>
                 <?php endif; ?>
               </td>
-              <td class="px-5 py-3 text-xs font-mono text-slate-500"><?= e($a['last_login_at'] ? shortDateTime($a['last_login_at']) : 'Never') ?></td>
+              <td class="px-5 py-3 text-xs">
+                <?php if (in_array($a['staff_role'], $view['portalRoles'], true)): ?>
+                  <p class="font-mono text-slate-500"><?= e($a['last_login_at'] ? 'Last: ' . shortDateTime($a['last_login_at']) : 'Never signed in') ?></p>
+                <?php else: ?>
+                  <span class="inline-flex px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold">Record only · no login</span>
+                <?php endif; ?>
+              </td>
             </tr>
           <?php endforeach; ?>
           <?php if (empty($view['accounts'])): ?><tr><td colspan="4" class="px-5 py-10 text-center text-sm text-slate-500">No staff match these filters.</td></tr><?php endif; ?>
@@ -78,46 +86,19 @@ $inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 tex
   <!-- Create account -->
   <section data-animate="card" class="rounded-2xl bg-white border border-black/5 p-6 shadow-sm space-y-4">
     <div><p class="text-[11px] font-mono uppercase tracking-[0.2em] text-emerald-700 font-bold">New staff member</p><h3 class="text-lg font-extrabold text-slate-900">Create staff account</h3>
-      <p class="text-xs text-slate-500 mt-1">A temporary password is generated and emailed (simulated). They must change it at first sign-in.</p></div>
+      <p class="text-xs text-slate-500 mt-1">System Admin and Call Centre get a temporary password by email (simulated) and must change it at first sign-in. Manager and Operations are staff records only, with no login.</p></div>
     <form method="POST" action="admin.php?section=staff" class="js-guarded-form space-y-3">
       <?= csrfField() ?><?= returnField(adminUrl(['section' => 'staff'])) ?><input type="hidden" name="action" value="staff_create">
       <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Full name *</label><input name="full_name" required value="<?= e($old['full_name'] ?? '') ?>" class="<?= $inputCls ?>"></div>
       <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Work email *</label><input type="email" name="email" required value="<?= e($old['email'] ?? '') ?>" placeholder="name@ecar.co.uk" class="<?= $inputCls ?>"></div>
-      <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Phone</label><input name="phone" value="<?= e($old['phone'] ?? '') ?>" class="<?= $inputCls ?>"></div>
       <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Role *</label>
         <select name="staff_role" required class="js-role-picker <?= $inputCls ?>">
           <?php foreach ($roles as $code => $role): ?><option value="<?= e($code) ?>" data-desc="<?= e($role['description']) ?>" <?= ($old['staff_role'] ?? 'call_centre') === $code ? 'selected' : '' ?>><?= e($role['label']) ?></option><?php endforeach; ?>
         </select>
         <p class="js-role-desc text-[11px] text-slate-500 mt-1"></p>
       </div>
-      <button type="submit" data-loading-text="Creating…" class="w-full h-11 rounded-xl bg-ecar-green hover:bg-ecar-greenDark text-white text-sm font-bold">Create account &amp; send login</button>
+
+      <button type="submit" data-loading-text="Creating…" class="w-full h-11 rounded-xl bg-ecar-green hover:bg-ecar-greenDark text-white text-sm font-bold">Create staff</button>
     </form>
   </section>
 </div>
-
-<!-- Permission matrix -->
-<section data-animate="card" class="rounded-2xl bg-white border border-black/5 shadow-sm overflow-hidden">
-  <div class="px-6 py-4 border-b border-slate-100"><h3 class="text-lg font-extrabold text-slate-900">Role access matrix</h3><p class="text-xs text-slate-500">Staff can only open the areas allowed by their role (from <code class="font-mono">role_permissions</code>). Overview is available to every role.</p></div>
-  <div class="overflow-x-auto">
-    <table class="w-full text-sm text-center">
-      <thead class="bg-slate-50 text-[10px] font-mono uppercase tracking-wider text-slate-500">
-        <tr><th class="px-4 py-3 text-left">Role</th><?php foreach ($matrixSections as $meta): ?><th class="px-3 py-3"><?= e($meta['label']) ?></th><?php endforeach; ?></tr>
-      </thead>
-      <tbody class="divide-y divide-slate-100">
-        <?php foreach ($roles as $code => $role): ?>
-          <tr data-animate="row" class="<?= $code === $staffRole ? 'bg-ecar-mint/50' : '' ?>">
-            <td class="px-4 py-3 text-left"><p class="font-bold text-slate-900"><?= e($role['label']) ?></p><p class="text-[11px] text-slate-400"><?= e($role['description']) ?></p></td>
-            <?php foreach (array_keys($matrixSections) as $sec): ?>
-              <?php $p = $view['matrix'][$code][$sec] ?? null; ?>
-              <td class="px-3 py-3">
-                <?php if ($p === true): ?><span class="inline-flex w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 items-center justify-center font-bold" title="Full access">✓</span>
-                <?php elseif ($p === false): ?><span class="inline-flex px-2 h-7 rounded-full bg-sky-50 text-sky-700 items-center justify-center text-[10px] font-mono font-bold" title="Read-only">VIEW</span>
-                <?php else: ?><span class="text-slate-300">—</span><?php endif; ?>
-              </td>
-            <?php endforeach; ?>
-          </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-</section>

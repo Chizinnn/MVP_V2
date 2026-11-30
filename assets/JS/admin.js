@@ -287,31 +287,13 @@
     show();
   }
 
-  // ------------------------------------------------------------
-  // 10. Audit log row expand
-  // ------------------------------------------------------------
-  $$('.js-audit-toggle').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      const detail = btn.nextElementSibling;
-      const open = btn.getAttribute('aria-expanded') === 'true';
-      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
-      if (!animate) { detail.classList.toggle('hidden', open); return; }
-      if (open) {
-        gsap.to(detail, { height: 0, opacity: 0, duration: 0.25, onComplete: function () { detail.classList.add('hidden'); gsap.set(detail, { clearProps: 'all' }); } });
-      } else {
-        detail.classList.remove('hidden');
-        gsap.from(detail, { height: 0, opacity: 0, duration: 0.35, ease: 'power2.out', clearProps: 'height' });
-      }
-    });
-  });
-
   // Inline edit rows
   if (animate) {
     $$('.js-expand').forEach(function (el) { gsap.from(el.children, { y: 10, opacity: 0, duration: 0.35, stagger: 0.03 }); });
   }
 
   // ------------------------------------------------------------
-  // 11. Sliding tab indicator (Fleet)
+  // 11. Sliding tab indicator (Vehicles)
   // ------------------------------------------------------------
   const tabsWrap = $('.admin-tabs');
   if (tabsWrap) {
