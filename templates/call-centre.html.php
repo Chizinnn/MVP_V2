@@ -230,14 +230,13 @@
             >
           </div>
           <div class="md:col-span-2">
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Home / Contact Address *</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Home / Contact Address (Optional)</label>
             <input
               type="text"
               name="address"
               value="<?= htmlspecialchars($quickCreateValues['address']) ?>"
               placeholder="e.g. 14 Kensington High Street, London"
               class="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white"
-              required
             >
           </div>
           <div class="md:col-span-2 flex justify-end pt-1">

@@ -1096,8 +1096,8 @@ function createQuickActiveUser($pdo, $data)
     $dobInput = trim((string)($data['dob'] ?? ''));
     $dobIso = normalizeDobToIso($dobInput);
 
-    if ($fullName === '' || $email === '' || $phone === '' || $address === '' || $dobInput === '') {
-        return ['ok' => false, 'error' => 'Please fill in all required customer details (Full Name, Email, Phone, Address, Date of Birth).'];
+    if ($fullName === '' || $email === '' || $phone === '' || $dobInput === '') {
+        return ['ok' => false, 'error' => 'Please fill in all required customer details (Full Name, Email, Phone, Date of Birth).'];
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         return ['ok' => false, 'error' => 'Please enter a valid email address.'];
