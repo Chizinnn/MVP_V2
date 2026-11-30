@@ -8,10 +8,34 @@ session_start();
 
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
+require_once __DIR__ . '/includes/AdminFunction.php';
 
 if (empty($_SESSION['staff']) || ($_SESSION['staff']['role'] ?? '') !== 'staff') {
     header('Location: login.php?redirect=' . urlencode('call-centre.php'));
     exit;
+}
+
+// Phân quyền theo vai trò (US-36 AC4) - chỉ áp dụng khi đã import ecar_admin_staff.sql
+$hasBackOffice = false;
+$pdoGuard = getDbConnection();
+if (adminSchemaReady($pdoGuard)) {
+    $hasBackOffice = true;
+    $guardAccount = loadStaffAccount($pdoGuard, (int)($_SESSION['staff']['id'] ?? 0));
+    if (!$guardAccount || ($guardAccount['account_status'] ?? 'Active') !== 'Active') {
+        unset($_SESSION['staff'], $_SESSION['acting_customer'], $_SESSION['call_centre_lookup']);
+        header('Location: login.php?blocked=1');
+        exit;
+    }
+    if ((int)($guardAccount['must_change_password'] ?? 0) === 1) {
+        header('Location: login.php?mode=change_password');
+        exit;
+    }
+    $_SESSION['staff']['staff_role'] = $guardAccount['staff_role'] ?: 'call_centre';
+    if (!staffCan(getRolePermissions($pdoGuard, $_SESSION['staff']['staff_role']), 'call_centre')) {
+        $_SESSION['admin_flash'][] = ['type' => 'error', 'title' => 'Access denied', 'message' => 'The Call Centre Desk is only available to Call Centre staff and Admins.'];
+        header('Location: admin.php');
+        exit;
+    }
 }
 
 if (($_GET['action'] ?? '') === 'clear_customer') {
@@ -110,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 unset($_SESSION['call_centre_lookup']);
                 $error = 'Customer record could not be found. Please search again.';
             } elseif (!verifyCustomerIdentity($candidate, $verifyName, $verifySecondary)) {
-                $error = 'Identity verification failed. Full name and Date of Birth (or address/phone) do not match our records.';
+                $error = 'Identity verification failed. Full name and Date of Birth do not match our records.';
             } else {
                 $_SESSION['acting_customer'] = [
                     'id' => (int)$candidate['id'],
@@ -125,6 +149,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ];
                 unset($_SESSION['call_centre_lookup'], $_SESSION['call_centre_notice']);
                 $success = 'Caller identity verified. Profile and booking history unlocked.';
+                // US-12a AC3: ghi lại staff ID, customer ID và thời điểm mở hồ sơ
+                logCustomerAccess($pdo, (int)($_SESSION['staff']['id'] ?? 0), (int)$candidate['id']);
             }
         }
     }

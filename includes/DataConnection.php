@@ -8,7 +8,8 @@ function getDbConnection()
 {
     $host = '127.0.0.1';
     $port = '3306';
-    $dbName = 'ecar_mvp';
+    // Có thể đổi DB để test bằng biến môi trường ECAR_DB_NAME (mặc định: ecar_mvp)
+    $dbName = getenv('ECAR_DB_NAME') ?: 'ecar_mvp';
     $username = 'root';
     $password = '';
 

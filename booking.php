@@ -9,6 +9,7 @@ session_start();
 require_once __DIR__ . '/includes/vehicles.php';
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
+require_once __DIR__ . '/includes/AdminFunction.php';
 
 $pdo = getDbConnection();
 $dbVehicles = getVehiclesFromDb($pdo, 'all');
@@ -23,6 +24,12 @@ $isStaffLoggedIn = !empty($_SESSION['staff']) && ($_SESSION['staff']['role'] ?? 
 $isCallCentreMode = $isStaffLoggedIn && !empty($_SESSION['acting_customer']);
 $activeBookingUser = $isCallCentreMode ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
 $applyOnlineDiscount = !$isCallCentreMode;
+
+// Tài khoản tạo qua Call Centre phải đổi mật khẩu mặc định trước khi tự đặt xe (US-24b AC6)
+if (!$isCallCentreMode && !empty($_SESSION['user']['must_change_password'])) {
+    header('Location: login.php?mode=change_password&redirect=' . urlencode('booking.php?' . http_build_query($_GET)));
+    exit;
+}
 
 // ========================================================
 // 1. XỬ LÝ KHI KHÁCH BẤM THANH TOÁN Ở STEP 3 (POST)
@@ -110,8 +117,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $serviceLabel = getServiceLabel($service, $chauffeurType);
     $bookingType = ($service === 'chauffeur') ? 'Executive Chauffeur Drive' : 'Self-Drive Car Rental';
     if ($isCallCentreMode) {
-        $paymentMethodKey = ($_POST['payment_method'] ?? '') === 'pay_at_pickup' ? 'pay_at_pickup' : 'pay_to_driver';
-        $paymentMethod = $paymentMethodKey === 'pay_at_pickup' ? 'Pay at Pickup' : 'Pay to Driver';
+        // US-12b AC4: phương thức thanh toán của đơn Call Centre luôn là Pay at Pickup (staff không chọn)
+        $paymentMethodKey = 'pay_at_pickup';
+        $paymentMethod = 'Pay at Pickup';
         $paymentOutcome = 'success';
     } else {
         $cardDigits = preg_replace('/\D/', '', (string)($activeBookingUser['card_number'] ?? ''));
@@ -263,6 +271,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         'status_label' => $statusLabel,
         'locked_until' => $lockedUntil,
     ]);
+
+    // Ghi kênh đặt xe (ONLINE / CALL_CENTRE) + nhân viên tạo đơn cho báo cáo Back Office (US-12b, US-32a)
+    if ($isCallCentreMode && adminColumnExists($pdo, 'bookings', 'channel')) {
+        $pdo->prepare("UPDATE bookings SET channel = 'CALL_CENTRE', created_by_staff_id = ? WHERE ref = ?")
+            ->execute([(int)($_SESSION['staff']['id'] ?? 0), $ref]);
+    }
 
     // Bước 4: Nếu lỗi -> ở lại Step 3 hiện giao diện Payment Failed; nếu thành công -> sang trang Booking Confirmed & Hóa đơn (US-19)
     if ($paymentOutcome === 'fail') {

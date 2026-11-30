@@ -219,7 +219,14 @@ function vehicleSupportsService($vehicle, $service = 'all')
         return true;
     }
     $serviceType = $vehicle['serviceType'] ?? 'both';
-    return $serviceType === 'both' || $serviceType === $service;
+    if ($serviceType !== 'both' && $serviceType !== $service) {
+        return false;
+    }
+    // Hire with Driver: xe lấy từ DB phải có tài xế đang Available
+    if ($service === 'chauffeur' && array_key_exists('driver', $vehicle)) {
+        return !empty($vehicle['driver']) && ($vehicle['driver']['status'] ?? 'Available') === 'Available';
+    }
+    return true;
 }
 
 // Helper: Chuẩn hóa dữ liệu 1 dòng từ bảng cars (+ LEFT JOIN drivers) thành cấu trúc chuẩn
@@ -293,7 +300,8 @@ function getVehiclesFromDb($pdo, $service = 'all')
     if ($service === 'self_drive') {
         $sql .= " AND c.service_type IN ('self_drive', 'both')";
     } elseif ($service === 'chauffeur') {
-        $sql .= " AND c.service_type IN ('chauffeur', 'both') AND (d.id IS NULL OR d.status = 'Available')";
+        // Hire with Driver: xe phải có tài xế đang Available (xe chưa có tài xế thì không cho đặt có tài xế)
+        $sql .= " AND c.service_type IN ('chauffeur', 'both') AND d.id IS NOT NULL AND d.status = 'Available'";
     }
 
     $sql .= " ORDER BY FIELD(c.category, 'saloon', 'estate', 'mpv', 'ev', 'vip'), c.gross_price ASC";
@@ -1020,7 +1028,7 @@ function findUserByEmailOrPhone($pdo, $keyword)
     return null;
 }
 
-// 3. Xác minh danh tính người gọi: Họ tên + Ngày sinh (fallback Địa chỉ / SĐT nếu chưa có DoB) (US-24a)
+// 3. Xác minh danh tính người gọi: Họ tên + Ngày sinh (US-24a AC2)
 function verifyCustomerIdentity($user, $fullNameInput, $secondaryInput)
 {
     if (!$user || empty($user['id'])) {
@@ -1041,25 +1049,8 @@ function verifyCustomerIdentity($user, $fullNameInput, $secondaryInput)
     }
 
     $storedDob = trim((string)($user['dob'] ?? ''));
-    if ($storedDob !== '') {
-        $inputDobIso = normalizeDobToIso($secClean);
-        if ($inputDobIso !== '' && $inputDobIso === $storedDob) {
-            return true;
-        }
-    }
-
-    // Fallback: khớp địa chỉ hoặc số điện thoại nếu tài khoản cũ chưa có DoB (hoặc nhân viên xác minh theo địa chỉ)
-    $storedAddr = $normName($user['address'] ?? '');
-    if ($storedAddr !== '' && $normName($secClean) === $storedAddr) {
-        return true;
-    }
-
-    $storedPhone = normalizePhoneNumber($user['phone'] ?? '');
-    if ($storedPhone !== '' && normalizePhoneNumber($secClean) === $storedPhone) {
-        return true;
-    }
-
-    return false;
+    $inputDobIso = normalizeDobToIso($secClean);
+    return $storedDob !== '' && $inputDobIso !== '' && $inputDobIso === $storedDob;
 }
 
 // 4. Sinh mật khẩu mặc định đạt chuẩn bảo mật (8+ ký tự, có chữ hoa, số, ký tự đặc biệt)
@@ -1111,6 +1102,18 @@ function createQuickActiveUser($pdo, $data)
     if ($checkStmt->fetch()) {
         return ['ok' => false, 'error' => 'An account with this email already exists. Please search and verify the existing customer instead.'];
     }
+    // So khớp SĐT theo chuẩn UK: +44 / 0044 / 0 là cùng một số
+    $ukPhone = function ($value) {
+        return preg_replace('/^(\+44|0044)/', '0', normalizePhoneNumber($value));
+    };
+    $phoneNorm = $ukPhone($phone);
+    if ($phoneNorm !== '') {
+        foreach ($pdo->query("SELECT phone FROM users WHERE phone <> ''")->fetchAll(PDO::FETCH_COLUMN) as $existingPhone) {
+            if ($ukPhone($existingPhone) === $phoneNorm) {
+                return ['ok' => false, 'error' => 'An account with this phone number already exists. Please search and verify the existing customer instead.'];
+            }
+        }
+    }
 
     $plainPassword = generateDefaultCustomerPassword();
     $hash = password_hash($plainPassword, PASSWORD_DEFAULT);
@@ -1122,6 +1125,11 @@ function createQuickActiveUser($pdo, $data)
     $insertStmt->execute([$fullName, $email, $phone, $address, $dobIso, $hash]);
 
     $newId = (int)$pdo->lastInsertId();
+    try {
+        // Cột có sau khi import ecar_admin_staff.sql
+        $pdo->prepare("UPDATE users SET must_change_password = 1 WHERE id = ?")->execute([$newId]);
+    } catch (Throwable $e) {
+    }
     $fetchStmt = $pdo->prepare("SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, role, is_active, created_at FROM users WHERE id = ? LIMIT 1");
     $fetchStmt->execute([$newId]);
     $user = $fetchStmt->fetch();

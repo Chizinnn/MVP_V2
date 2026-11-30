@@ -25,6 +25,12 @@
 
       <div class="flex items-center gap-2">
         <a
+          href="admin.php"
+          class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-emerald-100 font-bold text-[11px] transition"
+        >
+          Back Office
+        </a>
+        <a
           href="call-centre.php"
           class="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition"
         >
