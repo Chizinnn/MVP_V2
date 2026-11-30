@@ -54,15 +54,20 @@ if (!empty($_SESSION['staff'])) {
     exit;
 }
 
-// If already logged in:
-// - Allow 'profile' mode to complete contact info
-// - Otherwise, if profile incomplete, force 'profile'; if complete, redirect away
+// Nếu đã đăng nhập rồi
 if (!empty($_SESSION['user'])) {
-    if ($mode === 'profile') {
+    $isActiveUser = isset($_SESSION['user']['is_active']) ? (int)$_SESSION['user']['is_active'] : 1;
+    $isBookingPage = (strpos($redirect, 'booking.php') !== false || strpos($redirect, 'activities.php') !== false);
+
+    if ($mode === 'activate' || $mode === 'activate_sent') {
+        // Giữ nguyên ở trang login để kích hoạt hoặc gửi lại email kích hoạt
+    } elseif ($mode === 'profile') {
         if (isUserProfileComplete($_SESSION['user']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
             header('Location: ' . $redirect);
             exit;
         }
+    } elseif ($isActiveUser !== 1 && $isBookingPage) {
+        $mode = 'activate_sent';
     } elseif (!isUserProfileComplete($_SESSION['user'])) {
         $mode = 'profile';
     } else {
@@ -70,14 +75,20 @@ if (!empty($_SESSION['user'])) {
         exit;
     }
 } elseif ($mode === 'profile') {
-    // Profile completion requires being signed in first
     $mode = 'login';
 }
 
 $error = '';
 $success = '';
-$demoEmailNotice = null; // ['title' => ..., 'to' => ..., 'link' => ..., 'linkLabel' => ...]
+$demoEmailNotice = null;
 $pendingActivationEmail = '';
+if ($mode === 'activate_sent' && !empty($_SESSION['user']) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $isActiveUser = isset($_SESSION['user']['is_active']) ? (int)$_SESSION['user']['is_active'] : 1;
+    if ($isActiveUser !== 1) {
+        $pendingActivationEmail = $_SESSION['user']['email'];
+        $error = 'Your account is not activated yet. Please activate your account by email first before starting a booking, using My Bookings, or checking out.';
+    }
+}
 
 $emailValue = trim($_POST['email'] ?? $_GET['email'] ?? '');
 $fullNameValue = trim($_POST['full_name'] ?? ($_SESSION['user']['full_name'] ?? ''));
@@ -103,16 +114,28 @@ try {
         if ($tokenParam === '') {
             $error = 'Invalid or missing activation token.';
         } else {
-            $stmt = $pdo->prepare('SELECT id, email, is_active FROM users WHERE activation_token = ? LIMIT 1');
+            $stmt = $pdo->prepare('SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, role, is_active FROM users WHERE activation_token = ? LIMIT 1');
             $stmt->execute([$tokenParam]);
             $user = $stmt->fetch();
 
             if ($user) {
                 $upd = $pdo->prepare("UPDATE users SET is_active = 1, activation_token = '' WHERE id = ?");
                 $upd->execute([$user['id']]);
-                $success = 'Your account has been activated! Please sign in to continue.';
-                $emailValue = $user['email'];
-                $mode = 'login';
+                unset($_SESSION['staff'], $_SESSION['acting_customer']);
+                $_SESSION['user'] = [
+                    'id'          => (int)$user['id'],
+                    'full_name'   => $user['full_name'],
+                    'email'       => $user['email'],
+                    'phone'       => $user['phone'] ?? '',
+                    'address'     => $user['address'] ?? '',
+                    'dob'         => $user['dob'] ?? '',
+                    'card_number' => $user['card_number'] ?? '',
+                    'card_expiry' => $user['card_expiry'] ?? '',
+                    'role'        => 'customer',
+                    'is_active'   => 1,
+                ];
+                header('Location: ' . $redirect);
+                exit;
             } else {
                 $error = 'Activation link is invalid or has already been used.';
             }
@@ -148,20 +171,7 @@ try {
                 $user = $stmt->fetch();
 
                 if ($user && password_verify($password, $user['password_hash'])) {
-                    if ((int)($user['is_active'] ?? 1) !== 1) {
-                        $token = $user['activation_token'] ?: bin2hex(random_bytes(16));
-                        if ($user['activation_token'] === '') {
-                            $pdo->prepare('UPDATE users SET activation_token = ? WHERE id = ?')->execute([$token, $user['id']]);
-                        }
-                        $pendingActivationEmail = $user['email'];
-                        $error = 'Your account is not activated yet. Please open the activation link in your email or resend the activation email.';
-                        $demoEmailNotice = [
-                            'title' => 'Account Activation Email',
-                            'to' => $user['email'],
-                            'link' => buildAuthActionUrl('activate', $token, $redirect),
-                            'linkLabel' => 'Open Activation Link →',
-                        ];
-                    } elseif (($user['role'] ?? 'customer') === 'staff') {
+                    if (($user['role'] ?? 'customer') === 'staff') {
                         unset($_SESSION['user'], $_SESSION['acting_customer']);
                         $_SESSION['staff'] = [
                             'id'        => (int)$user['id'],
@@ -176,6 +186,8 @@ try {
                         header('Location: ' . $staffTarget);
                         exit;
                     } else {
+                        // Cho phép đăng nhập (kể cả khi chưa kích hoạt email - US-02 AC3)
+                        $isUserActive = isset($user['is_active']) ? (int)$user['is_active'] : 1;
                         unset($_SESSION['staff'], $_SESSION['acting_customer']);
                         $_SESSION['user'] = [
                             'id'          => (int)$user['id'],
@@ -187,7 +199,15 @@ try {
                             'card_number' => $user['card_number'] ?? '',
                             'card_expiry' => $user['card_expiry'] ?? '',
                             'role'        => 'customer',
+                            'is_active'   => $isUserActive,
                         ];
+
+                        // Nếu chưa kích hoạt mà vào thẳng trang đặt xe / My Bookings thì nhắc kích hoạt
+                        $isBookingPage = (strpos($redirect, 'booking.php') !== false || strpos($redirect, 'activities.php') !== false);
+                        if ($isUserActive !== 1 && $isBookingPage) {
+                            header('Location: login.php?mode=activate_sent&redirect=' . urlencode($redirect));
+                            exit;
+                        }
 
                         if (!isUserProfileComplete($_SESSION['user'])) {
                             header('Location: ' . buildAuthActionUrl('profile', '', $redirect));

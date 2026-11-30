@@ -4,7 +4,11 @@ $pickupDisplay = $hasSchedule ? $schedule['pickupDisplay'] : ($pickupDate . ' ' 
 $returnDisplay = $hasSchedule ? $schedule['returnDisplay'] : ($returnDate . ' ' . $returnTime);
 $durationStr = $hasSchedule ? $schedule['durationLabel'] : ($schedule['error'] ?: 'Invalid Schedule');
 $rentalHours = $hasSchedule ? (float)$schedule['hours'] : 3.0;
-$hoursText = (fmod($rentalHours, 1.0) == 0.0) ? (string)(int)$rentalHours : number_format($rentalHours, 1, '.', '');
+if ($rentalHours == (int)$rentalHours) {
+    $hoursText = (string)(int)$rentalHours;
+} else {
+    $hoursText = (string)$rentalHours;
+}
 
 $carParam = $carId !== '' ? '&car_id=' . urlencode($carId) : '';
 $addonParam = ($childSeat ? '&addon_child_seat=1' : '') . ($extraDriver ? '&addon_extra_driver=1' : '');

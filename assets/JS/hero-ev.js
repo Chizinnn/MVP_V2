@@ -161,19 +161,22 @@
     }
 
     function formatDurationLabel(totalMinutes) {
-      const totalHours = Math.max(3, Math.ceil(totalMinutes / 30) * 0.5);
-      const hoursText = Number.isInteger(totalHours) ? String(totalHours) : totalHours.toFixed(1);
+      let totalHours = Math.ceil(totalMinutes / 30) * 0.5;
+      if (totalHours < 3) {
+        totalHours = 3;
+      }
+
       if (totalHours < 24) {
-        return hoursText + (totalHours === 1 ? ' Hour Rental (' : ' Hours Rental (') + hoursText + 'h)';
+        return totalHours + ' Hours Rental (' + totalHours + 'h)';
       }
+
       const days = Math.floor(totalHours / 24);
-      const remHours = Math.round((totalHours - days * 24) * 10) / 10;
-      const dayLabel = days + (days === 1 ? ' Day' : ' Days');
+      const remHours = totalHours - (days * 24);
+      const dayLabel = (days === 1) ? '1 Day' : (days + ' Days');
       if (remHours <= 0) {
-        return dayLabel + ' Rental (' + hoursText + 'h)';
+        return dayLabel + ' Rental (' + totalHours + 'h)';
       }
-      const remText = Number.isInteger(remHours) ? String(remHours) : remHours.toFixed(1);
-      return dayLabel + ' ' + remText + 'h Rental (' + hoursText + 'h)';
+      return dayLabel + ' ' + remHours + 'h Rental (' + totalHours + 'h)';
     }
 
     // Populate 30-minute time options (00:00 -> 23:30)
@@ -192,7 +195,13 @@
       }
     }
 
-    const todayDate = stripTime(new Date());
+    const pageLoadedAtMs = Date.now();
+    const ukBaseNowMs = window.ECAR_UK_NOW_STR ? new Date(window.ECAR_UK_NOW_STR).getTime() : pageLoadedAtMs;
+    function getUkNowMs() {
+      return ukBaseNowMs + (Date.now() - pageLoadedAtMs);
+    }
+
+    const todayDate = stripTime(new Date(getUkNowMs()));
     let startDate = parseDateOnly(hiddenPickupDate && hiddenPickupDate.value) || todayDate;
     let endDate = parseDateOnly(hiddenReturnDate && hiddenReturnDate.value) || new Date(todayDate.getTime() + 86400000);
     let viewYear = startDate.getFullYear();
@@ -235,7 +244,7 @@
       const startDt = combineDateTime(startDate, pTime);
       const endDt = combineDateTime(endDate, rTime);
       const diffMs = endDt.getTime() - startDt.getTime();
-      const minStartMs = Date.now() + 30 * 60000;
+      const minStartMs = getUkNowMs() + 30 * 60000;
       const minDurationMs = 3 * 3600000;
 
       let errorMsg = '';
@@ -437,7 +446,7 @@
 
     if (btnAsap) {
       btnAsap.addEventListener('click', function () {
-        const minMs = Date.now() + 30 * 60000;
+        const minMs = getUkNowMs() + 30 * 60000;
         const roundedStart = new Date(Math.ceil(minMs / 1800000) * 1800000);
         const roundedEnd = new Date(roundedStart.getTime() + 3 * 3600000);
 

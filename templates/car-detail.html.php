@@ -3,8 +3,12 @@ $hasSchedule = !empty($schedule['valid']);
 $pickupDisplay = $hasSchedule ? $schedule['pickupDisplay'] : ($pickupDate . ' ' . $pickupTime);
 $returnDisplay = $hasSchedule ? $schedule['returnDisplay'] : ($returnDate . ' ' . $returnTime);
 $durationStr = $hasSchedule ? $schedule['durationLabel'] : ($schedule['error'] ?: 'Invalid Schedule');
-$rentalHoursVal = isset($rentalHours) ? (float)$rentalHours : ($hasSchedule ? (float)$schedule['hours'] : 3.0);
-$hoursText = (fmod($rentalHoursVal, 1.0) == 0.0) ? (string)(int)$rentalHoursVal : number_format($rentalHoursVal, 1, '.', '');
+$rentalHoursVal = isset($rentalHours) ? (float)$rentalHours : 3.0;
+if ($rentalHoursVal == (int)$rentalHoursVal) {
+    $hoursText = (string)(int)$rentalHoursVal;
+} else {
+    $hoursText = (string)$rentalHoursVal;
+}
 
 $isChauffeur = ($service ?? 'self_drive') === 'chauffeur';
 $fuelLabel = !empty($car['fuelType']) ? $car['fuelType'] : (($car['category'] ?? '') === 'ev' ? '100% Electric' : 'Hybrid / Petrol');

@@ -781,6 +781,9 @@ $isSelfDrive = ($activeService === 'self_drive');
     </div>
   </div>
 
+  <script>
+    window.ECAR_UK_NOW_STR = '<?= date('Y-m-d\TH:i:s') ?>';
+  </script>
   <script src="assets/JS/hero-ev.js"></script>
 </body>
 </html>
