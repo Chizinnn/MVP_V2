@@ -154,28 +154,12 @@ function getPortalOverview($pdo, $staff)
 {
     $staffCounts = $pdo->query("SELECT account_status, COUNT(*) FROM users WHERE role = 'staff' GROUP BY account_status")->fetchAll(PDO::FETCH_KEY_PAIR);
 
-    $myBookings = ['today' => 0, 'total' => 0];
-    if (adminColumnExists($pdo, 'bookings', 'created_by_staff_id')) {
-        $stmt = $pdo->prepare("
-            SELECT SUM(DATE(created_at) = CURDATE()) AS today, COUNT(*) AS total
-            FROM bookings WHERE created_by_staff_id = ?
-        ");
-        $stmt->execute([(int)$staff['id']]);
-        $row = $stmt->fetch() ?: [];
-        $myBookings = ['today' => (int)($row['today'] ?? 0), 'total' => (int)($row['total'] ?? 0)];
-    }
-
-    $stmt = $pdo->prepare("SELECT COUNT(*) FROM customer_access_logs WHERE staff_id = ? AND DATE(accessed_at) = CURDATE()");
-    $stmt->execute([(int)$staff['id']]);
-
     return [
         'staffCounts' => [
             'Active' => (int)($staffCounts['Active'] ?? 0),
             'Suspended' => (int)($staffCounts['Suspended'] ?? 0),
             'Deactivated' => (int)($staffCounts['Deactivated'] ?? 0),
         ],
-        'myBookings' => $myBookings,
-        'myVerificationsToday' => (int)$stmt->fetchColumn(),
     ];
 }
 

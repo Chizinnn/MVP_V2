@@ -25,11 +25,11 @@
     }
     const cards = $$('[data-animate="card"]');
     if (cards.length) {
-      tl.from(cards, { y: 26, opacity: 0, duration: 0.6, stagger: 0.07, clearProps: 'transform' }, 0.18);
+      tl.from(cards, { y: 26, opacity: 0, duration: 0.6, stagger: 0.07, clearProps: 'transform,opacity' }, 0.18);
     }
     const rows = $$('[data-animate="row"]').slice(0, 30);
     if (rows.length) {
-      tl.from(rows, { y: 8, opacity: 0, duration: 0.35, stagger: 0.025, clearProps: 'transform' }, 0.4);
+      tl.from(rows, { y: 8, opacity: 0, duration: 0.35, stagger: 0.025, clearProps: 'transform,opacity' }, 0.4);
     }
     const bubbles = $$('[data-animate="bubble"]');
     if (bubbles.length) {

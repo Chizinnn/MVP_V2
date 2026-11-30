@@ -52,7 +52,6 @@ $current = $allSections[$section];
     </div>
 
     <nav class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 md:px-3 py-5 space-y-1" aria-label="Back office">
-      <p class="hidden md:block px-3 pb-2 text-[10px] font-mono uppercase tracking-[0.22em] text-white/40">Workspace</p>
       <?php foreach ($navSections as $key => $meta): ?>
         <?php $isActive = $key === $section; ?>
         <a href="<?= e($key === 'call_centre' ? 'call-centre.php' : adminUrl(['section' => $key])) ?>"
@@ -65,7 +64,6 @@ $current = $allSections[$section];
           </span>
           <span class="hidden md:block min-w-0">
             <span class="block leading-tight"><?= e($meta['label']) ?></span>
-            <span class="block text-[11px] font-normal text-white/40 truncate"><?= e($meta['hint']) ?></span>
           </span>
           <?php if (empty($permissions[$key])): ?>
             <span class="hidden md:inline ml-auto text-[9px] font-mono uppercase tracking-wider text-white/40 border border-white/15 rounded px-1.5 py-0.5">View</span>
@@ -95,7 +93,6 @@ $current = $allSections[$section];
       <div class="px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3 min-w-0">
           <div class="min-w-0">
-            <p class="text-[10px] font-mono uppercase tracking-[0.22em] text-emerald-700 font-bold">Back Office · <?= e($staff['role_label']) ?></p>
             <h1 class="admin-page-title font-serif text-xl sm:text-2xl font-bold text-ecar-ink truncate"><?= e($current['label']) ?></h1>
           </div>
         </div>
@@ -133,7 +130,7 @@ $current = $allSections[$section];
       <?php endforeach; ?>
     </div>
 
-    <main class="flex-1 px-5 sm:px-8 py-7 space-y-6">
+    <main class="flex-1 px-5 sm:px-8 pt-4 pb-6 space-y-4">
       <?php include __DIR__ . '/' . $section . '.html.php'; ?>
     </main>
 
@@ -162,6 +159,6 @@ $current = $allSections[$section];
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
-<script src="assets/JS/admin.js?v=7"></script>
+<script src="assets/JS/admin.js?v=8"></script>
 </body>
 </html>
