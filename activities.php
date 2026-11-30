@@ -13,6 +13,10 @@ if (empty($_SESSION['user'])) {
     header('Location: login.php?redirect=' . urlencode('activities.php'));
     exit;
 }
+if ((int)($_SESSION['user']['is_active'] ?? 1) !== 1) {
+    header('Location: login.php?mode=activate_sent&redirect=' . urlencode('activities.php'));
+    exit;
+}
 
 $pdo = getDbConnection();
 $userId = (int)($_SESSION['user']['id'] ?? 0);

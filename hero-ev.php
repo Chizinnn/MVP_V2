@@ -22,8 +22,9 @@ if (!in_array($chauffeurTab, ['airport', 'hotel', 'daily', 'long_journey'], true
     $chauffeurTab = 'airport';
 }
 
-$defaultPickupTs = (int)(ceil((time() + 30 * 60) / 1800) * 1800);
-$defaultReturnTs = $defaultPickupTs + (3 * 3600);
+$defaultTimes = getDefaultRentalTimestamps();
+$defaultPickupTs = $defaultTimes['pickup'];
+$defaultReturnTs = $defaultTimes['return'];
 
 $pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d', $defaultPickupTs));
 $pickupTime = trim($_GET['pickup_time'] ?? date('H:i', $defaultPickupTs));

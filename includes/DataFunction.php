@@ -3,6 +3,25 @@
  * Các hàm xử lý logic đặt xe (Tầng 2)
  */
 
+date_default_timezone_set('Europe/London');
+
+// Hàm phụ: Tạo mốc giờ mặc định chẵn 30 phút (sau hiện tại ít nhất 1 tiếng, thuê 3 tiếng)
+function getDefaultRentalTimestamps()
+{
+    $baseTs = time() + 3600;
+    $hour = (int)date('H', $baseTs);
+    $min = (int)date('i', $baseTs);
+
+    if ($min < 30) {
+        $pickupTs = strtotime(date('Y-m-d', $baseTs) . ' ' . sprintf('%02d:30', $hour));
+    } else {
+        $pickupTs = strtotime(date('Y-m-d H:00', $baseTs + 3600));
+    }
+
+    $returnTs = $pickupTs + (3 * 3600);
+    return ['pickup' => $pickupTs, 'return' => $returnTs];
+}
+
 // Hàm 1: Kiểm tra ngày giờ nhận/trả xe và tính số giờ thuê (bước 0.5h, tối thiểu 3h, đặt trước tối thiểu 30p)
 function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
 {
@@ -109,26 +128,36 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
     ];
 }
 
-// Hàm 2: Đổi số giờ sang chữ dễ đọc (vd: "3 Hours Rental (3h)", "3.5 Hours Rental (3.5h)", "1 Day 2.5h Rental (26.5h)")
+// Hàm 2: Đổi số giờ sang chữ dễ đọc (vd: "3 Hours Rental (3h)", "3.5 Hours Rental (3.5h)")
 function formatRentalDurationLabel($totalHours)
 {
     $totalHours = (float)$totalHours;
-    $hoursText = (fmod($totalHours, 1.0) == 0.0) ? (string)(int)$totalHours : number_format($totalHours, 1, '.', '');
+    if ($totalHours == (int)$totalHours) {
+        $hoursText = (string)(int)$totalHours;
+    } else {
+        $hoursText = (string)$totalHours;
+    }
 
     if ($totalHours < 24) {
-        $unit = ($totalHours == 1.0) ? ' Hour Rental (' : ' Hours Rental (';
-        return $hoursText . $unit . $hoursText . 'h)';
+        if ($totalHours == 1) {
+            return $hoursText . ' Hour Rental (' . $hoursText . 'h)';
+        }
+        return $hoursText . ' Hours Rental (' . $hoursText . 'h)';
     }
 
     $days = (int)floor($totalHours / 24);
-    $remHours = round($totalHours - ($days * 24), 1);
-    $dayLabel = $days . (($days === 1) ? ' Day' : ' Days');
+    $remHours = $totalHours - ($days * 24);
+    $dayLabel = ($days === 1) ? '1 Day' : ($days . ' Days');
 
-    if ($remHours <= 0.0) {
+    if ($remHours <= 0) {
         return $dayLabel . ' Rental (' . $hoursText . 'h)';
     }
 
-    $remText = (fmod($remHours, 1.0) == 0.0) ? (string)(int)$remHours : number_format($remHours, 1, '.', '');
+    if ($remHours == (int)$remHours) {
+        $remText = (string)(int)$remHours;
+    } else {
+        $remText = (string)$remHours;
+    }
     return $dayLabel . ' ' . $remText . 'h Rental (' . $hoursText . 'h)';
 }
 

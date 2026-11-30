@@ -40,6 +40,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         header('Location: login.php?redirect=' . urlencode('booking.php?step=1'));
         exit;
     }
+    if (!$isCallCentreMode && (int)($activeBookingUser['is_active'] ?? 1) !== 1) {
+        header('Location: login.php?mode=activate_sent&redirect=' . urlencode('booking.php?step=1'));
+        exit;
+    }
     if (!$isCallCentreMode && !isUserProfileComplete($activeBookingUser)) {
         header('Location: login.php?mode=profile&redirect=' . urlencode('booking.php?step=1'));
         exit;
@@ -307,8 +311,9 @@ if ($service === 'chauffeur' && $chauffeurType === 'airport' && !empty($_GET['ai
     $effectiveReturnLocation = 'As directed by passenger';
 }
 
-$defaultPickupTs = (int)(ceil((time() + 30 * 60) / 1800) * 1800);
-$defaultReturnTs = $defaultPickupTs + (3 * 3600);
+$defaultTimes = getDefaultRentalTimestamps();
+$defaultPickupTs = $defaultTimes['pickup'];
+$defaultReturnTs = $defaultTimes['return'];
 
 $pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d', $defaultPickupTs));
 $pickupTime = trim($_GET['pickup_time'] ?? date('H:i', $defaultPickupTs));
@@ -418,6 +423,10 @@ if ($step >= 2) {
     }
     if (empty($activeBookingUser)) {
         header('Location: login.php?redirect=' . urlencode($currentBookingUrl));
+        exit;
+    }
+    if (!$isCallCentreMode && (int)($activeBookingUser['is_active'] ?? 1) !== 1) {
+        header('Location: login.php?mode=activate_sent&redirect=' . urlencode($currentBookingUrl));
         exit;
     }
     if (!$isCallCentreMode && !isUserProfileComplete($activeBookingUser)) {
