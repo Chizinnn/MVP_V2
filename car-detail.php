@@ -13,12 +13,15 @@ require_once __DIR__ . '/includes/DataFunction.php';
 $pdo = getDbConnection();
 $existingBookings = getBookingsForAvailability($pdo);
 
-// Lấy thông tin ngày giờ từ URL (nếu thiếu thì dùng mặc định; giữ pickup rỗng nếu chưa chọn để khách nhập ở Step 2)
+// Lấy thông tin ngày giờ từ URL (nếu thiếu thì dùng mặc định hợp lệ: >= 30p tới, thuê 3h)
+$defaultPickupTs = (int)(ceil((time() + 30 * 60) / 1800) * 1800);
+$defaultReturnTs = $defaultPickupTs + (3 * 3600);
+
 $pickupStation = trim($_GET['pickup'] ?? '');
-$pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d'));
-$pickupTime = trim($_GET['pickup_time'] ?? '13:00');
-$returnDate = trim($_GET['return_date'] ?? date('Y-m-d', strtotime('+1 day')));
-$returnTime = trim($_GET['return_time'] ?? '10:00');
+$pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d', $defaultPickupTs));
+$pickupTime = trim($_GET['pickup_time'] ?? date('H:i', $defaultPickupTs));
+$returnDate = trim($_GET['return_date'] ?? date('Y-m-d', $defaultReturnTs));
+$returnTime = trim($_GET['return_time'] ?? date('H:i', $defaultReturnTs));
 $carSize = trim($_GET['car_size'] ?? 'all');
 $service = $_GET['service'] ?? 'self_drive';
 if (!in_array($service, ['self_drive', 'chauffeur'], true)) {
@@ -62,7 +65,7 @@ $serviceLabel = getServiceLabel($service, $chauffeurType);
 
 // Kiểm tra lịch trình và trạng thái còn trống của xe
 $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
-$rentalDays = $schedule['valid'] ? $schedule['days'] : 1;
+$rentalHours = $schedule['valid'] ? (float)$schedule['hours'] : 3.0;
 
 $isAvailable = false;
 if ($schedule['valid']) {
@@ -75,7 +78,7 @@ if ($schedule['valid']) {
 }
 
 // Tính bảng giá theo đúng service (self_drive hoặc chauffeur)
-$pricing = calculateRentalPrice($car, $rentalDays, false, false, false, ['service' => $service]);
+$pricing = calculateRentalPrice($car, $rentalHours, false, false, false, ['service' => $service]);
 
 // Hiển thị giao diện chi tiết xe
 include __DIR__ . '/templates/car-detail.html.php';

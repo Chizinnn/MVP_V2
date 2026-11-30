@@ -255,7 +255,7 @@
                     <div class="flex items-center gap-1.5 mt-1">
                       <span class="text-xs text-slate-400 line-through">£<?= number_format($car['grossPrice'] ?? 0, 2) ?></span>
                       <span class="text-base font-black text-slate-900">£<?= number_format($car['netPrice'] ?? 0, 2) ?></span>
-                      <span class="text-[10px] text-slate-500 font-normal">+ VAT</span>
+                      <span class="text-[10px] text-slate-500 font-normal">/hr + VAT</span>
                     </div>
                   </div>
                   <span class="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 shrink-0">

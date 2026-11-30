@@ -161,17 +161,19 @@
     }
 
     function formatDurationLabel(totalMinutes) {
-      const totalHours = Math.max(1, Math.round(totalMinutes / 60));
+      const totalHours = Math.max(3, Math.ceil(totalMinutes / 30) * 0.5);
+      const hoursText = Number.isInteger(totalHours) ? String(totalHours) : totalHours.toFixed(1);
       if (totalHours < 24) {
-        return totalHours + (totalHours === 1 ? ' Hour Rental (' : ' Hours Rental (') + totalHours + 'h)';
+        return hoursText + (totalHours === 1 ? ' Hour Rental (' : ' Hours Rental (') + hoursText + 'h)';
       }
       const days = Math.floor(totalHours / 24);
-      const remHours = totalHours % 24;
+      const remHours = Math.round((totalHours - days * 24) * 10) / 10;
       const dayLabel = days + (days === 1 ? ' Day' : ' Days');
-      if (remHours === 0) {
-        return dayLabel + ' Rental (' + totalHours + 'h)';
+      if (remHours <= 0) {
+        return dayLabel + ' Rental (' + hoursText + 'h)';
       }
-      return dayLabel + ' ' + remHours + 'h Rental (' + totalHours + 'h)';
+      const remText = Number.isInteger(remHours) ? String(remHours) : remHours.toFixed(1);
+      return dayLabel + ' ' + remText + 'h Rental (' + hoursText + 'h)';
     }
 
     // Populate 30-minute time options (00:00 -> 23:30)
@@ -233,7 +235,18 @@
       const startDt = combineDateTime(startDate, pTime);
       const endDt = combineDateTime(endDate, rTime);
       const diffMs = endDt.getTime() - startDt.getTime();
-      const isValid = diffMs > 0;
+      const minStartMs = Date.now() + 30 * 60000;
+      const minDurationMs = 3 * 3600000;
+
+      let errorMsg = '';
+      if (startDt.getTime() < minStartMs) {
+        errorMsg = 'Pick-up must be at least 30 mins ahead';
+      } else if (diffMs <= 0) {
+        errorMsg = 'Return time must be after pick-up';
+      } else if (diffMs < minDurationMs) {
+        errorMsg = 'Minimum rental duration is 3 hours';
+      }
+      const isValid = errorMsg === '';
 
       if (summaryTextEl) {
         summaryTextEl.textContent = pTime + ', ' + formatShortDate(startDate) + ' - ' + rTime + ', ' + formatShortDate(endDate);
@@ -245,7 +258,7 @@
           durationBadge.textContent = formatDurationLabel(diffMs / 60000);
         } else {
           durationBadge.className = 'inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-red-100 text-red-700';
-          durationBadge.textContent = 'Return time must be after pick-up';
+          durationBadge.textContent = errorMsg;
         }
       }
 
@@ -424,14 +437,17 @@
 
     if (btnAsap) {
       btnAsap.addEventListener('click', function () {
-        const nowPlus30 = new Date(Date.now() + 30 * 60000);
-        const roundedMin = nowPlus30.getMinutes() >= 30 ? '30' : '00';
-        const roundedTime = String(nowPlus30.getHours()).padStart(2, '0') + ':' + roundedMin;
+        const minMs = Date.now() + 30 * 60000;
+        const roundedStart = new Date(Math.ceil(minMs / 1800000) * 1800000);
+        const roundedEnd = new Date(roundedStart.getTime() + 3 * 3600000);
 
-        startDate = stripTime(nowPlus30);
-        endDate = new Date(startDate.getTime() + 86400000);
-        if (modalPickupTime) modalPickupTime.value = roundedTime;
-        if (modalReturnTime) modalReturnTime.value = roundedTime;
+        const startTimeStr = String(roundedStart.getHours()).padStart(2, '0') + ':' + String(roundedStart.getMinutes()).padStart(2, '0');
+        const endTimeStr = String(roundedEnd.getHours()).padStart(2, '0') + ':' + String(roundedEnd.getMinutes()).padStart(2, '0');
+
+        startDate = stripTime(roundedStart);
+        endDate = stripTime(roundedEnd);
+        if (modalPickupTime) modalPickupTime.value = startTimeStr;
+        if (modalReturnTime) modalReturnTime.value = endTimeStr;
 
         viewYear = startDate.getFullYear();
         viewMonth = startDate.getMonth();
