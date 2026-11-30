@@ -600,7 +600,7 @@ $isSelfDrive = ($activeService === 'self_drive');
                 <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
                   <div class="whitespace-nowrap">
                     <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
-                    <span class="text-xs text-slate-500">/day</span>
+                    <span class="text-xs text-slate-500">/hr</span>
                   </div>
                   <a
                     href="<?= htmlspecialchars($bookStep2Url) ?>"
@@ -682,8 +682,8 @@ $isSelfDrive = ($activeService === 'self_drive');
 
                 <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
                   <div class="whitespace-nowrap">
-                    <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
-                    <span class="text-xs text-slate-500">/day</span>
+                    <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)($car['chauffeurNetPrice'] ?? $car['netPrice']), 2) ?></strong>
+                    <span class="text-xs text-slate-500">/hr</span>
                   </div>
                   <a
                     href="<?= htmlspecialchars($chaufBookStep2Url) ?>"
@@ -766,7 +766,7 @@ $isSelfDrive = ($activeService === 'self_drive');
       <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
         <div class="space-y-0.5">
           <div id="modalSummaryText" class="text-sm font-bold text-slate-900">13:00, 22/11 - 10:00, 23/11</div>
-          <span id="rentalDurationBadge" class="inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">21 Hours Rental (21h)</span>
+          <span id="rentalDurationBadge" class="inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800"><?= htmlspecialchars($schedule['durationLabel'] ?? '3 Hours Rental (3h)') ?></span>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
           <button type="button" id="btnApplyRentalTime" class="px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold transition cursor-pointer">
@@ -781,6 +781,9 @@ $isSelfDrive = ($activeService === 'self_drive');
     </div>
   </div>
 
+  <script>
+    window.ECAR_UK_NOW_STR = '<?= date('Y-m-d\TH:i:s') ?>';
+  </script>
   <script src="assets/JS/hero-ev.js"></script>
 </body>
 </html>

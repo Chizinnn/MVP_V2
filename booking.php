@@ -40,6 +40,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         header('Location: login.php?redirect=' . urlencode('booking.php?step=1'));
         exit;
     }
+    if (!$isCallCentreMode && (int)($activeBookingUser['is_active'] ?? 1) !== 1) {
+        header('Location: login.php?mode=activate_sent&redirect=' . urlencode('booking.php?step=1'));
+        exit;
+    }
     if (!$isCallCentreMode && !isUserProfileComplete($activeBookingUser)) {
         header('Location: login.php?mode=profile&redirect=' . urlencode('booking.php?step=1'));
         exit;
@@ -82,11 +86,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     ];
 
     $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
-    $rentalDays = $schedule['valid'] ? $schedule['days'] : 1;
+    if (!$schedule['valid']) {
+        header('Location: booking.php?step=1&service=' . urlencode($service) . '&pickup_date=' . urlencode($pickupDate) . '&pickup_time=' . urlencode($pickupTime) . '&return_date=' . urlencode($returnDate) . '&return_time=' . urlencode($returnTime));
+        exit;
+    }
+    $rentalHours = (float)$schedule['hours'];
 
     // Tính lại tổng tiền ở phía server cho an toàn (Call Centre áp dụng Standard Gross Tariff - không giảm 15%)
     if ($selectedVehicle) {
-        $pricing = calculateRentalPrice($selectedVehicle, $rentalDays, $childSeat, $extraDriver, $applyOnlineDiscount, $extraOptions);
+        $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeat, $extraDriver, $applyOnlineDiscount, $extraOptions);
         $totalPayable = $pricing['totalPayable'];
     } else {
         $totalAmount = (float)($_POST['total_amount'] ?? 40.80);
@@ -245,7 +253,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         'schedule' => $schedule['valid']
             ? $schedule['pickupDisplay'] . ' → ' . $schedule['returnDisplay']
             : date('d/m/Y') . ' at ' . $pickupTime,
-        'duration_label' => $schedule['valid'] ? $schedule['durationLabel'] : '1 Day Rental',
+        'duration_label' => $schedule['durationLabel'],
         'vehicle_type' => $vehName,
         'driver_name' => $assignedDriverText,
         'driver_vehicle' => $vehName . ' (' . $vehiclePlate . ')',
@@ -303,10 +311,14 @@ if ($service === 'chauffeur' && $chauffeurType === 'airport' && !empty($_GET['ai
     $effectiveReturnLocation = 'As directed by passenger';
 }
 
-$pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d'));
-$pickupTime = trim($_GET['pickup_time'] ?? '13:00');
-$returnDate = trim($_GET['return_date'] ?? date('Y-m-d', strtotime('+1 day')));
-$returnTime = trim($_GET['return_time'] ?? '10:00');
+$defaultTimes = getDefaultRentalTimestamps();
+$defaultPickupTs = $defaultTimes['pickup'];
+$defaultReturnTs = $defaultTimes['return'];
+
+$pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d', $defaultPickupTs));
+$pickupTime = trim($_GET['pickup_time'] ?? date('H:i', $defaultPickupTs));
+$returnDate = trim($_GET['return_date'] ?? date('Y-m-d', $defaultReturnTs));
+$returnTime = trim($_GET['return_time'] ?? date('H:i', $defaultReturnTs));
 $carSize = trim($_GET['car_size'] ?? 'all');
 
 // Kiểu sắp xếp danh sách xe ở Step 1 (chỉ chấp nhận các giá trị trong whitelist)
@@ -317,6 +329,9 @@ if (!in_array($sort, ['default', 'price_asc', 'price_desc', 'seats_desc'], true)
 
 // Kiểm tra ngày giờ hợp lệ
 $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
+if (!$schedule['valid']) {
+    $step = 1;
+}
 
 // Lọc danh sách xe còn trống trong khoảng thời gian này (kèm lọc theo Car Size)
 $availableVehicles = [];
@@ -418,6 +433,10 @@ if ($step >= 2) {
         header('Location: login.php?redirect=' . urlencode($currentBookingUrl));
         exit;
     }
+    if (!$isCallCentreMode && (int)($activeBookingUser['is_active'] ?? 1) !== 1) {
+        header('Location: login.php?mode=activate_sent&redirect=' . urlencode($currentBookingUrl));
+        exit;
+    }
     if (!$isCallCentreMode && !isUserProfileComplete($activeBookingUser)) {
         header('Location: login.php?mode=profile&redirect=' . urlencode($currentBookingUrl));
         exit;
@@ -437,7 +456,8 @@ $extraOptions = [
 // Tính bảng giá cho xe đang chọn
 $pricing = null;
 if ($selectedVehicle) {
-    $pricing = calculateRentalPrice($selectedVehicle, $schedule['days'], $childSeat, $extraDriver, $applyOnlineDiscount, $extraOptions);
+    $rentalHours = $schedule['valid'] ? (float)$schedule['hours'] : 3.0;
+    $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeat, $extraDriver, $applyOnlineDiscount, $extraOptions);
 }
 
 $savedCardDigits = preg_replace('/\D/', '', (string)($activeBookingUser['card_number'] ?? ''));

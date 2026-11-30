@@ -161,14 +161,19 @@
     }
 
     function formatDurationLabel(totalMinutes) {
-      const totalHours = Math.max(1, Math.round(totalMinutes / 60));
-      if (totalHours < 24) {
-        return totalHours + (totalHours === 1 ? ' Hour Rental (' : ' Hours Rental (') + totalHours + 'h)';
+      let totalHours = Math.ceil(totalMinutes / 30) * 0.5;
+      if (totalHours < 3) {
+        totalHours = 3;
       }
+
+      if (totalHours < 24) {
+        return totalHours + ' Hours Rental (' + totalHours + 'h)';
+      }
+
       const days = Math.floor(totalHours / 24);
-      const remHours = totalHours % 24;
-      const dayLabel = days + (days === 1 ? ' Day' : ' Days');
-      if (remHours === 0) {
+      const remHours = totalHours - (days * 24);
+      const dayLabel = (days === 1) ? '1 Day' : (days + ' Days');
+      if (remHours <= 0) {
         return dayLabel + ' Rental (' + totalHours + 'h)';
       }
       return dayLabel + ' ' + remHours + 'h Rental (' + totalHours + 'h)';
@@ -190,7 +195,13 @@
       }
     }
 
-    const todayDate = stripTime(new Date());
+    const pageLoadedAtMs = Date.now();
+    const ukBaseNowMs = window.ECAR_UK_NOW_STR ? new Date(window.ECAR_UK_NOW_STR).getTime() : pageLoadedAtMs;
+    function getUkNowMs() {
+      return ukBaseNowMs + (Date.now() - pageLoadedAtMs);
+    }
+
+    const todayDate = stripTime(new Date(getUkNowMs()));
     let startDate = parseDateOnly(hiddenPickupDate && hiddenPickupDate.value) || todayDate;
     let endDate = parseDateOnly(hiddenReturnDate && hiddenReturnDate.value) || new Date(todayDate.getTime() + 86400000);
     let viewYear = startDate.getFullYear();
@@ -233,7 +244,18 @@
       const startDt = combineDateTime(startDate, pTime);
       const endDt = combineDateTime(endDate, rTime);
       const diffMs = endDt.getTime() - startDt.getTime();
-      const isValid = diffMs > 0;
+      const minStartMs = getUkNowMs() + 30 * 60000;
+      const minDurationMs = 3 * 3600000;
+
+      let errorMsg = '';
+      if (startDt.getTime() < minStartMs) {
+        errorMsg = 'Pick-up must be at least 30 mins ahead';
+      } else if (diffMs <= 0) {
+        errorMsg = 'Return time must be after pick-up';
+      } else if (diffMs < minDurationMs) {
+        errorMsg = 'Minimum rental duration is 3 hours';
+      }
+      const isValid = errorMsg === '';
 
       if (summaryTextEl) {
         summaryTextEl.textContent = pTime + ', ' + formatShortDate(startDate) + ' - ' + rTime + ', ' + formatShortDate(endDate);
@@ -245,7 +267,7 @@
           durationBadge.textContent = formatDurationLabel(diffMs / 60000);
         } else {
           durationBadge.className = 'inline-block text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-red-100 text-red-700';
-          durationBadge.textContent = 'Return time must be after pick-up';
+          durationBadge.textContent = errorMsg;
         }
       }
 
@@ -424,14 +446,17 @@
 
     if (btnAsap) {
       btnAsap.addEventListener('click', function () {
-        const nowPlus30 = new Date(Date.now() + 30 * 60000);
-        const roundedMin = nowPlus30.getMinutes() >= 30 ? '30' : '00';
-        const roundedTime = String(nowPlus30.getHours()).padStart(2, '0') + ':' + roundedMin;
+        const minMs = getUkNowMs() + 30 * 60000;
+        const roundedStart = new Date(Math.ceil(minMs / 1800000) * 1800000);
+        const roundedEnd = new Date(roundedStart.getTime() + 3 * 3600000);
 
-        startDate = stripTime(nowPlus30);
-        endDate = new Date(startDate.getTime() + 86400000);
-        if (modalPickupTime) modalPickupTime.value = roundedTime;
-        if (modalReturnTime) modalReturnTime.value = roundedTime;
+        const startTimeStr = String(roundedStart.getHours()).padStart(2, '0') + ':' + String(roundedStart.getMinutes()).padStart(2, '0');
+        const endTimeStr = String(roundedEnd.getHours()).padStart(2, '0') + ':' + String(roundedEnd.getMinutes()).padStart(2, '0');
+
+        startDate = stripTime(roundedStart);
+        endDate = stripTime(roundedEnd);
+        if (modalPickupTime) modalPickupTime.value = startTimeStr;
+        if (modalReturnTime) modalReturnTime.value = endTimeStr;
 
         viewYear = startDate.getFullYear();
         viewMonth = startDate.getMonth();

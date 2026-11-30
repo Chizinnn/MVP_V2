@@ -22,18 +22,22 @@ if (!in_array($chauffeurTab, ['airport', 'hotel', 'daily', 'long_journey'], true
     $chauffeurTab = 'airport';
 }
 
-$pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d'));
-$pickupTime = trim($_GET['pickup_time'] ?? '13:00');
-$returnDate = trim($_GET['return_date'] ?? date('Y-m-d', strtotime('+1 day')));
-$returnTime = trim($_GET['return_time'] ?? '10:00');
+$defaultTimes = getDefaultRentalTimestamps();
+$defaultPickupTs = $defaultTimes['pickup'];
+$defaultReturnTs = $defaultTimes['return'];
+
+$pickupDate = trim($_GET['pickup_date'] ?? date('Y-m-d', $defaultPickupTs));
+$pickupTime = trim($_GET['pickup_time'] ?? date('H:i', $defaultPickupTs));
+$returnDate = trim($_GET['return_date'] ?? date('Y-m-d', $defaultReturnTs));
+$returnTime = trim($_GET['return_time'] ?? date('H:i', $defaultReturnTs));
 $carSize = trim($_GET['car_size'] ?? 'all');
 
 $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
 if (!$schedule['valid']) {
-    $pickupDate = date('Y-m-d');
-    $pickupTime = '13:00';
-    $returnDate = date('Y-m-d', strtotime('+1 day'));
-    $returnTime = '10:00';
+    $pickupDate = date('Y-m-d', $defaultPickupTs);
+    $pickupTime = date('H:i', $defaultPickupTs);
+    $returnDate = date('Y-m-d', $defaultReturnTs);
+    $returnTime = date('H:i', $defaultReturnTs);
     $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
 }
 

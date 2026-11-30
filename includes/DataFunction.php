@@ -3,7 +3,26 @@
  * Các hàm xử lý logic đặt xe (Tầng 2)
  */
 
-// Hàm 1: Kiểm tra ngày giờ nhận/trả xe và tính số giờ, số ngày thuê
+date_default_timezone_set('Europe/London');
+
+// Hàm phụ: Tạo mốc giờ mặc định chẵn 30 phút (sau hiện tại ít nhất 1 tiếng, thuê 3 tiếng)
+function getDefaultRentalTimestamps()
+{
+    $baseTs = time() + 3600;
+    $hour = (int)date('H', $baseTs);
+    $min = (int)date('i', $baseTs);
+
+    if ($min < 30) {
+        $pickupTs = strtotime(date('Y-m-d', $baseTs) . ' ' . sprintf('%02d:30', $hour));
+    } else {
+        $pickupTs = strtotime(date('Y-m-d H:00', $baseTs + 3600));
+    }
+
+    $returnTs = $pickupTs + (3 * 3600);
+    return ['pickup' => $pickupTs, 'return' => $returnTs];
+}
+
+// Hàm 1: Kiểm tra ngày giờ nhận/trả xe và tính số giờ thuê (bước 0.5h, tối thiểu 3h, đặt trước tối thiểu 30p)
 function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
 {
     $pickupStr = trim($pickupDate) . ' ' . trim($pickupTime);
@@ -16,16 +35,34 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
     if ($pickupTimestamp === false || $returnTimestamp === false) {
         return [
             'valid' => false,
-            'error' => 'Ngày giờ nhận hoặc trả xe không hợp lệ.',
+            'error' => 'Invalid pick-up or return date/time.',
             'pickupTimestamp' => 0,
             'returnTimestamp' => 0,
             'pickupStr' => '',
             'returnStr' => '',
             'pickupDisplay' => $pickupStr,
             'returnDisplay' => $returnStr,
-            'hours' => 0,
+            'hours' => 0.0,
             'days' => 1,
-            'durationLabel' => '',
+            'durationLabel' => 'Invalid schedule',
+        ];
+    }
+
+    // Kiểm tra thời gian nhận xe không ở quá khứ và cách hiện tại ít nhất 30 phút (US-09a AC1, US-10 AC2)
+    $minPickupTimestamp = time() + (30 * 60);
+    if ($pickupTimestamp < $minPickupTimestamp) {
+        return [
+            'valid' => false,
+            'error' => 'Pick-up time must be at least 30 minutes from now.',
+            'pickupTimestamp' => $pickupTimestamp,
+            'returnTimestamp' => $returnTimestamp,
+            'pickupStr' => date('Y-m-d H:i', $pickupTimestamp),
+            'returnStr' => date('Y-m-d H:i', $returnTimestamp),
+            'pickupDisplay' => date('d/m/Y H:i', $pickupTimestamp),
+            'returnDisplay' => date('d/m/Y H:i', $returnTimestamp),
+            'hours' => 0.0,
+            'days' => 1,
+            'durationLabel' => 'Min 30m advance notice',
         ];
     }
 
@@ -33,24 +70,42 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
     if ($returnTimestamp <= $pickupTimestamp) {
         return [
             'valid' => false,
-            'error' => 'Thời gian trả xe phải sau thời gian nhận xe.',
+            'error' => 'Return time must be after pick-up time.',
             'pickupTimestamp' => $pickupTimestamp,
             'returnTimestamp' => $returnTimestamp,
             'pickupStr' => date('Y-m-d H:i', $pickupTimestamp),
             'returnStr' => date('Y-m-d H:i', $returnTimestamp),
             'pickupDisplay' => date('d/m/Y H:i', $pickupTimestamp),
             'returnDisplay' => date('d/m/Y H:i', $returnTimestamp),
-            'hours' => 0,
+            'hours' => 0.0,
             'days' => 1,
             'durationLabel' => 'Invalid return time',
         ];
     }
 
-    // Tính tổng số giờ và số ngày thuê (làm tròn lên)
+    // Kiểm tra thời lượng thuê tối thiểu 3 giờ (US-09a AC1, US-11b AC1)
     $diffSeconds = $returnTimestamp - $pickupTimestamp;
-    $hours = (int)ceil($diffSeconds / 3600);
-    if ($hours < 1) {
-        $hours = 1;
+    $diffMinutes = $diffSeconds / 60;
+    if ($diffMinutes < 180) {
+        return [
+            'valid' => false,
+            'error' => 'Minimum rental duration is 3 hours.',
+            'pickupTimestamp' => $pickupTimestamp,
+            'returnTimestamp' => $returnTimestamp,
+            'pickupStr' => date('Y-m-d H:i', $pickupTimestamp),
+            'returnStr' => date('Y-m-d H:i', $returnTimestamp),
+            'pickupDisplay' => date('d/m/Y H:i', $pickupTimestamp),
+            'returnDisplay' => date('d/m/Y H:i', $returnTimestamp),
+            'hours' => 0.0,
+            'days' => 1,
+            'durationLabel' => 'Minimum 3 hours required',
+        ];
+    }
+
+    // Tính tổng số giờ theo bội số 0.5h (30 phút)
+    $hours = (float)(ceil($diffMinutes / 30) * 0.5);
+    if ($hours < 3.0) {
+        $hours = 3.0;
     }
 
     $days = (int)ceil($hours / 24);
@@ -73,23 +128,37 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
     ];
 }
 
-// Hàm 2: Đổi số giờ sang chữ dễ đọc (vd: "1 Day Rental (24h)")
+// Hàm 2: Đổi số giờ sang chữ dễ đọc (vd: "3 Hours Rental (3h)", "3.5 Hours Rental (3.5h)")
 function formatRentalDurationLabel($totalHours)
 {
+    $totalHours = (float)$totalHours;
+    if ($totalHours == (int)$totalHours) {
+        $hoursText = (string)(int)$totalHours;
+    } else {
+        $hoursText = (string)$totalHours;
+    }
+
     if ($totalHours < 24) {
-        $unit = ($totalHours === 1) ? ' Hour Rental (' : ' Hours Rental (';
-        return $totalHours . $unit . $totalHours . 'h)';
+        if ($totalHours == 1) {
+            return $hoursText . ' Hour Rental (' . $hoursText . 'h)';
+        }
+        return $hoursText . ' Hours Rental (' . $hoursText . 'h)';
     }
 
     $days = (int)floor($totalHours / 24);
-    $remHours = $totalHours % 24;
-    $dayLabel = $days . (($days === 1) ? ' Day' : ' Days');
+    $remHours = $totalHours - ($days * 24);
+    $dayLabel = ($days === 1) ? '1 Day' : ($days . ' Days');
 
-    if ($remHours === 0) {
-        return $dayLabel . ' Rental (' . $totalHours . 'h)';
+    if ($remHours <= 0) {
+        return $dayLabel . ' Rental (' . $hoursText . 'h)';
     }
 
-    return $dayLabel . ' ' . $remHours . 'h Rental (' . $totalHours . 'h)';
+    if ($remHours == (int)$remHours) {
+        $remText = (string)(int)$remHours;
+    } else {
+        $remText = (string)$remHours;
+    }
+    return $dayLabel . ' ' . $remText . 'h Rental (' . $hoursText . 'h)';
 }
 
 // Hàm 3: Kiểm tra 1 chiếc xe có trống trong khoảng thời gian khách chọn không
@@ -375,43 +444,44 @@ function findVehicleById($vehicles, $carId)
     return null;
 }
 
-// Hàm 6: Tính tiền thuê xe (hỗ trợ cả Self-Drive và phụ phí Chauffeur)
-function calculateRentalPrice($vehicle, $rentalDays, $childSeat = false, $extraDriver = false, $applyDiscount = true, $extraOptions = [])
+// Hàm 6: Tính tiền thuê xe theo giờ (US-11b: Net = hourly rate * hours + fixed add-ons; Online -15%, sau đó + VAT 20%)
+function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extraDriver = false, $applyDiscount = true, $extraOptions = [])
 {
-    $days = ($rentalDays < 1) ? 1 : (int)$rentalDays;
+    $hours = ((float)$rentalHours < 3.0) ? 3.0 : (float)$rentalHours;
     $service = $extraOptions['service'] ?? 'self_drive';
     if ($service === 'chauffeur' && isset($vehicle['chauffeurPrice'])) {
-        $dailyRate = (float)$vehicle['chauffeurPrice'];
+        $hourlyRate = (float)$vehicle['chauffeurPrice'];
     } else {
-        $dailyRate = (float)($vehicle['grossPrice'] ?? 0);
+        $hourlyRate = (float)($vehicle['grossPrice'] ?? 0);
     }
-    $baseFare = $dailyRate * $days;
+    $baseFare = round($hourlyRate * $hours, 2);
 
     // Phụ phí khứ hồi cho dịch vụ đường dài (Long Journey Round Trip)
     if (!empty($extraOptions['round_trip'])) {
-        $baseFare = $baseFare * 1.8;
+        $baseFare = round($baseFare * 1.8, 2);
     }
 
-    // Tính tiền phụ kiện / dịch vụ đi kèm
+    // Tính tiền phụ kiện / dịch vụ đi kèm (thu 1 lần cố định theo chuyến)
     $addonsTotal = 0.0;
     if ($childSeat) {
-        $addonsTotal += 5.0 * $days;
+        $addonsTotal += 5.0;
     }
     if ($extraDriver) {
-        $addonsTotal += 10.0 * $days;
+        $addonsTotal += 10.0;
     }
     if (!empty($extraOptions['meet_greet'])) {
         $addonsTotal += 15.0; // Phí Meet & Greet đón tại sảnh sân bay
     }
 
-    $subtotal = $baseFare + $addonsTotal;
-    $discount = $applyDiscount ? ($subtotal * 0.15) : 0.0; // Giảm 15% đặt online (nếu áp dụng)
-    $afterDiscount = $subtotal - $discount;
-    $vat = $afterDiscount * 0.20;       // Thuế VAT 20%
-    $totalPayable = $afterDiscount + $vat;
+    $subtotal = round($baseFare + $addonsTotal, 2);
+    $discount = $applyDiscount ? round($subtotal * 0.15, 2) : 0.0; // Giảm 15% đặt online (nếu áp dụng)
+    $afterDiscount = round($subtotal - $discount, 2);
+    $vat = round($afterDiscount * 0.20, 2);       // Thuế VAT 20%
+    $totalPayable = round($afterDiscount + $vat, 2);
 
     return [
-        'dailyRate' => $dailyRate,
+        'hourlyRate' => $hourlyRate,
+        'hours' => $hours,
         'baseFare' => $baseFare,
         'addonsTotal' => $addonsTotal,
         'subtotal' => $subtotal,
@@ -1026,8 +1096,8 @@ function createQuickActiveUser($pdo, $data)
     $dobInput = trim((string)($data['dob'] ?? ''));
     $dobIso = normalizeDobToIso($dobInput);
 
-    if ($fullName === '' || $email === '' || $phone === '' || $address === '' || $dobInput === '') {
-        return ['ok' => false, 'error' => 'Please fill in all required customer details (Full Name, Email, Phone, Address, Date of Birth).'];
+    if ($fullName === '' || $email === '' || $phone === '' || $dobInput === '') {
+        return ['ok' => false, 'error' => 'Please fill in all required customer details (Full Name, Email, Phone, Date of Birth).'];
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         return ['ok' => false, 'error' => 'Please enter a valid email address.'];
