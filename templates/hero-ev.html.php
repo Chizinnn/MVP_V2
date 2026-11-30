@@ -599,7 +599,7 @@ $isSelfDrive = ($activeService === 'self_drive');
 
                 <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
                   <div class="whitespace-nowrap">
-                    <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)($car['chauffeurNetPrice'] ?? $car['netPrice']), 2) ?></strong>
+                    <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
                     <span class="text-xs text-slate-500">/hr</span>
                   </div>
                   <a
