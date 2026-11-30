@@ -2,7 +2,9 @@
 $hasSchedule = !empty($schedule['valid']);
 $pickupDisplay = $hasSchedule ? $schedule['pickupDisplay'] : ($pickupDate . ' ' . $pickupTime);
 $returnDisplay = $hasSchedule ? $schedule['returnDisplay'] : ($returnDate . ' ' . $returnTime);
-$durationStr = $hasSchedule ? $schedule['durationLabel'] : 'Invalid Schedule';
+$durationStr = $hasSchedule ? $schedule['durationLabel'] : ($schedule['error'] ?: 'Invalid Schedule');
+$rentalHoursVal = isset($rentalHours) ? (float)$rentalHours : ($hasSchedule ? (float)$schedule['hours'] : 3.0);
+$hoursText = (fmod($rentalHoursVal, 1.0) == 0.0) ? (string)(int)$rentalHoursVal : number_format($rentalHoursVal, 1, '.', '');
 
 $isChauffeur = ($service ?? 'self_drive') === 'chauffeur';
 $fuelLabel = !empty($car['fuelType']) ? $car['fuelType'] : (($car['category'] ?? '') === 'ev' ? '100% Electric' : 'Hybrid / Petrol');
@@ -223,10 +225,10 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
         <!-- Price Header -->
         <div class="flex items-baseline justify-between border-b border-slate-100 pb-4">
           <div>
-            <span class="text-xs text-slate-500 block"><?= $isChauffeur ? 'Chauffeur Rate' : 'Daily Rate' ?></span>
+            <span class="text-xs text-slate-500 block"><?= $isChauffeur ? 'Chauffeur Hourly Rate' : 'Hourly Rate' ?></span>
             <div class="flex items-baseline gap-1">
-              <strong class="text-3xl font-mono font-extrabold text-emerald-700">£<?= number_format($pricing['dailyRate'], 0) ?></strong>
-              <span class="text-xs text-slate-500 font-medium">/day</span>
+              <strong class="text-3xl font-mono font-extrabold text-emerald-700">£<?= number_format($pricing['hourlyRate'], 2) ?></strong>
+              <span class="text-xs text-slate-500 font-medium">/hr</span>
             </div>
           </div>
         </div>
@@ -252,7 +254,7 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
         <!-- Price Breakdown -->
         <div class="space-y-2.5 text-sm border-t border-slate-100 pt-4">
           <div class="flex justify-between text-slate-600">
-            <span>Rental Fare (<?= $rentalDays ?>d × £<?= number_format($pricing['dailyRate'], 2) ?>)</span>
+            <span>Rental Fare (<?= $hoursText ?>h × £<?= number_format($pricing['hourlyRate'], 2) ?>)</span>
             <strong class="font-mono text-slate-900">£<?= number_format($pricing['baseFare'], 2) ?></strong>
           </div>
           <div class="flex justify-between text-slate-600">

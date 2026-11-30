@@ -309,7 +309,9 @@ function getDbConnection()
             $meta = $carMeta[$id] ?? ['both', 'LD24 ECV', 'Obsidian Black', 'Hybrid'];
             $serviceType = $meta[0];
             $gross = (float) $v['grossPrice'];
-            $chauffeurPrice = ($serviceType === 'chauffeur') ? $gross : ($gross + 15.00);
+            $chauffeurPrice = isset($v['chauffeurPrice'])
+                ? (float) $v['chauffeurPrice']
+                : (($serviceType === 'chauffeur') ? $gross : ($gross + 40.00));
             $amenities = ($serviceType === 'self_drive')
                 ? 'Unlimited UK Mileage,24/7 Roadside Recovery,ULEZ Exempt'
                 : 'TFL PHV Chauffeur,Fuel & Congestion Included,Flight Tracking,45m Free Airport Wait,Onboard Wi-Fi & Water';
@@ -333,6 +335,18 @@ function getDbConnection()
                 $v['image'] ?? '',
                 implode(',', $v['tags'] ?? []),
             ]);
+        }
+    } else {
+        // Đồng bộ đơn giá theo giờ mới cho các DB đã seed giá ngày trước đó (US-11b)
+        $camryPrice = $pdo->query("SELECT gross_price FROM cars WHERE id = 'toyota-camry' LIMIT 1")->fetchColumn();
+        if ($camryPrice !== false && (float) $camryPrice > 25.00) {
+            require __DIR__ . '/vehicles.php';
+            $updatePriceStmt = $pdo->prepare("UPDATE cars SET gross_price = ?, chauffeur_price = ? WHERE id = ?");
+            foreach ($vehicles as $v) {
+                $gross = (float) $v['grossPrice'];
+                $chauffeurPrice = isset($v['chauffeurPrice']) ? (float) $v['chauffeurPrice'] : ($gross + 40.00);
+                $updatePriceStmt->execute([$gross, $chauffeurPrice, $v['id']]);
+            }
         }
     }
 

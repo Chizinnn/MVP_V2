@@ -2,8 +2,9 @@
 $hasSchedule = !empty($schedule['valid']);
 $pickupDisplay = $hasSchedule ? $schedule['pickupDisplay'] : ($pickupDate . ' ' . $pickupTime);
 $returnDisplay = $hasSchedule ? $schedule['returnDisplay'] : ($returnDate . ' ' . $returnTime);
-$durationStr = $hasSchedule ? $schedule['durationLabel'] : 'Invalid Schedule';
-$rentalDays = $hasSchedule ? $schedule['days'] : 1;
+$durationStr = $hasSchedule ? $schedule['durationLabel'] : ($schedule['error'] ?: 'Invalid Schedule');
+$rentalHours = $hasSchedule ? (float)$schedule['hours'] : 3.0;
+$hoursText = (fmod($rentalHours, 1.0) == 0.0) ? (string)(int)$rentalHours : number_format($rentalHours, 1, '.', '');
 
 $carParam = $carId !== '' ? '&car_id=' . urlencode($carId) : '';
 $addonParam = ($childSeat ? '&addon_child_seat=1' : '') . ($extraDriver ? '&addon_extra_driver=1' : '');
@@ -357,7 +358,7 @@ $sortOptions = [
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <?php foreach ($availableVehicles as $car): ?>
               <?php
-                $cardPrice = calculateRentalPrice($car, $rentalDays, false, false, !empty($applyOnlineDiscount), ['service' => $service]);
+                $cardPrice = calculateRentalPrice($car, $rentalHours, false, false, !empty($applyOnlineDiscount), ['service' => $service]);
                 $detailUrl = 'car-detail.php?car_id=' . urlencode($car['id']) . '&' . $scheduleQueryParams;
                 $selectUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $scheduleQueryParams;
               ?>
@@ -399,14 +400,12 @@ $sortOptions = [
                 <div class="px-4 py-3.5 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-3">
                   <div>
                     <div class="flex items-baseline gap-1">
-                      <strong class="text-lg font-mono font-extrabold text-emerald-700">£<?= number_format((float)$cardPrice['dailyRate'], 0) ?></strong>
-                      <span class="text-[11px] text-slate-500 font-medium">/day</span>
+                      <strong class="text-lg font-mono font-extrabold text-emerald-700">£<?= number_format((float)$cardPrice['hourlyRate'], 2) ?></strong>
+                      <span class="text-[11px] text-slate-500 font-medium">/hr</span>
                     </div>
-                    <?php if ($rentalDays > 1): ?>
-                      <span class="text-[10px] font-mono text-slate-500 block">
-                        Est. £<?= number_format($cardPrice['baseFare'], 2) ?> (<?= $rentalDays ?>d)
-                      </span>
-                    <?php endif; ?>
+                    <span class="text-[10px] font-mono text-slate-500 block">
+                      Est. £<?= number_format($cardPrice['baseFare'], 2) ?> (<?= $hoursText ?>h)
+                    </span>
                   </div>
 
                   <a
@@ -447,8 +446,8 @@ $sortOptions = [
               </div>
               <div class="text-right shrink-0">
                 <?php $step2Rate = ($service === 'chauffeur' && isset($selectedVehicle['chauffeurPrice'])) ? (float)$selectedVehicle['chauffeurPrice'] : (float)$selectedVehicle['grossPrice']; ?>
-                <strong class="text-xl font-mono font-bold text-emerald-400">£<?= number_format($step2Rate, 0) ?></strong>
-                <span class="block text-[10px] text-slate-400">/day</span>
+                <strong class="text-xl font-mono font-bold text-emerald-400">£<?= number_format($step2Rate, 2) ?></strong>
+                <span class="block text-[10px] text-slate-400">/hr</span>
               </div>
             </div>
 
@@ -517,14 +516,14 @@ $sortOptions = [
                         <input type="checkbox" name="addon_child_seat" value="1" <?= $childSeat ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
                         <span class="font-semibold text-slate-800">Child Safety Seat (Group 0+/1/2)</span>
                       </span>
-                      <span class="font-bold text-slate-900 font-mono">+£5.00/d</span>
+                      <span class="font-bold text-slate-900 font-mono">+£5.00</span>
                     </label>
                     <label class="flex items-center justify-between p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 cursor-pointer text-sm select-none transition">
                       <span class="flex items-center gap-3">
                         <input type="checkbox" name="addon_extra_driver" value="1" <?= $extraDriver ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
                         <span class="font-semibold text-slate-800">Additional Authorized Driver</span>
                       </span>
-                      <span class="font-bold text-slate-900 font-mono">+£10.00/d</span>
+                      <span class="font-bold text-slate-900 font-mono">+£10.00</span>
                     </label>
                   </div>
                 </div>
@@ -828,7 +827,7 @@ $sortOptions = [
               <!-- Price Breakdown -->
               <div class="space-y-3.5 text-sm sm:text-base">
                 <div class="flex items-center justify-between text-slate-700">
-                  <span>Vehicle Rate (<?= $rentalDays ?>d × £<?= number_format($pricing['dailyRate'], 2) ?>)</span>
+                  <span>Vehicle Rate (<?= $hoursText ?>h × £<?= number_format($pricing['hourlyRate'], 2) ?>)</span>
                   <strong class="font-mono text-slate-900">£<?= number_format($pricing['baseFare'], 2) ?></strong>
                 </div>
                 <?php if ($pricing['addonsTotal'] > 0): ?>
