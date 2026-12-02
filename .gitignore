@@ -1,2 +1,10 @@
 # Documentation files
 /docs/
+
+# Composer / PHPUnit
+/vendor/
+.phpunit.cache/
+/ composer test
+composer test:excel /
+
+# cài pip install openpyxl
