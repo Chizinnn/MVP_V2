@@ -1,0 +1,13 @@
+# Documentation files
+/docs/
+
+# Composer / PHPUnit
+/vendor/
+.phpunit.cache/
+/ composer test
+composer test:excel /
+
+# cài pip install openpyxl
+
+# SMTP credentials (copy from includes/mail-config.example.php)
+/includes/mail-config.php

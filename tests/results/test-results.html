@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8"/>
+        <title>Test Documentation</title>
+        <style>
+            body {
+                text-rendering: optimizeLegibility;
+                font-family: Source SansSerif Pro, Arial, sans-serif;
+                font-variant-ligatures: common-ligatures;
+                font-kerning: normal;
+                margin-left: 2rem;
+                background-color: #fff;
+                color: #000;
+            }
+
+            body > ul > li {
+                font-size: larger;
+            }
+
+            h2 {
+                font-size: larger;
+                text-decoration-line: underline;
+                text-decoration-thickness: 2px;
+                margin: 0;
+                padding: 0.5rem 0;
+            }
+
+            ul {
+                list-style: none;
+                margin: 0 0 2rem;
+                padding: 0 0 0 1rem;
+                text-indent: -1rem;
+            }
+
+            .success:before {
+                color: #4e9a06;
+                content: '✓';
+                padding-right: 0.5rem;
+            }
+
+            .defect {
+                color: #a40000;
+            }
+
+            .defect:before {
+                color: #a40000;
+                content: '✗';
+                padding-right: 0.5rem;
+            }
+        </style>
+    </head>
+    <body>
+        <h2>Account Validation</h2>
+        <ul>
+            <li class="success">TC-01: Password shorter than 8 characters is rejected</li>
+            <li class="success">TC-02: Password of exactly 8 characters meeting all rules is accepted</li>
+            <li class="success">TC-03: Password without an uppercase letter is rejected</li>
+            <li class="success">TC-04: Password without a number is rejected</li>
+            <li class="success">TC-05: Password without a special character is rejected</li>
+            <li class="success">TC-06: Strong password is accepted</li>
+            <li class="success">TC-07: UK date format DD/MM/YYYY is converted to ISO</li>
+            <li class="success">TC-08: ISO date format YYYY-MM-DD is accepted</li>
+            <li class="success">TC-09: Impossible calendar date is rejected</li>
+            <li class="success">TC-10: Date of birth in the future is rejected</li>
+            <li class="success">TC-11: Non-date text is rejected</li>
+            <li class="success">TC-12: Profile with name, email, phone, address and DoB is complete</li>
+            <li class="success">TC-13: Phone containing only spaces counts as missing</li>
+            <li class="success">TC-14: Missing address makes profile incomplete</li>
+            <li class="success">TC-15: No signed-in user (null) is not a complete profile</li>
+            <li class="success">TC-16: New reset password must follow the registration rules</li>
+            <li class="success">TC-17: Changed default password must follow the password rules</li>
+            <li class="success">TC-18: Customer turning 17 today is allowed</li>
+            <li class="success">TC-19: Customer one day short of 17 is not allowed</li>
+            <li class="success">TC-20: Customer under 17 cannot book Hire without Driver</li>
+            <li class="success">TC-21: Customer under 17 can still book Hire with Driver</li>
+            <li class="success">TC-22: Empty date of birth fails the age check</li>
+        </ul>
+        <h2>Availability</h2>
+        <ul>
+            <li class="success">TC-32: Hire without Driver only lists self-drive or dual-service cars</li>
+            <li class="success">TC-33: Car size filter only returns the selected category</li>
+            <li class="success">TC-34: Cars can be sorted by price, lowest first</li>
+            <li class="success">TC-35: Cars can be sorted by seating capacity, highest first</li>
+            <li class="success">TC-36: Car details from the database are mapped for the detail page</li>
+            <li class="success">TC-37: Hire with Driver needs a driver who is Available</li>
+            <li class="success">TC-38: Car with an overlapping Confirmed booking is unavailable</li>
+            <li class="success">TC-39: Back-to-back booking does not block the car</li>
+            <li class="success">TC-40: Cancelled booking does not block the car</li>
+            <li class="success">TC-41: Booking of a different car does not block this car</li>
+            <li class="success">TC-42: Car held by Pending Payment (within 10 minutes) is unavailable</li>
+            <li class="success">TC-43: Car is released when the 10-minute hold has passed</li>
+            <li class="success">TC-44: Expired booking does not block the car</li>
+            <li class="success">TC-45: Customer retrying payment is not blocked by their own hold</li>
+            <li class="success">TC-46: Fully booked slot suggests alternative nearby times</li>
+            <li class="success">TC-47: Number of suggestions respects the limit</li>
+        </ul>
+        <h2>Pricing</h2>
+        <ul>
+            <li class="success">TC-48: Online fare: net, 15% discount, VAT 20%, final amount</li>
+            <li class="success">TC-49: Rental under 3 hours is charged as the 3-hour minimum</li>
+            <li class="success">TC-50: VAT is calculated on the discounted amount</li>
+            <li class="success">TC-51: Fare breakdown contains every item shown to the customer</li>
+            <li class="success">TC-52: Final amount equals discounted amount plus VAT</li>
+            <li class="success">TC-53: Child seat add-on adds £5 to the fare</li>
+            <li class="success">TC-54: Removing an add-on removes its charge</li>
+            <li class="success">TC-55: Meet & Greet adds £15 for Hire with Driver</li>
+            <li class="success">TC-56: Call Centre booking gets no 15% online discount</li>
+        </ul>
+        <h2>Schedule</h2>
+        <ul>
+            <li class="success">TC-23: Future 3-hour rental period is valid</li>
+            <li class="success">TC-24: Rental shorter than 3 hours is rejected</li>
+            <li class="success">TC-25: Pick-up time in the past is rejected</li>
+            <li class="success">TC-26: Pick-up less than 30 minutes ahead is rejected</li>
+            <li class="success">TC-27: Return time before pick-up time is rejected</li>
+            <li class="success">TC-28: Invalid date input is rejected</li>
+            <li class="success">TC-29: Call Centre booking follows the same 3-hour minimum rule</li>
+            <li class="success">TC-30: Rental duration is rounded up to the next 30 minutes</li>
+            <li class="success">TC-31: Rental over 24h shows days and hours in the fare breakdown</li>
+        </ul>
+        <h2>Staff Access</h2>
+        <ul>
+            <li class="success">TC-57: Staff can open a function allowed by their role</li>
+            <li class="success">TC-58: Call Centre staff cannot open Staff Management</li>
+            <li class="success">TC-59: View-only permission cannot perform edit actions</li>
+            <li class="success">TC-60: Staff land on the page that matches their role</li>
+        </ul>
+    </body>
+</html>

@@ -1,0 +1,54 @@
+/* ECAR Back Office — small additions on top of Tailwind + style.css */
+
+.admin-sidebar {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.admin-sidebar nav::-webkit-scrollbar { width: 6px; }
+.admin-sidebar nav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 999px; }
+
+/* Soft emerald glow behind the dashboard hero */
+.admin-hero-glow {
+  position: absolute;
+  inset: -40% -10% auto auto;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.28) 0%, rgba(15, 42, 34, 0) 65%);
+  pointer-events: none;
+}
+.admin-hero-glow::after {
+  content: '';
+  position: absolute;
+  left: -120%;
+  top: 70%;
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(circle, rgba(201, 185, 149, 0.18) 0%, rgba(15, 42, 34, 0) 70%);
+}
+
+.admin-tab-indicator { left: 4px; width: 0; }
+.admin-tab { transition: color 0.25s ease; }
+
+.admin-bar { transform-origin: bottom; }
+
+.js-modal.flex,
+#confirmModal.flex { display: flex; }
+
+/* Keep focus rings visible for keyboard users */
+.admin-sidebar a:focus-visible,
+main a:focus-visible,
+main button:focus-visible,
+main select:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar { transition: none; }
+}
+
+/* Sidebar menu luôn hiện rõ — không để hiệu ứng nào làm mờ các mục */
+.admin-sidebar .admin-nav-link {
+  opacity: 1 !important;
+  transform: none !important;
+}

@@ -7,6 +7,7 @@ $pageTitles = [
     'forgot' => 'Forgot password',
     'reset' => 'Reset password',
     'profile' => 'Complete contact information',
+    'change_password' => 'Set a new password',
 ];
 $cardTitle = $pageTitles[$mode] ?? 'Sign in';
 ?>
@@ -91,6 +92,10 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
           <p class="text-xs text-slate-500 text-center">
             Please complete your contact details before entering your journey route.
           </p>
+        <?php elseif ($mode === 'change_password'): ?>
+          <p class="text-xs text-slate-500 text-center">
+            You signed in with a temporary password. Please choose a new password to continue.
+          </p>
         <?php endif; ?>
       </div>
 
@@ -151,52 +156,23 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
               >
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="space-y-1.5">
-                <label for="phone" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Phone Number
-                </label>
-                <input
-                  type="tel"
-                  id="phone"
-                  name="phone"
-                  value="<?= htmlspecialchars($phoneValue) ?>"
-                  placeholder="07700 900123"
-                  class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
-                >
-              </div>
-              <div class="space-y-1.5">
-                <label for="dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Date of Birth <span class="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  id="dob"
-                  name="dob"
-                  required
-                  maxlength="10"
-                  pattern="\d{2}/\d{2}/\d{4}"
-                  value="<?= htmlspecialchars($dobValue) ?>"
-                  placeholder="DD/MM/YYYY"
-                  class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
-                >
-              </div>
-            </div>
-            <p class="text-[11px] text-slate-500 -mt-2">DoB format: DD/MM/YYYY (must be 17+ to rent a self-drive vehicle).</p>
-
             <div class="space-y-1.5">
-              <label for="address" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                Address
+              <label for="dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Date of Birth <span class="text-red-600">*</span>
               </label>
               <input
                 type="text"
-                id="address"
-                name="address"
-                value="<?= htmlspecialchars($addressValue) ?>"
-                placeholder="e.g. 221B Baker Street, London"
+                id="dob"
+                name="dob"
+                required
+                maxlength="10"
+                pattern="\d{2}/\d{2}/\d{4}"
+                value="<?= htmlspecialchars($dobValue) ?>"
+                placeholder="DD/MM/YYYY"
                 class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
               >
             </div>
+            <p class="text-[11px] text-slate-500 -mt-2">DoB format: DD/MM/YYYY (must be 17+ to rent a self-drive vehicle).</p>
           <?php endif; ?>
 
           <div class="space-y-1.5">
@@ -299,7 +275,8 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
         <?php if ($mode === 'login'): ?>
           <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[11px] text-emerald-900 font-mono">
             <strong>Demo Account:</strong> demo@ecar.co.uk / password123<br>
-            <strong>Payment Fail Demo:</strong> fail@ecar.co.uk / password123 (VISA declined)
+            <strong>Payment Fail Demo:</strong> fail@ecar.co.uk / password123 (VISA declined)<br>
+            <strong>Staff:</strong> admin@ecar.co.uk · staff@ (password123)
           </div>
         <?php endif; ?>
 
@@ -444,6 +421,47 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
             </a>
           </div>
         <?php endif; ?>
+
+      <?php elseif ($mode === 'change_password'): ?>
+        <!-- Đổi mật khẩu tạm ở lần đăng nhập đầu tiên (US-24b AC6) -->
+        <form action="login.php?mode=change_password" method="POST" class="space-y-4" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+          <input type="hidden" name="action" value="change_password">
+          <input type="hidden" name="mode" value="change_password">
+          <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
+
+          <div class="space-y-1.5">
+            <label for="cp_new_password" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              New Password <span class="text-red-600">*</span>
+            </label>
+            <div class="relative">
+              <input type="password" id="cp_new_password" name="new_password" required minlength="8" placeholder="At least 8 characters"
+                class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl">
+              <button type="button" onclick="togglePassword('cp_new_password', this)"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 hover:text-emerald-700 cursor-pointer">Show</button>
+            </div>
+            <p class="text-[11px] text-slate-500">At least 8 characters, including 1 uppercase letter, 1 number, and 1 special character.</p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="cp_confirm_password" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Confirm New Password <span class="text-red-600">*</span>
+            </label>
+            <div class="relative">
+              <input type="password" id="cp_confirm_password" name="confirm_password" required minlength="8" placeholder="Re-enter password"
+                class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl">
+              <button type="button" onclick="togglePassword('cp_confirm_password', this)"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 hover:text-emerald-700 cursor-pointer">Show</button>
+            </div>
+          </div>
+
+          <button type="submit"
+            class="w-full h-12 auren-cta-btn font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-60">
+            Save New Password →
+          </button>
+          <p class="text-center text-xs text-slate-500">
+            <a href="login.php?action=logout&amp;redirect=hero-ev.php" class="font-bold text-slate-600 hover:underline">Sign out</a>
+          </p>
+        </form>
 
       <?php elseif ($mode === 'profile'): ?>
         <form action="login.php?mode=profile" method="POST" class="space-y-4">

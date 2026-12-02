@@ -8,6 +8,8 @@ session_start();
 
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
+require_once __DIR__ . '/includes/AdminFunction.php';
+require_once __DIR__ . '/includes/Mailer.php';
 
 /**
  * Validates redirect target so only local relative paths are allowed.
@@ -33,6 +35,26 @@ function buildAuthActionUrl(string $mode, string $token, string $redirect): stri
     ]);
 }
 
+/**
+ * Gửi email kích hoạt thật (US-01a AC4/AC5). Nếu chưa bật SMTP thì dùng khung "Demo Email Inbox".
+ * Trả về 'sent' | 'failed' | 'demo'. Khi gửi lỗi, không hiện link trên màn hình (chỉ chủ email mới kích hoạt được).
+ */
+function deliverActivationEmail(string $toEmail, string $fullName, string $relativeLink, string $demoTitle, ?array &$demoEmailNotice): string
+{
+    if (!isMailEnabled()) {
+        $demoEmailNotice = [
+            'title' => $demoTitle,
+            'to' => $toEmail,
+            'link' => $relativeLink,
+            'linkLabel' => 'Open Activation Link →',
+        ];
+        return 'demo';
+    }
+
+    $result = sendActivationEmail($toEmail, $fullName, buildAbsoluteAppUrl($relativeLink));
+    return $result['ok'] ? 'sent' : 'failed';
+}
+
 $redirect = sanitizeRedirect($_GET['redirect'] ?? $_POST['redirect'] ?? 'hero-ev.php');
 
 // Handle Logout
@@ -42,20 +64,30 @@ if (($_GET['action'] ?? '') === 'logout') {
     exit;
 }
 
-$allowedModes = ['login', 'register', 'activate_sent', 'activate', 'forgot', 'reset', 'profile'];
+$allowedModes = ['login', 'register', 'activate_sent', 'activate', 'forgot', 'reset', 'profile', 'change_password'];
 $mode = $_GET['mode'] ?? $_POST['mode'] ?? 'login';
 if (!in_array($mode, $allowedModes, true)) {
     $mode = 'login';
 }
 
-// If already logged in as Call Centre Staff, go straight to Call Centre Desk
-if (!empty($_SESSION['staff'])) {
-    header('Location: call-centre.php');
+// Đổi mật khẩu tạm ở lần đăng nhập đầu tiên (US-24b AC6 cho khách tạo qua Call Centre, US-36 cho staff mới)
+$pwdChangeAccount = $_SESSION['staff'] ?? ($_SESSION['user'] ?? null);
+if ($mode === 'change_password' && empty($pwdChangeAccount)) {
+    $mode = 'login';
+}
+if (!empty($_SESSION['user']['must_change_password']) && $mode !== 'change_password') {
+    header('Location: login.php?mode=change_password&redirect=' . urlencode($redirect));
+    exit;
+}
+
+// If already logged in as staff, go straight to the staff home for their role
+if (!empty($_SESSION['staff']) && $mode !== 'change_password') {
+    header('Location: ' . staffHomeUrl($_SESSION['staff']['staff_role'] ?? 'call_centre'));
     exit;
 }
 
 // Nếu đã đăng nhập rồi
-if (!empty($_SESSION['user'])) {
+if (!empty($_SESSION['user']) && $mode !== 'change_password') {
     $isActiveUser = isset($_SESSION['user']['is_active']) ? (int)$_SESSION['user']['is_active'] : 1;
     $isBookingPage = (strpos($redirect, 'booking.php') !== false || strpos($redirect, 'activities.php') !== false);
 
@@ -106,6 +138,15 @@ if ($dobValue === '' && !empty($_SESSION['user']['dob'])) {
 
 $tokenParam = trim($_GET['token'] ?? $_POST['token'] ?? '');
 
+// Staff bị khóa trong lúc đang đăng nhập (US-36 AC6)
+if (!empty($_GET['blocked'])) {
+    $error = 'Your staff account has been suspended or deactivated. Please contact a System Admin.';
+}
+// Vai trò không có quyền đăng nhập Staff Portal (Manager / Operations)
+if (!empty($_GET['noaccess'])) {
+    $error = 'Your staff role does not have access to the staff portal. Please contact a System Admin.';
+}
+
 try {
     $pdo = getDbConnection();
 
@@ -118,8 +159,14 @@ try {
             $stmt->execute([$tokenParam]);
             $user = $stmt->fetch();
 
-            if ($user) {
-                $upd = $pdo->prepare("UPDATE users SET is_active = 1, activation_token = '' WHERE id = ?");
+            if ($user && (int)$user['is_active'] === 1) {
+                // Link đã dùng: không đăng nhập lại (US-01a AC6), chỉ báo tài khoản đã kích hoạt
+                $success = 'Your account is already activated. Please sign in.';
+                $emailValue = $user['email'];
+                $mode = 'login';
+            } elseif ($user) {
+                // Giữ token để lần bấm lại link hiện thông báo "already activated" thay vì lỗi
+                $upd = $pdo->prepare('UPDATE users SET is_active = 1 WHERE id = ?');
                 $upd->execute([$user['id']]);
                 unset($_SESSION['staff'], $_SESSION['acting_customer']);
                 $_SESSION['user'] = [
@@ -166,23 +213,42 @@ try {
             if ($emailValue === '' || $password === '') {
                 $error = 'Please enter both email and password.';
             } else {
-                $stmt = $pdo->prepare('SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, role, password_hash, is_active, activation_token FROM users WHERE email = ? LIMIT 1');
+                // SELECT * để đọc thêm staff_role / account_status khi đã import ecar_admin_staff.sql
+                $stmt = $pdo->prepare('SELECT * FROM users WHERE email = ? LIMIT 1');
                 $stmt->execute([$emailValue]);
                 $user = $stmt->fetch();
 
                 if ($user && password_verify($password, $user['password_hash'])) {
-                    if (($user['role'] ?? 'customer') === 'staff') {
+                    if (($user['role'] ?? 'customer') === 'staff' && ($user['account_status'] ?? 'Active') !== 'Active') {
+                        // Tài khoản staff bị Suspend / Deactivate không được đăng nhập (US-36 AC6)
+                        $error = 'This staff account is ' . strtolower($user['account_status']) . '. Please contact a System Admin.';
+                    } elseif (($user['role'] ?? 'customer') === 'staff' && adminTableExists($pdo, 'role_permissions')
+                        && !roleHasPortalAccess($pdo, !empty($user['staff_role']) ? $user['staff_role'] : 'call_centre')) {
+                        // Manager / Operations chỉ là hồ sơ nhân viên, không đăng nhập
+                        $error = 'Your staff role does not have access to the staff portal. Please contact a System Admin.';
+                    } elseif (($user['role'] ?? 'customer') === 'staff') {
                         unset($_SESSION['user'], $_SESSION['acting_customer']);
+                        $staffRole = !empty($user['staff_role']) ? $user['staff_role'] : 'call_centre';
                         $_SESSION['staff'] = [
-                            'id'        => (int)$user['id'],
-                            'full_name' => $user['full_name'],
-                            'email'     => $user['email'],
-                            'role'      => 'staff',
+                            'id'         => (int)$user['id'],
+                            'full_name'  => $user['full_name'],
+                            'email'      => $user['email'],
+                            'role'       => 'staff',
+                            'staff_role' => $staffRole,
                         ];
+
+                        if (array_key_exists('last_login_at', $user)) {
+                            $pdo->prepare('UPDATE users SET last_login_at = NOW() WHERE id = ?')->execute([$user['id']]);
+                        }
+
+                        if ((int)($user['must_change_password'] ?? 0) === 1) {
+                            header('Location: login.php?mode=change_password');
+                            exit;
+                        }
 
                         $staffTarget = ($redirect !== '' && $redirect !== 'hero-ev.php' && $redirect !== 'index.php')
                             ? $redirect
-                            : 'call-centre.php';
+                            : staffHomeUrl($staffRole);
                         header('Location: ' . $staffTarget);
                         exit;
                     } else {
@@ -200,7 +266,14 @@ try {
                             'card_expiry' => $user['card_expiry'] ?? '',
                             'role'        => 'customer',
                             'is_active'   => $isUserActive,
+                            'must_change_password' => (int)($user['must_change_password'] ?? 0),
                         ];
+
+                        // Tài khoản tạo qua Call Centre: bắt đổi mật khẩu mặc định trước (US-24b AC6)
+                        if ($_SESSION['user']['must_change_password'] === 1) {
+                            header('Location: login.php?mode=change_password&redirect=' . urlencode($redirect));
+                            exit;
+                        }
 
                         // Nếu chưa kích hoạt mà vào thẳng trang đặt xe / My Bookings thì nhắc kích hoạt
                         $isBookingPage = (strpos($redirect, 'booking.php') !== false || strpos($redirect, 'activities.php') !== false);
@@ -255,13 +328,15 @@ try {
 
                     $mode = 'activate_sent';
                     $pendingActivationEmail = $emailValue;
-                    $success = 'Account created! Please open the activation link sent to your email before signing in.';
-                    $demoEmailNotice = [
-                        'title' => 'Activation Email Sent',
-                        'to' => $emailValue,
-                        'link' => buildAuthActionUrl('activate', $activationToken, $redirect),
-                        'linkLabel' => 'Open Activation Link →',
-                    ];
+                    $activationLink = buildAuthActionUrl('activate', $activationToken, $redirect);
+                    $sendResult = deliverActivationEmail($emailValue, $fullNameValue, $activationLink, 'Activation Email Sent', $demoEmailNotice);
+                    if ($sendResult === 'sent') {
+                        $success = 'Account created! We have sent an activation link to ' . $emailValue . '. It may take up to a minute to arrive. Please check your inbox (and Spam folder) to activate your account.';
+                    } elseif ($sendResult === 'failed') {
+                        $error = 'Account created, but we could not send the activation email right now. Please use "Resend activation email" below.';
+                    } else {
+                        $success = 'Account created! Please open the activation link sent to your email before signing in.';
+                    }
                 }
             }
         } elseif ($postAction === 'resend_activation') {
@@ -270,7 +345,7 @@ try {
                 $error = 'Please enter a valid email address to resend activation.';
                 $mode = 'activate_sent';
             } else {
-                $stmt = $pdo->prepare('SELECT id, email, is_active FROM users WHERE email = ? LIMIT 1');
+                $stmt = $pdo->prepare('SELECT id, full_name, email, is_active, activation_token FROM users WHERE email = ? LIMIT 1');
                 $stmt->execute([$targetEmail]);
                 $user = $stmt->fetch();
 
@@ -282,17 +357,22 @@ try {
                     $emailValue = $user['email'];
                     $mode = 'login';
                 } else {
-                    $newToken = bin2hex(random_bytes(16));
-                    $pdo->prepare('UPDATE users SET activation_token = ? WHERE id = ?')->execute([$newToken, $user['id']]);
+                    // Giữ nguyên token chưa dùng để mọi email kích hoạt đã gửi đều còn hiệu lực
+                    // (tránh trường hợp bấm link trong email cũ bị lỗi sau khi Resend)
+                    $newToken = (string)($user['activation_token'] ?? '');
+                    if ($newToken === '') {
+                        $newToken = bin2hex(random_bytes(16));
+                        $pdo->prepare('UPDATE users SET activation_token = ? WHERE id = ?')->execute([$newToken, $user['id']]);
+                    }
                     $mode = 'activate_sent';
                     $pendingActivationEmail = $user['email'];
-                    $success = 'A new activation email has been sent to ' . $user['email'] . '.';
-                    $demoEmailNotice = [
-                        'title' => 'Resent Activation Email',
-                        'to' => $user['email'],
-                        'link' => buildAuthActionUrl('activate', $newToken, $redirect),
-                        'linkLabel' => 'Open Activation Link →',
-                    ];
+                    $activationLink = buildAuthActionUrl('activate', $newToken, $redirect);
+                    $sendResult = deliverActivationEmail($user['email'], (string)($user['full_name'] ?? ''), $activationLink, 'Resent Activation Email', $demoEmailNotice);
+                    if ($sendResult === 'failed') {
+                        $error = 'We could not send the activation email right now. Please try again in a moment.';
+                    } else {
+                        $success = 'A new activation email has been sent to ' . $user['email'] . '. Please check your inbox (and Spam folder).';
+                    }
                 }
             }
         } elseif ($postAction === 'forgot') {
@@ -319,6 +399,38 @@ try {
                 } else {
                     $error = 'Account does not exist.';
                 }
+            }
+        } elseif ($postAction === 'change_password' && !empty($pwdChangeAccount)) {
+            $mode = 'change_password';
+            $newPassword = $_POST['new_password'] ?? '';
+            $confirmPassword = $_POST['confirm_password'] ?? '';
+            $newPasswordError = getPasswordValidationError($newPassword);
+
+            $stmt = $pdo->prepare('SELECT password_hash FROM users WHERE id = ? LIMIT 1');
+            $stmt->execute([(int)$pwdChangeAccount['id']]);
+            $currentHash = (string)$stmt->fetchColumn();
+
+            if ($newPasswordError !== '') {
+                $error = $newPasswordError;
+            } elseif ($newPassword !== $confirmPassword) {
+                $error = 'Passwords do not match.';
+            } elseif ($currentHash !== '' && password_verify($newPassword, $currentHash)) {
+                $error = 'Please choose a new password that is different from the temporary password.';
+            } else {
+                $pdo->prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?')
+                    ->execute([password_hash($newPassword, PASSWORD_DEFAULT), (int)$pwdChangeAccount['id']]);
+
+                if (!empty($_SESSION['staff'])) {
+                    header('Location: ' . staffHomeUrl($_SESSION['staff']['staff_role'] ?? 'call_centre'));
+                    exit;
+                }
+                $_SESSION['user']['must_change_password'] = 0;
+                if (!isUserProfileComplete($_SESSION['user'])) {
+                    header('Location: ' . buildAuthActionUrl('profile', '', $redirect));
+                    exit;
+                }
+                header('Location: ' . $redirect);
+                exit;
             }
         } elseif ($postAction === 'reset') {
             $newPassword = $_POST['new_password'] ?? '';

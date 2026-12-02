@@ -1,0 +1,15 @@
+{
+    "name": "ecar/mvp",
+    "description": "ECar MVP - COMP1807",
+    "type": "project",
+    "require": {
+        "phpmailer/phpmailer": "6.9"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11"
+    },
+    "scripts": {
+        "test": "phpunit --testdox --log-junit tests/results/test-results.xml --testdox-html tests/results/test-results.html",
+        "test:excel": "python tests/tools/fill_excel_results.py"
+    }
+}
