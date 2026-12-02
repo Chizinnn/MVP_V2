@@ -76,6 +76,12 @@
             <li class="success">TC-21: Customer under 17 can still book Hire with Driver</li>
             <li class="success">TC-22: Empty date of birth fails the age check</li>
         </ul>
+        <h2>Addon Quantity</h2>
+        <ul>
+            <li class="success">TC-74: Two child seats add £10 (£5 each)</li>
+            <li class="success">TC-75: More than two child seats is capped at the maximum of two</li>
+            <li class="success">TC-76: Child seats are also available for Hire with Driver</li>
+        </ul>
         <h2>Availability</h2>
         <ul>
             <li class="success">TC-32: Hire without Driver only lists self-drive or dual-service cars</li>
@@ -94,6 +100,25 @@
             <li class="success">TC-45: Customer retrying payment is not blocked by their own hold</li>
             <li class="success">TC-46: Fully booked slot suggests alternative nearby times</li>
             <li class="success">TC-47: Number of suggestions respects the limit</li>
+        </ul>
+        <h2>Card Payment</h2>
+        <ul>
+            <li class="success">TC-61: Valid VISA card is accepted</li>
+            <li class="success">TC-62: Valid Mastercard is accepted</li>
+            <li class="success">TC-63: Valid American Express card needs a 4-digit CVV</li>
+            <li class="success">TC-64: Card brand other than VISA, Mastercard or Amex is rejected</li>
+            <li class="success">TC-65: Card number failing the Luhn check is rejected</li>
+            <li class="success">TC-66: Empty card number is rejected</li>
+            <li class="success">TC-67: Expired card is rejected</li>
+            <li class="success">TC-68: Card expiring this month is still valid</li>
+            <li class="success">TC-69: Invalid expiry format or month is rejected</li>
+            <li class="success">TC-70: Demo decline card passes validation but is flagged for decline</li>
+        </ul>
+        <h2>Passenger Count</h2>
+        <ul>
+            <li class="success">TC-71: Passenger count within the vehicle seats is accepted</li>
+            <li class="success">TC-72: Missing or zero passenger count is rejected</li>
+            <li class="success">TC-73: Passenger count above the vehicle seats is rejected</li>
         </ul>
         <h2>Pricing</h2>
         <ul>

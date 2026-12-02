@@ -143,10 +143,16 @@
                 <strong class="block font-semibold text-slate-900 mt-0.5"><?= htmlspecialchars($booking['durationLabel'] ?: 'Standard Rental') ?></strong>
               </div>
             </div>
-            <div>
+            <div class="<?= !empty($booking['passengers']) ? 'pb-3 border-b border-slate-100' : '' ?>">
               <span class="block text-xs font-mono uppercase tracking-wider text-slate-400">Driver / Allocation</span>
               <strong class="block font-semibold text-slate-900 mt-0.5"><?= htmlspecialchars($booking['driverName']) ?></strong>
             </div>
+            <?php if (!empty($booking['passengers'])): ?>
+              <div>
+                <span class="block text-xs font-mono uppercase tracking-wider text-slate-400">Passengers</span>
+                <strong class="block font-semibold text-slate-900 mt-0.5"><?= (int)$booking['passengers'] ?></strong>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
 

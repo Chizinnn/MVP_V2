@@ -13,6 +13,7 @@ if ($rentalHours == (int)$rentalHours) {
 $carParam = $carId !== '' ? '&car_id=' . urlencode($carId) : '';
 $addonParam = ($childSeatQty > 0 ? '&addon_child_seat=' . $childSeatQty : '')
     . ($extraDriver ? '&addon_extra_driver=1' : '')
+    . ($passengers > 0 ? '&passengers=' . (int)$passengers : '')
     . ($meetGreet ? '&meet_greet=1' . ($meetGreetName !== '' ? '&meet_greet_name=' . urlencode($meetGreetName) : '') : '');
 
 $driverFirstName = trim($_GET['first_name'] ?? 'David');
@@ -778,6 +779,49 @@ $ratingFilterOptions = [
                   </div>
                 </div>
               <?php endif; ?>
+
+              <?php if ($service === 'chauffeur'): ?>
+                <!-- Optional Add-ons (Chauffeur): child seats available for every service, max 2 (US-09b AC2) -->
+                <div class="mt-6 pt-5 border-t border-black/10">
+                  <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Optional Add-ons</p>
+                  <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 text-sm transition">
+                    <div>
+                      <span class="block font-semibold text-slate-800">Child Safety Seat (Group 0+/1/2)</span>
+                      <span class="block text-xs text-slate-500">£5.00 each · Max 2 seats · Fitted by your chauffeur</span>
+                    </div>
+                    <select name="addon_child_seat" aria-label="Child Safety Seat quantity" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 cursor-pointer">
+                      <option value="0" <?= $childSeatQty === 0 ? 'selected' : '' ?>>0 (£0.00)</option>
+                      <option value="1" <?= $childSeatQty === 1 ? 'selected' : '' ?>>1 (+£5.00)</option>
+                      <option value="2" <?= $childSeatQty === 2 ? 'selected' : '' ?>>2 (+£10.00)</option>
+                    </select>
+                  </div>
+                </div>
+              <?php endif; ?>
+
+              <?php if (!empty($isCallCentreMode)): ?>
+                <!-- Passenger count entered by Call Centre staff (US-12b AC2/AC3) -->
+                <?php $vehicleSeats = max(1, (int)($selectedVehicle['seats'] ?? 4)); ?>
+                <div class="mt-6 pt-5 border-t border-black/10">
+                  <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Passengers</p>
+                  <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 text-sm">
+                    <label for="passengersInput">
+                      <span class="block font-semibold text-slate-800">Number of Passengers *</span>
+                      <span class="block text-xs text-slate-500">Ask the caller · This vehicle seats up to <?= $vehicleSeats ?></span>
+                    </label>
+                    <input
+                      id="passengersInput"
+                      name="passengers"
+                      type="number"
+                      min="1"
+                      max="<?= $vehicleSeats ?>"
+                      step="1"
+                      required
+                      value="<?= $passengers > 0 ? (int)$passengers : '' ?>"
+                      class="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-sm font-bold text-slate-900 text-center"
+                    >
+                  </div>
+                </div>
+              <?php endif; ?>
             </div>
 
             <!-- Step 2 Navigation Buttons -->
@@ -874,7 +918,8 @@ $ratingFilterOptions = [
               $showGateRow = ($service === 'chauffeur' && $chauffeurType === 'airport' && $gate !== '');
               $showMeetGreetSignRow = ($service === 'chauffeur' && $chauffeurType === 'airport' && $meetGreet && $meetGreetName !== '');
               $showTripTypeRow = ($service === 'chauffeur' && $chauffeurType === 'long_journey');
-              $hasExtraRow = ($showGateRow || $showMeetGreetSignRow || $showTripTypeRow);
+              $showPassengersRow = ($passengers > 0);
+              $hasExtraRow = ($showGateRow || $showMeetGreetSignRow || $showTripTypeRow || $showPassengersRow);
             ?>
             <div class="bg-black/40 rounded-xl p-5 space-y-3.5 border border-white/10 text-sm">
               <div class="flex justify-between gap-4 border-b border-white/10 pb-3">
@@ -901,6 +946,12 @@ $ratingFilterOptions = [
                 <div class="flex justify-between gap-4">
                   <span class="text-slate-400 shrink-0">Trip Type</span>
                   <strong class="text-white text-right"><?= $tripType === 'round_trip' ? 'Round Trip' : 'One-Way' ?></strong>
+                </div>
+              <?php endif; ?>
+              <?php if ($showPassengersRow): ?>
+                <div class="flex justify-between gap-4">
+                  <span class="text-slate-400 shrink-0">Passengers</span>
+                  <strong class="text-white text-right"><?= (int)$passengers ?></strong>
                 </div>
               <?php endif; ?>
             </div>
@@ -944,6 +995,9 @@ $ratingFilterOptions = [
             <?php endif; ?>
             <?php if ($extraDriver): ?>
               <input type="hidden" name="addon_extra_driver" value="1">
+            <?php endif; ?>
+            <?php if ($passengers > 0): ?>
+              <input type="hidden" name="passengers" value="<?= (int)$passengers ?>">
             <?php endif; ?>
 
             <div>
@@ -1084,7 +1138,7 @@ $ratingFilterOptions = [
                       </div>
                     </div>
                     <p class="text-[11px] text-slate-500">
-                      Your card is verified with 3-D Secure. CVV is never stored.
+                      Your card details are validated before payment. CVV is never stored.
                       Demo: <span class="font-mono">4242 4242 4242 4242</span> succeeds, <span class="font-mono">4000 0000 0000 0002</span> is declined.
                     </p>
                   </div>
@@ -1473,7 +1527,7 @@ $ratingFilterOptions = [
             processingMethodLabel.textContent = 'Capturing your approved PayPal payment and verifying vehicle availability.';
           } else if (mode === 'card') {
             processingTitle.textContent = 'Processing Card Payment...';
-            processingMethodLabel.textContent = 'Verifying 3-D Secure card authorisation and vehicle availability.';
+            processingMethodLabel.textContent = 'Authorising your card payment and confirming vehicle availability.';
           } else {
             processingTitle.textContent = 'Confirming Booking...';
             processingMethodLabel.textContent = 'Verifying vehicle availability.';

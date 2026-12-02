@@ -89,6 +89,12 @@ function getDbConnection()
         $pdo->exec("ALTER TABLE bookings ADD COLUMN addons_json TEXT NULL DEFAULT NULL AFTER total_payable");
     }
 
+    // Số hành khách của đơn (Call Centre nhập khi tạo đơn qua điện thoại - US-12b AC2). 0 = không ghi nhận
+    $passengersCol = $pdo->query("SHOW COLUMNS FROM bookings LIKE 'passengers'")->fetch();
+    if (!$passengersCol) {
+        $pdo->exec("ALTER TABLE bookings ADD COLUMN passengers INT NOT NULL DEFAULT 0 AFTER addons_json");
+    }
+
     // Tạo bảng locations nếu chưa tồn tại (danh bạ địa điểm nội bộ cho Location Validation US-10)
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS locations (

@@ -144,8 +144,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $pickupTime = trim($_POST['pickup_time'] ?? '13:00');
     $returnDate = trim($_POST['return_date'] ?? date('Y-m-d', strtotime('+1 day')));
     $returnTime = trim($_POST['return_time'] ?? '10:00');
-    $childSeatQty = ($service === 'self_drive') ? max(0, min(2, (int)($_POST['addon_child_seat'] ?? 0))) : 0;
+    // Ghế trẻ em dùng được cho mọi dịch vụ, tối đa 2 ghế (US-09b AC2)
+    $childSeatQty = max(0, min(2, (int)($_POST['addon_child_seat'] ?? 0)));
     $extraDriver = ($service === 'self_drive') && !empty($_POST['addon_extra_driver']);
+    // Số hành khách: nhân viên Call Centre phải nhập, không vượt quá số ghế của xe (US-12b AC2/AC3)
+    $passengers = max(0, (int)($_POST['passengers'] ?? 0));
+    $passengerError = $isCallCentreMode ? getPassengerCountError($passengers, $selectedVehicle) : '';
+    if ($passengerError !== '') {
+        // Quay lại GET Step 3 -> bị đẩy về Step 2 kèm thông báo lỗi
+        header('Location: booking.php?' . http_build_query(array_merge($journeyFields, [
+            'step' => 3,
+            'service' => $service,
+            'chauffeur_type' => $chauffeurType,
+            'car_id' => $carId,
+            'pickup_date' => $pickupDate,
+            'pickup_time' => $pickupTime,
+            'return_date' => $returnDate,
+            'return_time' => $returnTime,
+            'trip_type' => trim($_POST['trip_type'] ?? 'one_way'),
+            'passengers' => $passengers,
+            'meet_greet' => $journeyFields['meet_greet'] ? 1 : null,
+        ])));
+        exit;
+    }
     $meetGreet = ($service === 'chauffeur' && $chauffeurType === 'airport' && !empty($_POST['meet_greet']));
     $meetGreetName = $meetGreet ? trim($_POST['meet_greet_name'] ?? '') : '';
     if ($meetGreet && $meetGreetName === '') {
@@ -238,7 +259,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $buildStep3FailUrl = function ($refCode, $reason = 'declined') use (
         $service, $chauffeurType, $targetCarId, $pickup, $returnLocation,
         $pickupDate, $pickupTime, $returnDate, $returnTime,
-        $childSeatQty, $extraDriver, $extraOptions, $meetGreetName
+        $childSeatQty, $extraDriver, $extraOptions, $meetGreetName, $passengers
     ) {
         $params = [
             'step' => 3,
@@ -263,6 +284,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         }
         if ($childSeatQty > 0) $params['addon_child_seat'] = $childSeatQty;
         if ($extraDriver) $params['addon_extra_driver'] = 1;
+        if ($passengers > 0) $params['passengers'] = $passengers;
         if (!empty($extraOptions['meet_greet'])) {
             $params['meet_greet'] = 1;
             $params['meet_greet_name'] = $meetGreetName;
@@ -391,6 +413,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         'payment_method' => $paymentMethod,
         'total_payable' => round($totalPayable, 2),
         'addons' => $addonItems,
+        'passengers' => $passengers,
         'status' => $status,
         'status_label' => $statusLabel,
         'locked_until' => $lockedUntil,
@@ -623,8 +646,10 @@ if ($step >= 2) {
 }
 
 // Kiểm tra các phụ kiện khách chọn thêm
-$childSeatQty = ($service === 'self_drive') ? max(0, min(2, (int)($_GET['addon_child_seat'] ?? 0))) : 0;
+$childSeatQty = max(0, min(2, (int)($_GET['addon_child_seat'] ?? 0)));
 $childSeat = $childSeatQty > 0;
+// Số hành khách (chỉ hỏi khi nhân viên Call Centre tạo đơn - US-12b AC2)
+$passengers = max(0, (int)($_GET['passengers'] ?? 0));
 $extraDriver = ($service === 'self_drive') && isset($_GET['addon_extra_driver']);
 
 $extraOptions = [
@@ -684,9 +709,14 @@ if ($step === 3) {
         $locPickupInput = ($service === 'chauffeur' && $chauffeurType === 'airport') ? $airport : $pickupStation;
         $locValidation = validateBookingLocations($pdo, $service, $chauffeurType, $locPickupInput, $returnLocation);
 
+        $passengerError = $isCallCentreMode ? getPassengerCountError($passengers, $selectedVehicle) : '';
+
         if (!$locValidation['valid']) {
             $step = 2;
             $ageError = $locValidation['error'];
+        } elseif ($passengerError !== '') {
+            $step = 2;
+            $ageError = $passengerError;
         } else {
             if ($service !== 'chauffeur' || $chauffeurType !== 'airport') {
                 $pickupStation = $locValidation['pickupLabel'];
@@ -713,6 +743,7 @@ if ($step === 3) {
         ];
         if ($childSeatQty > 0) $step3Params['addon_child_seat'] = $childSeatQty;
         if ($extraDriver) $step3Params['addon_extra_driver'] = 1;
+        if ($passengers > 0) $step3Params['passengers'] = $passengers;
         if ($meetGreet) {
             $step3Params['meet_greet'] = 1;
             $step3Params['meet_greet_name'] = $meetGreetName;

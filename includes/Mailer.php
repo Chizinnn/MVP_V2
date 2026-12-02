@@ -157,6 +157,13 @@ function sendBookingConfirmationEmail(array $booking, string $toEmail, string $t
     $isCallCentre = in_array($booking['paymentMethod'] ?? '', ['Pay to Driver', 'Pay at Pickup'], true);
     $amountLabel = $isCallCentre ? 'Total Due (Pay at Pickup)' : 'Total Paid (incl. VAT)';
 
+    // Số hành khách (đơn Call Centre - US-12b AC2, US-18a AC3)
+    $passengerCount = (int)($booking['passengers'] ?? 0);
+    $passengersLineHtml = $passengerCount > 0
+        ? '<tr><td style="padding:6px 0;color:#475569">Passengers</td><td style="padding:6px 0;text-align:right;font-weight:bold">' . $passengerCount . '</td></tr>'
+        : '';
+    $passengersLineText = $passengerCount > 0 ? "Passengers: {$passengerCount}\n" : '';
+
     $addonsLinesHtml = '';
     $addonsLinesText = '';
     if (!empty($booking['addons']) && is_array($booking['addons'])) {
@@ -188,6 +195,7 @@ function sendBookingConfirmationEmail(array $booking, string $toEmail, string $t
     <tr><td style="padding:6px 0;color:#475569">Drop-off / Return</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$dropoff}</td></tr>
     <tr><td style="padding:6px 0;color:#475569">Schedule</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$schedule} ({$duration})</td></tr>
     <tr><td style="padding:6px 0;color:#475569">Driver / Allocation</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$driver}</td></tr>
+    {$passengersLineHtml}
     {$addonsLinesHtml}
     <tr><td style="padding:6px 0;color:#475569">Payment Method</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$paymentMethod}</td></tr>
     <tr style="border-top:1px solid #cbd5e1"><td style="padding:10px 0;font-weight:bold">{$amountLabel}</td><td style="padding:10px 0;text-align:right;font-weight:bold;font-size:16px;color:#065f46">£{$total}</td></tr>
@@ -205,6 +213,7 @@ HTML;
         . "Drop-off: {$booking['dropoff']}\n"
         . "Schedule: {$booking['schedule']} ({$booking['durationLabel']})\n"
         . "Driver: {$booking['driverName']}\n"
+        . $passengersLineText
         . $addonsLinesText
         . "Payment Method: {$booking['paymentMethod']}\n"
         . "{$amountLabel}: £{$total}\n\n"

@@ -916,6 +916,7 @@ function mapBookingRow($row)
         'paymentMethod' => $row['payment_method'] ?? '',
         'totalPayable' => (float)($row['total_payable'] ?? 0),
         'addons' => $addons,
+        'passengers' => (int)($row['passengers'] ?? 0),
         'status' => strtoupper($row['status'] ?? 'CONFIRMED'),
         'statusLabel' => $row['status_label'] ?? '',
         'lockedUntil' => $lockedUntil,
@@ -986,8 +987,8 @@ function createBookingRecord($pdo, $data)
                 ref, user_id, user_email, car_id, type, service_title,
                 pickup, dropoff, pickup_at, return_at, schedule, duration_label,
                 vehicle_type, driver_name, driver_vehicle, payment_method,
-                total_payable, addons_json, status, status_label, locked_until
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                total_payable, addons_json, passengers, status, status_label, locked_until
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([
@@ -1009,6 +1010,7 @@ function createBookingRecord($pdo, $data)
         $data['payment_method'] ?? '',
         (float)($data['total_payable'] ?? 0),
         $addonsJson,
+        max(0, (int)($data['passengers'] ?? 0)),
         $data['status'] ?? 'CONFIRMED',
         $data['status_label'] ?? '',
         $data['locked_until'] ?? null,
@@ -1136,6 +1138,21 @@ function findLocationByQuery($pdo, $input)
 
 // 3b. Kiểm tra các trường bắt buộc ở Step 2 theo từng loại dịch vụ (US-10 AC4/AC5).
 // Dùng chung cho GET Step 3 và POST thanh toán. Trả về true nếu đủ thông tin.
+// Kiểm tra số hành khách nhân viên Call Centre nhập (US-12b AC2/AC3: passenger limits).
+// Trả về '' nếu hợp lệ, ngược lại là thông báo lỗi.
+function getPassengerCountError($passengers, $vehicle)
+{
+    $seats = max(1, (int)($vehicle['seats'] ?? 4));
+    $count = (int)$passengers;
+    if ($count < 1) {
+        return 'Please enter the number of passengers (at least 1).';
+    }
+    if ($count > $seats) {
+        return 'This vehicle seats up to ' . $seats . ' passengers. Please reduce the number of passengers or choose a larger vehicle.';
+    }
+    return '';
+}
+
 function hasRequiredJourneyFields($service, $chauffeurType, $fields)
 {
     $get = function ($key) use ($fields) {
