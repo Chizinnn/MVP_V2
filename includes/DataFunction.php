@@ -1155,6 +1155,29 @@ function findUserById($pdo, $userId)
     return $user ?: null;
 }
 
+// 1c. Kiểm tra lại khách Call Centre đang mở (session acting_customer) còn tồn tại trong DB không.
+// Nếu khách đã bị xóa -> đóng hồ sơ và trả về false để controller báo cho nhân viên.
+function refreshActingCustomer($pdo)
+{
+    if (empty($_SESSION['acting_customer']['id'])) {
+        return true;
+    }
+
+    $row = findUserById($pdo, (int)$_SESSION['acting_customer']['id']);
+    if (!$row || ($row['role'] ?? 'customer') !== 'customer') {
+        unset($_SESSION['acting_customer'], $_SESSION['call_centre_notice']);
+        return false;
+    }
+
+    // Đồng bộ thông tin mới nhất (phòng trường hợp hồ sơ được sửa ở nơi khác)
+    $_SESSION['acting_customer']['full_name'] = $row['full_name'];
+    $_SESSION['acting_customer']['email'] = $row['email'];
+    $_SESSION['acting_customer']['phone'] = $row['phone'] ?? '';
+    $_SESSION['acting_customer']['address'] = $row['address'] ?? '';
+    $_SESSION['acting_customer']['dob'] = $row['dob'] ?? '';
+    return true;
+}
+
 // 2. Tìm khách hàng theo Email hoặc Số điện thoại (US-12a)
 function findUserByEmailOrPhone($pdo, $keyword)
 {

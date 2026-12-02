@@ -24,6 +24,12 @@ if (!empty($dbVehicles)) {
 $existingBookings = getBookingsForAvailability($pdo);
 $supportedLocations = getSupportedLocations($pdo);
 
+// Khách Call Centre đang mở đã bị xóa khỏi DB -> quay về Call Centre Desk
+if (!empty($_SESSION['staff']) && !refreshActingCustomer($pdo)) {
+    header('Location: call-centre.php');
+    exit;
+}
+
 // Xác định chế độ Call Centre Staff (đặt hộ khách hàng qua điện thoại - US-12b)
 $isStaffLoggedIn = !empty($_SESSION['staff']) && ($_SESSION['staff']['role'] ?? '') === 'staff';
 $isCallCentreMode = $isStaffLoggedIn && !empty($_SESSION['acting_customer']);

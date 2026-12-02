@@ -59,6 +59,9 @@ if (($_GET['action'] ?? '') === 'start_booking') {
 $staff = $_SESSION['staff'];
 $pdo = getDbConnection();
 
+// Khách đang mở đã bị xóa khỏi DB -> tự đóng hồ sơ
+$actingCustomerRemoved = !refreshActingCustomer($pdo);
+
 $searchKeyword = trim($_POST['search_keyword'] ?? '');
 $error = '';
 $success = '';
@@ -216,6 +219,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+}
+
+if ($actingCustomerRemoved && $error === '') {
+    $error = 'The customer record you had open no longer exists. Please search for the caller again.';
 }
 
 $pendingLookup = $_SESSION['call_centre_lookup'] ?? null;
