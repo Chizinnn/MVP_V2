@@ -75,14 +75,21 @@
               Booking Confirmed
             </h1>
             <p class="text-sm text-slate-600 mt-1">
-              Your executive electric vehicle is reserved and allocated. Confirmation email sent to
-              <strong class="text-slate-900"><?= htmlspecialchars($recipientEmail ?? '') ?></strong>.
+              Your executive electric vehicle is reserved and allocated.
+              <?php if (!empty($emailStatus['sent'])): ?>
+                Confirmation email sent to <strong class="text-slate-900"><?= htmlspecialchars($recipientEmail ?? '') ?></strong>.
+              <?php else: ?>
+                Your booking is confirmed. Email delivery to <strong class="text-slate-900"><?= htmlspecialchars($recipientEmail ?? '') ?></strong> is delayed or could not be sent.
+              <?php endif; ?>
             </p>
             <?php if (!empty($resendEmailNotice)): ?>
-              <p class="mt-2 inline-block px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
-                ✓ <?= htmlspecialchars($resendEmailNotice) ?>
+              <p class="mt-2 inline-block px-3 py-1 rounded-lg <?= !empty($resendEmailFailed) ? 'bg-amber-50 border border-amber-200 text-amber-900' : 'bg-emerald-50 border border-emerald-200 text-emerald-800' ?> text-xs font-semibold">
+                <?= !empty($resendEmailFailed) ? '⚠' : '✓' ?> <?= htmlspecialchars($resendEmailNotice) ?>
               </p>
             <?php endif; ?>
+            <p id="emailFallback60sNotice" class="<?= empty($emailStatus['sent']) ? '' : 'hidden' ?> mt-2 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+              If you did not receive the email, please click resend or contact us.
+            </p>
             <form action="booking-confirmed.php?ref=<?= urlencode($booking['ref']) ?>" method="POST" class="no-print mt-2.5 flex flex-wrap items-center gap-2">
               <input type="hidden" name="action" value="resend_email">
               <span class="text-xs text-slate-500">Didn't receive the email?</span>
@@ -256,6 +263,12 @@
         </div>
       </div>
 
+      <!-- 24-Hour Amendment & Cancellation Policy (US-18a AC4) -->
+      <div class="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs sm:text-sm text-slate-700">
+        <strong class="text-slate-900">24-Hour Amendment &amp; Cancellation Rule:</strong>
+        Online amendment or cancellation is available up to 24 hours before your scheduled pick-up time. Within 24 hours of pick-up, please contact our Call Centre for assistance.
+      </div>
+
       <!-- Actions: View, Download & Print Online Receipt (US-19) + View My Bookings -->
       <div class="no-print pt-6 border-t border-black/10 flex flex-wrap items-center justify-between gap-3">
 
@@ -284,5 +297,15 @@
 
     </section>
   </div>
+  <script>
+    (function () {
+      const fallbackEl = document.getElementById('emailFallback60sNotice');
+      if (fallbackEl && fallbackEl.classList.contains('hidden')) {
+        setTimeout(function () {
+          fallbackEl.classList.remove('hidden');
+        }, 60000);
+      }
+    })();
+  </script>
 </body>
 </html>

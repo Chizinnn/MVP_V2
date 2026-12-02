@@ -8,6 +8,8 @@ session_start();
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
+sendNoCacheHeaders();
+
 // Redirect to login if not signed in (AC6)
 if (empty($_SESSION['user'])) {
     header('Location: login.php?redirect=my-profile.php');

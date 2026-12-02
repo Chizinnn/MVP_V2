@@ -135,7 +135,7 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
       <?php endif; ?>
 
       <?php if ($mode === 'login' || $mode === 'register'): ?>
-        <form action="login.php?mode=<?= htmlspecialchars($mode) ?>" method="POST" class="space-y-4">
+        <form action="login.php?mode=<?= htmlspecialchars($mode) ?>" method="POST" class="space-y-4" onsubmit="var b=this.querySelector('button[type=submit]'); if(b){b.disabled=true; b.textContent='<?= $mode === 'register' ? 'Creating account...' : 'Signing in...' ?>';}">
           <input type="hidden" name="action" value="<?= htmlspecialchars($mode) ?>">
           <input type="hidden" name="mode" value="<?= htmlspecialchars($mode) ?>">
           <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
@@ -152,8 +152,11 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                 required
                 value="<?= htmlspecialchars($fullNameValue) ?>"
                 placeholder="e.g. David Miller"
-                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl <?= isset($fieldErrors['full_name']) ? 'border-red-500 bg-red-50/40' : '' ?>"
               >
+              <?php if (isset($fieldErrors['full_name'])): ?>
+                <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['full_name']) ?></p>
+              <?php endif; ?>
             </div>
 
             <div class="space-y-1.5">
@@ -169,10 +172,13 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                 pattern="\d{2}/\d{2}/\d{4}"
                 value="<?= htmlspecialchars($dobValue) ?>"
                 placeholder="DD/MM/YYYY"
-                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl <?= isset($fieldErrors['dob']) ? 'border-red-500 bg-red-50/40' : '' ?>"
               >
+              <?php if (isset($fieldErrors['dob'])): ?>
+                <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['dob']) ?></p>
+              <?php endif; ?>
             </div>
-            <p class="text-[11px] text-slate-500 -mt-2">DoB format: DD/MM/YYYY (must be 17+ to rent a self-drive vehicle).</p>
+            <p class="text-[11px] text-slate-500 -mt-2">DoB format: DD/MM/YYYY (must be a valid date in the past).</p>
           <?php endif; ?>
 
           <div class="space-y-1.5">
@@ -186,8 +192,11 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
               required
               value="<?= htmlspecialchars($emailValue) ?>"
               placeholder="demo@ecar.co.uk"
-              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl <?= isset($fieldErrors['email']) ? 'border-red-500 bg-red-50/40' : '' ?>"
             >
+            <?php if (isset($fieldErrors['email'])): ?>
+              <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['email']) ?></p>
+            <?php endif; ?>
           </div>
 
           <div class="space-y-1.5">
@@ -209,7 +218,7 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                 required
                 <?= $mode === 'register' ? 'minlength="8"' : '' ?>
                 placeholder="••••••••"
-                class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl"
+                class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl <?= isset($fieldErrors['password']) ? 'border-red-500 bg-red-50/40' : '' ?>"
               >
               <button
                 type="button"
@@ -219,6 +228,9 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                 Show
               </button>
             </div>
+            <?php if (isset($fieldErrors['password'])): ?>
+              <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['password']) ?></p>
+            <?php endif; ?>
             <?php if ($mode === 'register'): ?>
               <p class="text-[11px] text-slate-500">At least 8 characters, including 1 uppercase letter, 1 number, and 1 special character.</p>
             <?php endif; ?>
@@ -237,7 +249,7 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                   required
                   minlength="8"
                   placeholder="Re-enter password"
-                  class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl"
+                  class="enterprise-field-input w-full h-11 pl-4 pr-14 text-sm font-semibold rounded-xl <?= isset($fieldErrors['confirm_password']) ? 'border-red-500 bg-red-50/40' : '' ?>"
                 >
                 <button
                   type="button"
@@ -247,12 +259,15 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                   Show
                 </button>
               </div>
+              <?php if (isset($fieldErrors['confirm_password'])): ?>
+                <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['confirm_password']) ?></p>
+              <?php endif; ?>
             </div>
           <?php endif; ?>
 
           <button
             type="submit"
-            class="w-full h-12 auren-cta-btn font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer"
+            class="w-full h-12 auren-cta-btn font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <?= $mode === 'register' ? 'Create Account & Send Activation →' : 'Sign In & Continue →' ?>
           </button>
@@ -479,8 +494,11 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
               name="full_name"
               required
               value="<?= htmlspecialchars($fullNameValue) ?>"
-              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl <?= isset($fieldErrors['full_name']) ? 'border-red-500 bg-red-50/40' : '' ?>"
             >
+            <?php if (isset($fieldErrors['full_name'])): ?>
+              <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['full_name']) ?></p>
+            <?php endif; ?>
           </div>
 
           <div class="space-y-1.5">
@@ -490,10 +508,14 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
             <input
               type="email"
               id="profile_email"
-              value="<?= htmlspecialchars($_SESSION['user']['email'] ?? '') ?>"
-              readonly
-              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl bg-slate-50 text-slate-500 cursor-not-allowed"
+              name="email"
+              required
+              value="<?= htmlspecialchars($emailValue !== '' ? $emailValue : ($_SESSION['user']['email'] ?? '')) ?>"
+              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl <?= isset($fieldErrors['email']) ? 'border-red-500 bg-red-50/40' : '' ?>"
             >
+            <?php if (isset($fieldErrors['email'])): ?>
+              <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['email']) ?></p>
+            <?php endif; ?>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -508,8 +530,11 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                 required
                 value="<?= htmlspecialchars($phoneValue) ?>"
                 placeholder="07700 900123"
-                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl <?= isset($fieldErrors['phone']) ? 'border-red-500 bg-red-50/40' : '' ?>"
               >
+              <?php if (isset($fieldErrors['phone'])): ?>
+                <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['phone']) ?></p>
+              <?php endif; ?>
             </div>
             <div class="space-y-1.5">
               <label for="profile_dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -524,8 +549,11 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
                 pattern="\d{2}/\d{2}/\d{4}"
                 value="<?= htmlspecialchars($dobValue) ?>"
                 placeholder="DD/MM/YYYY"
-                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+                class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl <?= isset($fieldErrors['dob']) ? 'border-red-500 bg-red-50/40' : '' ?>"
               >
+              <?php if (isset($fieldErrors['dob'])): ?>
+                <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['dob']) ?></p>
+              <?php endif; ?>
             </div>
           </div>
           <p class="text-[11px] text-slate-500 -mt-2">DoB format: DD/MM/YYYY (required to verify 17+ for self-drive rental).</p>
@@ -541,8 +569,11 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
               required
               value="<?= htmlspecialchars($addressValue) ?>"
               placeholder="e.g. 221B Baker Street, London"
-              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
+              class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl <?= isset($fieldErrors['address']) ? 'border-red-500 bg-red-50/40' : '' ?>"
             >
+            <?php if (isset($fieldErrors['address'])): ?>
+              <p class="text-xs font-semibold text-red-600"><?= htmlspecialchars($fieldErrors['address']) ?></p>
+            <?php endif; ?>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">

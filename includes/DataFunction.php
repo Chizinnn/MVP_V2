@@ -662,6 +662,16 @@ function isCustomerUnder17($user)
     return !isAtLeast17($dob);
 }
 
+// Prevent browser caching on protected pages so Back button after Sign Out cannot reopen them (US-02 AC6)
+function sendNoCacheHeaders()
+{
+    if (!headers_sent()) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+    }
+}
+
 // Check if user meets requirements to proceed to payment
 function canProceedToSelfDrivePayment($user, $serviceType = 'self_drive')
 {

@@ -138,3 +138,77 @@ HTML;
 
     return sendAppEmail($toEmail, $fullName, 'Reset your ECAR London password', $html, $text);
 }
+
+/**
+ * Email xác nhận đặt xe (US-18a AC1-AC4).
+ */
+function sendBookingConfirmationEmail(array $booking, string $toEmail, string $toName = ''): array
+{
+    $ref = htmlspecialchars((string)($booking['ref'] ?? ''));
+    $name = htmlspecialchars($toName !== '' ? $toName : 'Customer');
+    $serviceTitle = htmlspecialchars((string)($booking['serviceTitle'] ?? ''));
+    $pickup = htmlspecialchars((string)($booking['pickup'] ?? ''));
+    $dropoff = htmlspecialchars((string)($booking['dropoff'] ?? ''));
+    $schedule = htmlspecialchars((string)($booking['schedule'] ?? ''));
+    $duration = htmlspecialchars((string)($booking['durationLabel'] ?? 'Standard Rental'));
+    $driver = htmlspecialchars((string)($booking['driverName'] ?? ''));
+    $paymentMethod = htmlspecialchars((string)($booking['paymentMethod'] ?? 'VISA'));
+    $total = number_format((float)($booking['totalPayable'] ?? 0), 2);
+    $isCallCentre = in_array($booking['paymentMethod'] ?? '', ['Pay to Driver', 'Pay at Pickup'], true);
+    $amountLabel = $isCallCentre ? 'Total Due (Pay at Pickup)' : 'Total Paid (incl. VAT)';
+
+    $addonsLinesHtml = '';
+    $addonsLinesText = '';
+    if (!empty($booking['addons']) && is_array($booking['addons'])) {
+        $items = [];
+        $textItems = [];
+        foreach ($booking['addons'] as $a) {
+            $lbl = (string)($a['label'] ?? '');
+            $qty = (int)($a['quantity'] ?? 1);
+            $price = number_format((float)($a['total_price'] ?? 0), 2);
+            if ($lbl !== '') {
+                $items[] = htmlspecialchars($lbl . ($qty > 1 ? " (x{$qty})" : '') . " — £{$price}");
+                $textItems[] = $lbl . ($qty > 1 ? " (x{$qty})" : '') . " (£{$price})";
+            }
+        }
+        if ($items) {
+            $addonsLinesHtml = '<tr><td style="padding:6px 0;color:#475569">Add-ons</td><td style="padding:6px 0;text-align:right;font-weight:bold">' . implode('<br>', $items) . '</td></tr>';
+            $addonsLinesText = 'Add-ons: ' . implode(', ', $textItems) . "\n";
+        }
+    }
+
+    $html = <<<HTML
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px">
+  <h2 style="margin:0 0 8px;color:#065f46">Booking Confirmed — {$ref}</h2>
+  <p style="margin:0 0 18px;color:#475569">Hi {$name}, thank you for booking with ECAR London. Your reservation details are below:</p>
+  <table style="width:100%;border-collapse:collapse;font-size:14px">
+    <tr><td style="padding:6px 0;color:#475569">Booking ID</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$ref}</td></tr>
+    <tr><td style="padding:6px 0;color:#475569">Vehicle &amp; Service</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$serviceTitle}</td></tr>
+    <tr><td style="padding:6px 0;color:#475569">Pick-up</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$pickup}</td></tr>
+    <tr><td style="padding:6px 0;color:#475569">Drop-off / Return</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$dropoff}</td></tr>
+    <tr><td style="padding:6px 0;color:#475569">Schedule</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$schedule} ({$duration})</td></tr>
+    <tr><td style="padding:6px 0;color:#475569">Driver / Allocation</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$driver}</td></tr>
+    {$addonsLinesHtml}
+    <tr><td style="padding:6px 0;color:#475569">Payment Method</td><td style="padding:6px 0;text-align:right;font-weight:bold">{$paymentMethod}</td></tr>
+    <tr style="border-top:1px solid #cbd5e1"><td style="padding:10px 0;font-weight:bold">{$amountLabel}</td><td style="padding:10px 0;text-align:right;font-weight:bold;font-size:16px;color:#065f46">£{$total}</td></tr>
+  </table>
+  <div style="margin-top:18px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#334155">
+    <strong>24-Hour Amendment &amp; Cancellation Policy:</strong> You can amend or cancel your booking online free of charge up to 24 hours before your scheduled pick-up time. Within 24 hours of pick-up, please contact our Call Centre for assistance.
+  </div>
+  <p style="margin-top:18px;font-size:12px;color:#64748b">ECAR London · Executive Private Hire</p>
+</div>
+HTML;
+
+    $text = "Booking Confirmed - {$booking['ref']}\n"
+        . "Vehicle & Service: {$booking['serviceTitle']}\n"
+        . "Pick-up: {$booking['pickup']}\n"
+        . "Drop-off: {$booking['dropoff']}\n"
+        . "Schedule: {$booking['schedule']} ({$booking['durationLabel']})\n"
+        . "Driver: {$booking['driverName']}\n"
+        . $addonsLinesText
+        . "Payment Method: {$booking['paymentMethod']}\n"
+        . "{$amountLabel}: £{$total}\n\n"
+        . "24-Hour Amendment & Cancellation Policy: Free online amendment or cancellation is available up to 24 hours before pick-up.\n";
+
+    return sendAppEmail($toEmail, $toName, "ECAR Booking Confirmation ({$booking['ref']})", $html, $text);
+}

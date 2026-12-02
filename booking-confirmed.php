@@ -9,6 +9,9 @@ session_start();
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 require_once __DIR__ . '/includes/ReceiptPdf.php';
+require_once __DIR__ . '/includes/Mailer.php';
+
+sendNoCacheHeaders();
 
 $isCallCentreMode = !empty($_SESSION['staff']) && ($_SESSION['staff']['role'] ?? '') === 'staff' && !empty($_SESSION['acting_customer']);
 $bookingOwner = $isCallCentreMode ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
@@ -37,16 +40,6 @@ if (
 
 $recipientEmail = $booking['user_email'] !== '' ? $booking['user_email'] : $userEmail;
 
-// Xử lý bấm nút Resend Confirmation Email (POST + PRG để F5 không tự gửi lại - US-18a AC6)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'resend_email') {
-    $_SESSION['resend_email_notice'] = 'Confirmation email has been resent to ' . $recipientEmail . '.';
-    header('Location: booking-confirmed.php?ref=' . urlencode($booking['ref']));
-    exit;
-}
-
-$resendEmailNotice = $_SESSION['resend_email_notice'] ?? '';
-unset($_SESSION['resend_email_notice']);
-
 // Lấy thông tin khách hàng cho Online Receipt (US-19 AC3)
 $dbCustomer = findUserById($pdo, (int)$booking['user_id']);
 $customerDetails = [
@@ -54,6 +47,29 @@ $customerDetails = [
     'email' => trim((string)($dbCustomer['email'] ?? $recipientEmail)),
     'phone' => trim((string)($dbCustomer['phone'] ?? ($bookingOwner['phone'] ?? ''))),
 ];
+
+// Xử lý bấm nút Resend Confirmation Email (POST + PRG để F5 không tự gửi lại - US-18a AC6)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'resend_email') {
+    $mailRes = sendBookingConfirmationEmail($booking, $recipientEmail, $customerDetails['name']);
+    $_SESSION['booking_email_status'][$booking['ref']] = [
+        'sent' => !empty($mailRes['ok']),
+        'error' => (string)($mailRes['error'] ?? ''),
+        'sent_at' => time(),
+    ];
+    if (!empty($mailRes['ok'])) {
+        $_SESSION['resend_email_notice'] = 'Confirmation email has been resent to ' . $recipientEmail . '.';
+    } else {
+        $_SESSION['resend_email_notice'] = 'If you did not receive the email, please click resend or contact us.';
+        $_SESSION['resend_email_failed'] = true;
+    }
+    header('Location: booking-confirmed.php?ref=' . urlencode($booking['ref']));
+    exit;
+}
+
+$resendEmailNotice = $_SESSION['resend_email_notice'] ?? '';
+$resendEmailFailed = !empty($_SESSION['resend_email_failed']);
+unset($_SESSION['resend_email_notice'], $_SESSION['resend_email_failed']);
+$emailStatus = $_SESSION['booking_email_status'][$booking['ref']] ?? ['sent' => true, 'error' => '', 'sent_at' => time()];
 
 // Tính lại chi tiết hóa đơn (Online: -15% rồi +20% VAT; Call Centre: Standard Gross Tariff +20% VAT)
 $totalPaid = (float)($booking['totalPayable'] ?? 0);
