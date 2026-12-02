@@ -222,6 +222,23 @@ function vehicleSupportsService($vehicle, $service = 'all')
     return $serviceType === 'both' || $serviceType === $service;
 }
 
+// Helper: Trích xuất hãng xe (Brand) từ tên xe để lọc ở trang duyệt xe (US-09a AC2)
+function extractCarBrand($carName)
+{
+    $name = trim((string)$carName);
+    if ($name === '') {
+        return 'Other';
+    }
+    if (stripos($name, 'Range Rover') === 0) {
+        return 'Range Rover';
+    }
+    if (stripos($name, 'Mercedes-Benz') === 0 || stripos($name, 'Mercedes') === 0) {
+        return 'Mercedes-Benz';
+    }
+    $parts = preg_split('/\s+/', $name);
+    return $parts[0] ?? 'Other';
+}
+
 // Helper: Chuẩn hóa dữ liệu 1 dòng từ bảng cars (+ LEFT JOIN drivers) thành cấu trúc chuẩn
 function mapVehicleRow($row)
 {
@@ -249,6 +266,7 @@ function mapVehicleRow($row)
     return [
         'id' => $row['id'] ?? '',
         'name' => $row['name'] ?? '',
+        'brand' => extractCarBrand($row['name'] ?? ''),
         'category' => $row['category'] ?? 'saloon',
         'classCode' => $row['class_code'] ?? 'Class A',
         'classBadge' => $row['class_badge'] ?? '',
@@ -259,6 +277,7 @@ function mapVehicleRow($row)
         'transmission' => $row['transmission'] ?? 'Automatic',
         'registrationPlate' => $row['registration_plate'] ?? '',
         'colour' => $row['colour'] ?? 'Obsidian Black',
+        'rating' => isset($row['rating']) && (float)$row['rating'] > 0 ? round((float)$row['rating'], 2) : 4.80,
         'grossPrice' => $gross,
         'netPrice' => round($gross * 0.85, 2),
         'chauffeurPrice' => $chauffeurPrice,
@@ -360,6 +379,88 @@ function getAvailableVehicles($vehicles, $reqStart, $reqEnd, $bookings, $carSize
     return $availableList;
 }
 
+// Hàm 4a: Sắp xếp danh sách xe theo lựa chọn của khách ở Step 1
+// $sort: 'default' | 'rating_desc' | 'price_asc' | 'price_desc' | 'seats_desc'
+function sortVehicles($vehicles, $sort = 'default', $service = 'self_drive')
+{
+    if ($sort === 'default' || count($vehicles) < 2) {
+        return $vehicles;
+    }
+
+    $rateOf = function ($vehicle) use ($service) {
+        if ($service === 'chauffeur' && isset($vehicle['chauffeurPrice'])) {
+            return (float)$vehicle['chauffeurPrice'];
+        }
+        return (float)($vehicle['grossPrice'] ?? 0);
+    };
+
+    usort($vehicles, function ($a, $b) use ($sort, $rateOf) {
+        if ($sort === 'rating_desc') {
+            $cmp = (float)($b['rating'] ?? 4.80) <=> (float)($a['rating'] ?? 4.80);
+            return $cmp !== 0 ? $cmp : ($rateOf($a) <=> $rateOf($b));
+        }
+        if ($sort === 'seats_desc') {
+            $cmp = (int)($b['seats'] ?? 0) <=> (int)($a['seats'] ?? 0);
+            return $cmp !== 0 ? $cmp : ($rateOf($a) <=> $rateOf($b));
+        }
+        $cmp = $rateOf($a) <=> $rateOf($b);
+        if ($sort === 'price_desc') {
+            $cmp = -$cmp;
+        }
+        return $cmp !== 0 ? $cmp : strcmp((string)($a['name'] ?? ''), (string)($b['name'] ?? ''));
+    });
+
+    return $vehicles;
+}
+
+// Hàm 4c: Lọc xe theo số ghế, hãng xe (brand) và rating tối thiểu (US-09a AC2)
+function filterVehicles($vehicles, $filters = [])
+{
+    $minSeats = (int)($filters['seats'] ?? 0);
+    $brand = trim((string)($filters['brand'] ?? 'all'));
+    $minRating = (float)($filters['min_rating'] ?? 0);
+
+    return array_values(array_filter($vehicles, function ($vehicle) use ($minSeats, $brand, $minRating) {
+        if ($minSeats > 0 && (int)($vehicle['seats'] ?? 0) < $minSeats) {
+            return false;
+        }
+        if ($brand !== '' && $brand !== 'all') {
+            $carBrand = $vehicle['brand'] ?? extractCarBrand($vehicle['name'] ?? '');
+            if (strcasecmp($carBrand, $brand) !== 0) {
+                return false;
+            }
+        }
+        if ($minRating > 0 && (float)($vehicle['rating'] ?? 4.80) < $minRating) {
+            return false;
+        }
+        return true;
+    }));
+}
+
+// Helper: Lấy danh sách hãng xe duy nhất để đổ vào dropdown filter (US-09a AC2)
+function getAvailableCarBrands($vehicles)
+{
+    $brands = [];
+    foreach ($vehicles as $v) {
+        $b = $v['brand'] ?? extractCarBrand($v['name'] ?? '');
+        if ($b !== '' && !in_array($b, $brands, true)) {
+            $brands[] = $b;
+        }
+    }
+    sort($brands);
+    return $brands;
+}
+
+// Helper: Chọn 1 xe được đề xuất có rating cao nhất trong danh sách xe còn trống (US-09a AC5)
+function getHighestRatedRecommendedCar($availableVehicles)
+{
+    if (empty($availableVehicles)) {
+        return null;
+    }
+    $sorted = sortVehicles($availableVehicles, 'rating_desc');
+    return $sorted[0] ?? null;
+}
+
 // Hàm 4b: Tìm các khung giờ lân cận còn xe trống khi khung giờ hiện tại hết xe (US-11a)
 function findAlternativeSchedules($vehicles, $reqStart, $reqEnd, $bookings, $carSize = 'all', $limit = 4, $service = 'all')
 {
@@ -429,15 +530,44 @@ function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extra
     }
 
     // Tính tiền phụ kiện / dịch vụ đi kèm (thu 1 lần cố định theo chuyến)
+    $childSeatQty = is_bool($childSeat) ? ($childSeat ? 1 : 0) : max(0, min(2, (int)$childSeat));
     $addonsTotal = 0.0;
-    if ($childSeat) {
-        $addonsTotal += 5.0;
+    $addonItems = [];
+    if ($childSeatQty > 0) {
+        $childSeatLine = round(5.0 * $childSeatQty, 2);
+        $addonsTotal += $childSeatLine;
+        $addonItems[] = [
+            'code' => 'child_seat',
+            'label' => 'Child Safety Seat (Group 0+/1/2)',
+            'qty' => $childSeatQty,
+            'unit_price' => 5.00,
+            'total_price' => $childSeatLine,
+        ];
     }
     if ($extraDriver) {
         $addonsTotal += 10.0;
+        $addonItems[] = [
+            'code' => 'extra_driver',
+            'label' => 'Additional Authorized Driver',
+            'qty' => 1,
+            'unit_price' => 10.00,
+            'total_price' => 10.00,
+        ];
     }
     if (!empty($extraOptions['meet_greet'])) {
         $addonsTotal += 15.0; // Phí Meet & Greet đón tại sảnh sân bay
+        $meetGreetName = trim((string)($extraOptions['meet_greet_name'] ?? ''));
+        $item = [
+            'code' => 'meet_greet',
+            'label' => 'Meet & Greet in Arrivals',
+            'qty' => 1,
+            'unit_price' => 15.00,
+            'total_price' => 15.00,
+        ];
+        if ($meetGreetName !== '') {
+            $item['meta'] = 'Sign: ' . $meetGreetName;
+        }
+        $addonItems[] = $item;
     }
 
     $subtotal = round($baseFare + $addonsTotal, 2);
@@ -451,6 +581,7 @@ function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extra
         'hours' => $hours,
         'baseFare' => $baseFare,
         'addonsTotal' => $addonsTotal,
+        'addonItems' => $addonItems,
         'subtotal' => $subtotal,
         'discount' => $discount,
         'vat' => $vat,
@@ -505,6 +636,19 @@ function isAtLeast17($dob)
 function isAtLeast18($dob)
 {
     return isAtLeast17($dob);
+}
+
+// Check if a signed-in customer has a DoB on file and is under 17 (cannot access Hire without Driver - US-09a AC1)
+function isCustomerUnder17($user)
+{
+    if (empty($user) || !is_array($user)) {
+        return false;
+    }
+    $dob = trim((string)($user['dob'] ?? ''));
+    if ($dob === '') {
+        return false;
+    }
+    return !isAtLeast17($dob);
 }
 
 // Check if user meets requirements to proceed to payment
@@ -616,12 +760,28 @@ function mapBookingRow($row)
     }
 
     $createdAt = '';
+    $receiptDatePart = date('Ymd');
     if (!empty($row['created_at'])) {
-        $createdAt = date('d/m/Y H:i', strtotime($row['created_at']));
+        $createdTs = strtotime($row['created_at']);
+        if ($createdTs !== false) {
+            $createdAt = date('d/m/Y H:i', $createdTs);
+            $receiptDatePart = date('Ymd', $createdTs);
+        }
+    }
+    $bookingNumericId = (int)($row['id'] ?? 0);
+    $receiptId = 'RCP-' . $receiptDatePart . '-' . str_pad((string)$bookingNumericId, 4, '0', STR_PAD_LEFT);
+
+    $addons = [];
+    if (!empty($row['addons_json'])) {
+        $decodedAddons = json_decode((string)$row['addons_json'], true);
+        if (is_array($decodedAddons)) {
+            $addons = $decodedAddons;
+        }
     }
 
     return [
-        'id' => (int)($row['id'] ?? 0),
+        'id' => $bookingNumericId,
+        'receiptId' => $receiptId,
         'ref' => $row['ref'] ?? '',
         'user_id' => (int)($row['user_id'] ?? 0),
         'user_email' => $row['user_email'] ?? '',
@@ -639,6 +799,7 @@ function mapBookingRow($row)
         'driverVehicle' => $row['driver_vehicle'] ?? '',
         'paymentMethod' => $row['payment_method'] ?? '',
         'totalPayable' => (float)($row['total_payable'] ?? 0),
+        'addons' => $addons,
         'status' => strtoupper($row['status'] ?? 'CONFIRMED'),
         'statusLabel' => $row['status_label'] ?? '',
         'lockedUntil' => $lockedUntil,
@@ -698,12 +859,19 @@ function findBookingByRef($pdo, $ref)
 // 6. Thêm 1 đơn đặt xe mới vào MySQL
 function createBookingRecord($pdo, $data)
 {
+    $addonsJson = null;
+    if (!empty($data['addons']) && is_array($data['addons'])) {
+        $addonsJson = json_encode(array_values($data['addons']), JSON_UNESCAPED_UNICODE);
+    } elseif (!empty($data['addons_json'])) {
+        $addonsJson = (string)$data['addons_json'];
+    }
+
     $sql = "INSERT INTO bookings (
                 ref, user_id, user_email, car_id, type, service_title,
                 pickup, dropoff, pickup_at, return_at, schedule, duration_label,
                 vehicle_type, driver_name, driver_vehicle, payment_method,
-                total_payable, status, status_label, locked_until
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                total_payable, addons_json, status, status_label, locked_until
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([
@@ -724,6 +892,7 @@ function createBookingRecord($pdo, $data)
         $data['driver_vehicle'] ?? '',
         $data['payment_method'] ?? '',
         (float)($data['total_payable'] ?? 0),
+        $addonsJson,
         $data['status'] ?? 'CONFIRMED',
         $data['status_label'] ?? '',
         $data['locked_until'] ?? null,
@@ -944,6 +1113,25 @@ function validateBookingLocations($pdo, $service, $chauffeurType, $pickupInput, 
 function normalizePhoneNumber($phone)
 {
     return preg_replace('/[\s\-\(\)]+/', '', trim((string)$phone));
+}
+
+// 1b. Tìm user theo ID để lấy Customer Details cho Receipt (US-19 AC3)
+function findUserById($pdo, $userId)
+{
+    $id = (int)$userId;
+    if ($id <= 0) {
+        return null;
+    }
+
+    $stmt = $pdo->prepare("
+        SELECT id, full_name, email, phone, address, dob, role, is_active, created_at
+        FROM users
+        WHERE id = ?
+        LIMIT 1
+    ");
+    $stmt->execute([$id]);
+    $user = $stmt->fetch();
+    return $user ?: null;
 }
 
 // 2. Tìm khách hàng theo Email hoặc Số điện thoại (US-12a)

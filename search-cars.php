@@ -4,16 +4,29 @@
  * Route: /search-cars.php
  */
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 require_once __DIR__ . '/includes/vehicles.php';
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
+$activeSearchUser = !empty($_SESSION['acting_customer']) ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
+$isUnder17 = isCustomerUnder17($activeSearchUser);
+
 $searchQuery = trim($_GET['q'] ?? '');
 $activeCategory = $_GET['category'] ?? 'all';
-$activeService = $_GET['service'] ?? 'all';
+$activeService = $_GET['service'] ?? ($isUnder17 ? 'chauffeur' : 'all');
 if (!in_array($activeService, ['all', 'self_drive', 'chauffeur'], true)) {
     $activeService = 'all';
 }
+if ($isUnder17 && $activeService !== 'chauffeur') {
+    $activeService = 'chauffeur';
+}
+$filterSeats = (int)($_GET['seats'] ?? 0);
+$filterBrand = trim($_GET['brand'] ?? 'all');
+$filterMinRating = (float)($_GET['min_rating'] ?? 0);
 $pickup = trim($_GET['pickup'] ?? '');
 $returnLocation = trim($_GET['return_location'] ?? '');
 if (empty($returnLocation)) {
@@ -31,12 +44,21 @@ try {
     $cars = $vehicles;
 }
 
+$availableBrands = getAvailableCarBrands($cars);
+
 // Filter by category
 if (!empty($activeCategory) && $activeCategory !== 'all') {
     $cars = array_filter($cars, function ($car) use ($activeCategory) {
         return ($car['category'] ?? '') === $activeCategory;
     });
 }
+
+// Filter by seats, brand, min_rating (US-09a AC2)
+$cars = filterVehicles($cars, [
+    'seats' => $filterSeats,
+    'brand' => $filterBrand,
+    'min_rating' => $filterMinRating,
+]);
 
 // Filter by search query
 if (!empty($searchQuery)) {

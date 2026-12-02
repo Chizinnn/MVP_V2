@@ -12,9 +12,15 @@ require_once __DIR__ . '/includes/vehicles.php';
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
-$activeService = $_GET['service'] ?? 'self_drive';
+$activeHomeUser = !empty($_SESSION['acting_customer']) ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
+$isUnder17 = isCustomerUnder17($activeHomeUser);
+
+$activeService = $_GET['service'] ?? ($isUnder17 ? 'chauffeur' : 'self_drive');
 if (!in_array($activeService, ['self_drive', 'chauffeur'], true)) {
     $activeService = 'self_drive';
+}
+if ($isUnder17 && $activeService === 'self_drive') {
+    $activeService = 'chauffeur';
 }
 
 $chauffeurTab = $_GET['tab'] ?? 'airport';
@@ -113,6 +119,10 @@ function pickAvailableCars($allAvailable, $preferredIds, $limit)
 
     return array_slice($result, 0, $limit);
 }
+
+// 2 xe đề xuất trên trang chủ: 1 xe Self-Drive và 1 xe Chauffeur có rating cao nhất (US-09a AC5)
+$recommendedSelfDriveCar = getHighestRatedRecommendedCar($allAvailableSelfDrive);
+$recommendedChauffeurCar = getHighestRatedRecommendedCar($allAvailableChauffeur);
 
 // Danh sách xe tự lái còn trống hiển thị ở trang chủ (tối đa 4 xe)
 $selfDriveIds = ['polestar-2', 'tesla-model-y', 'lexus-es-300h', 'bmw-i5-edrive'];

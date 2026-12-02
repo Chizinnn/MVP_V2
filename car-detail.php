@@ -27,6 +27,14 @@ $service = $_GET['service'] ?? 'self_drive';
 if (!in_array($service, ['self_drive', 'chauffeur'], true)) {
     $service = 'self_drive';
 }
+$activeDetailUser = !empty($_SESSION['acting_customer']) ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
+if (isCustomerUnder17($activeDetailUser) && $service === 'self_drive') {
+    $redirectParams = $_GET;
+    $redirectParams['service'] = 'chauffeur';
+    $redirectParams['under17_blocked'] = 1;
+    header('Location: booking.php?step=1&' . http_build_query($redirectParams));
+    exit;
+}
 $chauffeurType = $_GET['chauffeur_type'] ?? 'airport';
 if (!in_array($chauffeurType, ['airport', 'hotel', 'daily', 'long_journey'], true)) {
     $chauffeurType = 'airport';

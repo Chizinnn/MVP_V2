@@ -76,12 +76,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $pickupTime = trim($_POST['pickup_time'] ?? '13:00');
     $returnDate = trim($_POST['return_date'] ?? date('Y-m-d', strtotime('+1 day')));
     $returnTime = trim($_POST['return_time'] ?? '10:00');
-    $childSeat = !empty($_POST['addon_child_seat']);
-    $extraDriver = !empty($_POST['addon_extra_driver']);
+    $childSeatQty = ($service === 'self_drive') ? max(0, min(2, (int)($_POST['addon_child_seat'] ?? 0))) : 0;
+    $extraDriver = ($service === 'self_drive') && !empty($_POST['addon_extra_driver']);
+    $meetGreet = ($service === 'chauffeur' && $chauffeurType === 'airport' && !empty($_POST['meet_greet']));
+    $meetGreetName = $meetGreet ? trim($_POST['meet_greet_name'] ?? '') : '';
+    if ($meetGreet && $meetGreetName === '') {
+        header('Location: booking.php?' . http_build_query([
+            'step' => 2,
+            'service' => $service,
+            'chauffeur_type' => $chauffeurType,
+            'car_id' => $carId,
+            'pickup_date' => $pickupDate,
+            'pickup_time' => $pickupTime,
+            'return_date' => $returnDate,
+            'return_time' => $returnTime,
+            'airport' => trim($_POST['airport'] ?? ''),
+            'terminal' => trim($_POST['terminal'] ?? ''),
+            'gate' => trim($_POST['gate'] ?? ''),
+            'return_location' => trim($_POST['return_location'] ?? ''),
+            'meet_greet' => 1,
+        ]));
+        exit;
+    }
 
     $extraOptions = [
         'service' => $service,
-        'meet_greet' => ($service === 'chauffeur' && $chauffeurType === 'airport' && !empty($_POST['meet_greet'])),
+        'meet_greet' => $meetGreet,
+        'meet_greet_name' => $meetGreetName,
         'round_trip' => ($service === 'chauffeur' && $chauffeurType === 'long_journey' && ($_POST['trip_type'] ?? 'one_way') === 'round_trip'),
     ];
 
@@ -93,9 +114,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $rentalHours = (float)$schedule['hours'];
 
     // Tính lại tổng tiền ở phía server cho an toàn (Call Centre áp dụng Standard Gross Tariff - không giảm 15%)
+    $addonItems = [];
     if ($selectedVehicle) {
-        $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeat, $extraDriver, $applyOnlineDiscount, $extraOptions);
+        $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeatQty, $extraDriver, $applyOnlineDiscount, $extraOptions);
         $totalPayable = $pricing['totalPayable'];
+        $addonItems = $pricing['addonItems'] ?? [];
     } else {
         $totalAmount = (float)($_POST['total_amount'] ?? 40.80);
         $totalPayable = $applyOnlineDiscount ? ($totalAmount * 0.85 * 1.20) : ($totalAmount * 1.20);
@@ -136,7 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $buildStep3FailUrl = function ($refCode) use (
         $service, $chauffeurType, $targetCarId, $pickup, $returnLocation,
         $pickupDate, $pickupTime, $returnDate, $returnTime,
-        $childSeat, $extraDriver, $extraOptions
+        $childSeatQty, $extraDriver, $extraOptions, $meetGreetName
     ) {
         $params = [
             'step' => 3,
@@ -157,9 +180,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
             'payment_failed' => 1,
             'hold_ref' => $refCode,
         ];
-        if ($childSeat) $params['addon_child_seat'] = 1;
+        if ($childSeatQty > 0) $params['addon_child_seat'] = $childSeatQty;
         if ($extraDriver) $params['addon_extra_driver'] = 1;
-        if (!empty($extraOptions['meet_greet'])) $params['meet_greet'] = 1;
+        if (!empty($extraOptions['meet_greet'])) {
+            $params['meet_greet'] = 1;
+            $params['meet_greet_name'] = $meetGreetName;
+        }
         return 'booking.php?' . http_build_query($params);
     };
 
@@ -259,6 +285,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         'driver_vehicle' => $vehName . ' (' . $vehiclePlate . ')',
         'payment_method' => $paymentMethod,
         'total_payable' => round($totalPayable, 2),
+        'addons' => $addonItems,
         'status' => $status,
         'status_label' => $statusLabel,
         'locked_until' => $lockedUntil,
@@ -282,6 +309,16 @@ if ($step < 1 || $step > 3) {
 }
 
 $service = ($_GET['service'] ?? 'self_drive') === 'chauffeur' ? 'chauffeur' : 'self_drive';
+$isUnder17 = isCustomerUnder17($activeBookingUser);
+$showUnder17Banner = !empty($_GET['under17_blocked']);
+if ($isUnder17 && $service === 'self_drive') {
+    $redirectParams = $_GET;
+    $redirectParams['service'] = 'chauffeur';
+    $redirectParams['under17_blocked'] = 1;
+    unset($redirectParams['car_id']);
+    header('Location: booking.php?' . http_build_query($redirectParams));
+    exit;
+}
 $chauffeurType = trim($_GET['chauffeur_type'] ?? 'airport');
 if (!in_array($chauffeurType, ['airport', 'hotel', 'daily', 'long_journey'], true)) {
     $chauffeurType = 'airport';
@@ -300,6 +337,7 @@ $gate = trim($_GET['gate'] ?? '');
 $hotelName = trim($_GET['hotel_name'] ?? '');
 $tripType = ($_GET['trip_type'] ?? 'one_way') === 'round_trip' ? 'round_trip' : 'one_way';
 $meetGreet = isset($_GET['meet_greet']);
+$meetGreetName = trim($_GET['meet_greet_name'] ?? '');
 
 if ($service === 'chauffeur' && $chauffeurType === 'airport' && !empty($_GET['airport'])) {
     $pickupStation = $terminal !== '' ? ($airport . ' (' . $terminal . ')') : $airport;
@@ -320,6 +358,20 @@ $pickupTime = trim($_GET['pickup_time'] ?? date('H:i', $defaultPickupTs));
 $returnDate = trim($_GET['return_date'] ?? date('Y-m-d', $defaultReturnTs));
 $returnTime = trim($_GET['return_time'] ?? date('H:i', $defaultReturnTs));
 $carSize = trim($_GET['car_size'] ?? 'all');
+$filterSeats = (int)($_GET['seats'] ?? 0);
+if (!in_array($filterSeats, [0, 4, 7], true)) {
+    $filterSeats = 0;
+}
+$filterBrand = trim($_GET['brand'] ?? 'all');
+$filterMinRating = (float)($_GET['min_rating'] ?? 0);
+if (!in_array($filterMinRating, [0.0, 4.5, 4.8, 4.9], true)) {
+    $filterMinRating = 0.0;
+}
+$sort = trim($_GET['sort'] ?? 'rating_desc');
+if (!in_array($sort, ['default', 'rating_desc', 'price_asc', 'price_desc', 'seats_desc'], true)) {
+    $sort = 'rating_desc';
+}
+$availableBrands = getAvailableCarBrands($vehicles);
 
 // Kiểm tra ngày giờ hợp lệ
 $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
@@ -327,11 +379,11 @@ if (!$schedule['valid']) {
     $step = 1;
 }
 
-// Lọc danh sách xe còn trống trong khoảng thời gian này (kèm lọc theo Car Size)
+// Lọc danh sách xe còn trống trong khoảng thời gian này (kèm lọc theo Car Size, Seats, Brand, Rating)
 $availableVehicles = [];
 $alternativeSchedules = [];
 if ($schedule['valid']) {
-    $availableVehicles = getAvailableVehicles(
+    $baseAvailableVehicles = getAvailableVehicles(
         $vehicles,
         $schedule['pickupTimestamp'],
         $schedule['returnTimestamp'],
@@ -340,7 +392,14 @@ if ($schedule['valid']) {
         $service
     );
 
-    if ($step === 1 && empty($availableVehicles)) {
+    $availableVehicles = filterVehicles($baseAvailableVehicles, [
+        'seats' => $filterSeats,
+        'brand' => $filterBrand,
+        'min_rating' => $filterMinRating,
+    ]);
+    $availableVehicles = sortVehicles($availableVehicles, $sort, $service);
+
+    if ($step === 1 && empty($baseAvailableVehicles)) {
         $alternativeSchedules = findAlternativeSchedules(
             $vehicles,
             $schedule['pickupTimestamp'],
@@ -436,12 +495,14 @@ if ($step >= 2) {
 }
 
 // Kiểm tra các phụ kiện khách chọn thêm
-$childSeat = isset($_GET['addon_child_seat']);
-$extraDriver = isset($_GET['addon_extra_driver']);
+$childSeatQty = ($service === 'self_drive') ? max(0, min(2, (int)($_GET['addon_child_seat'] ?? 0))) : 0;
+$childSeat = $childSeatQty > 0;
+$extraDriver = ($service === 'self_drive') && isset($_GET['addon_extra_driver']);
 
 $extraOptions = [
     'service' => $service,
     'meet_greet' => ($service === 'chauffeur' && $chauffeurType === 'airport' && $meetGreet),
+    'meet_greet_name' => $meetGreetName,
     'round_trip' => ($service === 'chauffeur' && $chauffeurType === 'long_journey' && $tripType === 'round_trip'),
 ];
 
@@ -449,7 +510,7 @@ $extraOptions = [
 $pricing = null;
 if ($selectedVehicle) {
     $rentalHours = $schedule['valid'] ? (float)$schedule['hours'] : 3.0;
-    $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeat, $extraDriver, $applyOnlineDiscount, $extraOptions);
+    $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeatQty, $extraDriver, $applyOnlineDiscount, $extraOptions);
 }
 
 $savedCardDigits = preg_replace('/\D/', '', (string)($activeBookingUser['card_number'] ?? ''));
@@ -467,6 +528,10 @@ $scheduleQueryParams = http_build_query([
     'return_date' => $returnDate,
     'return_time' => $returnTime,
     'car_size' => $carSize,
+    'seats' => $filterSeats,
+    'brand' => $filterBrand,
+    'min_rating' => $filterMinRating,
+    'sort' => $sort,
 ]);
 
 // Check Step 2 form, login status and age (>= 17) before proceeding to Step 3 (Payment)
@@ -478,7 +543,7 @@ if ($step === 3) {
             $missingRequired = true;
         }
     } elseif ($chauffeurType === 'airport') {
-        if ($airport === '' || $terminal === '' || $gate === '' || $returnLocation === '') {
+        if ($airport === '' || $terminal === '' || $gate === '' || $returnLocation === '' || ($meetGreet && $meetGreetName === '')) {
             $missingRequired = true;
         }
     } elseif ($chauffeurType === 'hotel') {
@@ -529,9 +594,12 @@ if ($step === 3) {
             'hotel_name' => $hotelName,
             'trip_type' => $tripType,
         ];
-        if ($childSeat) $step3Params['addon_child_seat'] = 1;
+        if ($childSeatQty > 0) $step3Params['addon_child_seat'] = $childSeatQty;
         if ($extraDriver) $step3Params['addon_extra_driver'] = 1;
-        if ($meetGreet) $step3Params['meet_greet'] = 1;
+        if ($meetGreet) {
+            $step3Params['meet_greet'] = 1;
+            $step3Params['meet_greet_name'] = $meetGreetName;
+        }
 
         $targetStep3Url = 'booking.php?' . http_build_query($step3Params);
 

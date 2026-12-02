@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="assets/CSS/style.css" />
   <style>
     @media print {
+      @page { size: A4; margin: 14mm; }
       body { background: #FFFFFF !important; }
       .no-print { display: none !important; }
       .print-card { border: 1px solid #cbd5e1 !important; box-shadow: none !important; }
@@ -91,9 +92,12 @@
             </form>
           </div>
         </div>
-        <div class="shrink-0">
+        <div class="shrink-0 flex flex-col sm:items-end gap-1.5">
           <span class="inline-block font-mono text-sm font-bold px-4 py-2 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-200">
             REF: <?= htmlspecialchars($booking['ref']) ?>
+          </span>
+          <span class="inline-block font-mono text-xs font-semibold px-3 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+            Receipt ID: <?= htmlspecialchars($booking['receiptId'] ?? '') ?>
           </span>
         </div>
       </div>
@@ -142,15 +146,41 @@
         <!-- Right: Online Receipt Box (#F4F1EA) -->
         <div class="md:col-span-5 bg-[#F4F1EA] border border-black/10 rounded-xl p-5 space-y-4">
           <div class="flex items-center justify-between border-b border-black/10 pb-3">
-            <h2 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-700">
-              Online Receipt
-            </h2>
+            <div>
+              <h2 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-700">
+                Online Receipt
+              </h2>
+              <span class="block text-[11px] font-mono text-slate-500 mt-0.5">
+                Receipt ID: <strong class="text-slate-800"><?= htmlspecialchars($booking['receiptId'] ?? '') ?></strong>
+              </span>
+            </div>
             <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
               Paid &amp; Confirmed
             </span>
           </div>
 
+          <!-- Customer Details (US-19 AC3) -->
+          <div class="pb-3 border-b border-black/10 space-y-1.5 text-xs">
+            <span class="block font-mono font-bold uppercase tracking-wider text-slate-500">Customer Details</span>
+            <div class="flex items-center justify-between gap-2 text-slate-700">
+              <span>Name</span>
+              <strong class="text-slate-900 text-right"><?= htmlspecialchars($customerDetails['name'] ?? '') ?></strong>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-slate-700">
+              <span>Email</span>
+              <span class="font-mono text-slate-900 text-right break-all"><?= htmlspecialchars($customerDetails['email'] ?? '') ?></span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-slate-700">
+              <span>Phone</span>
+              <span class="font-mono text-slate-900 text-right"><?= htmlspecialchars(($customerDetails['phone'] ?? '') !== '' ? $customerDetails['phone'] : 'Not provided') ?></span>
+            </div>
+          </div>
+
           <div class="space-y-2.5 text-sm">
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Booking REF</span>
+              <strong class="font-mono text-slate-900"><?= htmlspecialchars($booking['ref']) ?></strong>
+            </div>
             <div class="flex items-center justify-between text-slate-600">
               <span>Payment Method</span>
               <strong class="font-mono text-slate-900"><?= htmlspecialchars($booking['paymentMethod'] ?: 'VISA •••• 4242') ?></strong>
@@ -158,6 +188,41 @@
             <div class="flex items-center justify-between text-slate-600">
               <span>Issued At</span>
               <span class="font-mono text-slate-800"><?= htmlspecialchars($booking['createdAt']) ?></span>
+            </div>
+            <div class="pt-2 border-t border-black/10 space-y-2">
+              <div class="flex items-center justify-between text-slate-700">
+                <span>Vehicle Base Rate</span>
+                <span class="font-mono">£<?= number_format($baseFare, 2) ?></span>
+              </div>
+              <?php if (!empty($addons)): ?>
+                <?php foreach ($addons as $addonItem): ?>
+                  <?php
+                    $qty = max(1, (int)($addonItem['qty'] ?? 1));
+                    $unitPrice = (float)($addonItem['unit_price'] ?? 0);
+                    $lineTotal = (float)($addonItem['total_price'] ?? 0);
+                  ?>
+                  <div class="flex items-start justify-between gap-2 text-slate-700">
+                    <div>
+                      <span>
+                        <?= htmlspecialchars($addonItem['label'] ?? 'Add-on') ?>
+                        <span class="font-mono text-xs text-slate-500">× <?= $qty ?></span>
+                      </span>
+                      <?php if ($qty > 1 && $unitPrice > 0): ?>
+                        <span class="block text-[11px] font-mono text-slate-500">£<?= number_format($unitPrice, 2) ?> each</span>
+                      <?php endif; ?>
+                      <?php if (!empty($addonItem['meta'])): ?>
+                        <span class="block text-[11px] text-slate-500"><?= htmlspecialchars($addonItem['meta']) ?></span>
+                      <?php endif; ?>
+                    </div>
+                    <span class="font-mono shrink-0">£<?= number_format($lineTotal, 2) ?></span>
+                  </div>
+                <?php endforeach; ?>
+              <?php else: ?>
+                <div class="flex items-center justify-between text-slate-500 text-xs">
+                  <span>Selected Add-ons (None)</span>
+                  <span class="font-mono">£0.00</span>
+                </div>
+              <?php endif; ?>
             </div>
             <div class="pt-2 border-t border-black/10 flex items-center justify-between text-slate-700">
               <span>Subtotal</span>

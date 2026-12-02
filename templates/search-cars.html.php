@@ -241,6 +241,11 @@
                     <?= htmlspecialchars($car['classBadge'] ?? 'Standard') ?>
                   </span>
                 </div>
+                <div class="absolute top-3 right-3">
+                  <span class="text-[11px] font-mono font-bold bg-amber-50/95 text-amber-900 border border-amber-200 px-2 py-0.5 rounded shadow-sm">
+                    ★ <?= number_format((float)($car['rating'] ?? 4.80), 2) ?>
+                  </span>
+                </div>
               </div>
 
               <!-- Info Drawer at bottom -->

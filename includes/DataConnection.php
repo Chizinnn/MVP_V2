@@ -72,6 +72,7 @@ function getDbConnection()
             driver_vehicle VARCHAR(255) NOT NULL DEFAULT '',
             payment_method VARCHAR(100) NOT NULL DEFAULT '',
             total_payable DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+            addons_json TEXT NULL DEFAULT NULL,
             status VARCHAR(32) NOT NULL DEFAULT 'CONFIRMED',
             status_label VARCHAR(255) NOT NULL DEFAULT '',
             locked_until DATETIME NULL DEFAULT NULL,
@@ -80,6 +81,12 @@ function getDbConnection()
             INDEX idx_user_id (user_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
+
+    // Tự động nâng cấp cột addons_json cho bảng bookings nếu DB đã tồn tại từ trước
+    $addonsCol = $pdo->query("SHOW COLUMNS FROM bookings LIKE 'addons_json'")->fetch();
+    if (!$addonsCol) {
+        $pdo->exec("ALTER TABLE bookings ADD COLUMN addons_json TEXT NULL DEFAULT NULL AFTER total_payable");
+    }
 
     // Tạo bảng locations nếu chưa tồn tại (danh bạ địa điểm nội bộ cho Location Validation US-10)
     $pdo->exec("
@@ -232,6 +239,7 @@ function getDbConnection()
             transmission VARCHAR(32) NOT NULL DEFAULT 'Automatic',
             registration_plate VARCHAR(20) NOT NULL DEFAULT '',
             colour VARCHAR(32) NOT NULL DEFAULT 'Obsidian Black',
+            rating DECIMAL(3,2) NOT NULL DEFAULT 4.80,
             gross_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
             chauffeur_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
             description TEXT,
@@ -244,6 +252,42 @@ function getDbConnection()
             INDEX idx_category (category)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
+
+    // Tự động nâng cấp cột rating cho bảng cars (US-09a AC2 & AC5)
+    $ratingCol = $pdo->query("SHOW COLUMNS FROM cars LIKE 'rating'")->fetch();
+    if (!$ratingCol) {
+        $pdo->exec("ALTER TABLE cars ADD COLUMN rating DECIMAL(3,2) NOT NULL DEFAULT 4.80 AFTER colour");
+        $defaultCarRatings = [
+            'polestar-2'                => 4.96,
+            'mercedes-s-class'          => 4.98,
+            'bmw-7-series'              => 4.95,
+            'range-rover-autobiography' => 4.94,
+            'tesla-model-y'             => 4.92,
+            'bmw-i5-edrive'             => 4.91,
+            'lexus-es-300h'             => 4.90,
+            'mercedes-e-class'          => 4.89,
+            'mercedes-v-class'          => 4.88,
+            'tesla-model-3'             => 4.87,
+            'audi-a6-avant'             => 4.86,
+            'bmw-5-series'              => 4.85,
+            'volvo-v90'                 => 4.85,
+            'mercedes-eqv'              => 4.84,
+            'kia-ev6'                   => 4.83,
+            'vw-multivan'               => 4.82,
+            'mercedes-c-estate'         => 4.81,
+            'hyundai-staria'            => 4.79,
+            'toyota-camry'              => 4.78,
+            'skoda-superb'              => 4.77,
+            'bmw-3-touring'             => 4.76,
+            'audi-a4-sline'             => 4.75,
+            'vw-passat-estate'          => 4.74,
+            'ford-tourneo'              => 4.72,
+        ];
+        $updRatingStmt = $pdo->prepare("UPDATE cars SET rating = ? WHERE id = ?");
+        foreach ($defaultCarRatings as $cId => $cRating) {
+            $updRatingStmt->execute([$cRating, $cId]);
+        }
+    }
 
     // Tạo bảng drivers (tài xế gắn theo từng xe Chauffeur)
     $pdo->exec("

@@ -11,7 +11,9 @@ if ($rentalHours == (int)$rentalHours) {
 }
 
 $carParam = $carId !== '' ? '&car_id=' . urlencode($carId) : '';
-$addonParam = ($childSeat ? '&addon_child_seat=1' : '') . ($extraDriver ? '&addon_extra_driver=1' : '');
+$addonParam = ($childSeatQty > 0 ? '&addon_child_seat=' . $childSeatQty : '')
+    . ($extraDriver ? '&addon_extra_driver=1' : '')
+    . ($meetGreet ? '&meet_greet=1' . ($meetGreetName !== '' ? '&meet_greet_name=' . urlencode($meetGreetName) : '') : '');
 
 $driverFirstName = trim($_GET['first_name'] ?? 'David');
 $driverLastName = trim($_GET['last_name'] ?? 'Miller');
@@ -31,10 +33,21 @@ $carSizeOptions = [
     'vip' => 'VIP Luxury',
 ];
 $sortOptions = [
+    'rating_desc' => 'Highest Rated',
     'default' => 'Recommended',
     'price_asc' => 'Price: Low to High',
     'price_desc' => 'Price: High to Low',
     'seats_desc' => 'Seats: Most first',
+];
+$seatFilterOptions = [
+    0 => 'All Seats',
+    4 => '4+ Seats',
+    7 => '7+ Seats',
+];
+$ratingFilterOptions = [
+    '0' => 'All Ratings',
+    '4.8' => '4.8+ ★',
+    '4.9' => '4.9+ ★',
 ];
 ?>
 <!DOCTYPE html>
@@ -196,6 +209,15 @@ $sortOptions = [
            ======================================================== -->
       <section id="checkoutStep1" class="mt-6 sm:mt-8 space-y-6">
 
+        <?php if (!empty($showUnder17Banner)): ?>
+          <div class="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950 flex items-start gap-3">
+            <span class="px-2 py-0.5 rounded bg-amber-200 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-900 shrink-0 mt-0.5">Age Restriction</span>
+            <p class="font-medium leading-relaxed">
+              Customers under 17 cannot access Hire without Driver (Self-Drive). We have switched you to Hire with Driver (Chauffeur Drive).
+            </p>
+          </div>
+        <?php endif; ?>
+
         <?php if (!empty($showUnavailableBanner)): ?>
           <div class="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950 flex items-start gap-3">
             <span class="px-2 py-0.5 rounded bg-amber-200 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-900 shrink-0 mt-0.5">Unavailable</span>
@@ -283,7 +305,7 @@ $sortOptions = [
                 class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700 cursor-pointer"
               >
                 <?php foreach ($sortOptions as $val => $label): ?>
-                  <option value="<?= $val ?>" <?= $sort === $val ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
+                  <option value="<?= $val ?>" <?= ($sort ?? 'rating_desc') === $val ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
@@ -297,6 +319,58 @@ $sortOptions = [
               >
                 Update Results
               </button>
+            </div>
+          </div>
+
+          <!-- Second Row: Browse Filters (Seats, Brand, Rating - US-09a AC2) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-12 gap-3 items-end mt-3 pt-3 border-t border-slate-100">
+            <div class="lg:col-span-3">
+              <label for="inlineSeats" class="block text-[11px] font-mono uppercase tracking-wider text-slate-500 mb-1">Seating Capacity</label>
+              <select
+                name="seats"
+                id="inlineSeats"
+                onchange="this.form.submit()"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700 cursor-pointer"
+              >
+                <?php foreach ($seatFilterOptions as $sVal => $sLabel): ?>
+                  <option value="<?= (int)$sVal ?>" <?= (int)($filterSeats ?? 0) === (int)$sVal ? 'selected' : '' ?>><?= htmlspecialchars($sLabel) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+
+            <div class="lg:col-span-3">
+              <label for="inlineBrand" class="block text-[11px] font-mono uppercase tracking-wider text-slate-500 mb-1">Brand</label>
+              <select
+                name="brand"
+                id="inlineBrand"
+                onchange="this.form.submit()"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700 cursor-pointer"
+              >
+                <option value="all">All Brands</option>
+                <?php foreach (($availableBrands ?? []) as $bName): ?>
+                  <option value="<?= htmlspecialchars($bName) ?>" <?= strcasecmp($filterBrand ?? 'all', $bName) === 0 ? 'selected' : '' ?>><?= htmlspecialchars($bName) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+
+            <div class="lg:col-span-3">
+              <label for="inlineRating" class="block text-[11px] font-mono uppercase tracking-wider text-slate-500 mb-1">Minimum Rating</label>
+              <select
+                name="min_rating"
+                id="inlineRating"
+                onchange="this.form.submit()"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-700 cursor-pointer"
+              >
+                <?php foreach ($ratingFilterOptions as $rVal => $rLabel): ?>
+                  <option value="<?= htmlspecialchars($rVal) ?>" <?= (string)($filterMinRating ?? 0) === $rVal ? 'selected' : '' ?>><?= htmlspecialchars($rLabel) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+
+            <div class="lg:col-span-3 flex items-center justify-end">
+              <span class="text-xs font-mono text-slate-500">
+                Showing <strong class="text-slate-900"><?= count($availableVehicles) ?></strong> vehicle(s)
+              </span>
             </div>
           </div>
         </form>
@@ -313,9 +387,22 @@ $sortOptions = [
         <?php elseif (empty($availableVehicles)): ?>
           <div class="bg-white rounded-2xl border border-black/10 p-8 sm:p-10 text-center space-y-5 shadow-sm">
             <div class="space-y-2">
-              <p class="text-lg font-serif text-slate-900">No vehicles available for this schedule</p>
-              <p class="text-sm text-slate-600">All vehicles are currently booked during <?= htmlspecialchars($pickupDisplay) ?> → <?= htmlspecialchars($returnDisplay) ?>.</p>
+              <?php if (!empty($baseAvailableVehicles)): ?>
+                <p class="text-lg font-serif text-slate-900">No vehicles match your selected filters</p>
+                <p class="text-sm text-slate-600">Try clearing the seating capacity, brand, or rating filter to view <?= count($baseAvailableVehicles) ?> available vehicle(s).</p>
+              <?php else: ?>
+                <p class="text-lg font-serif text-slate-900">No vehicles available for this schedule</p>
+                <p class="text-sm text-slate-600">All vehicles are currently booked during <?= htmlspecialchars($pickupDisplay) ?> → <?= htmlspecialchars($returnDisplay) ?>.</p>
+              <?php endif; ?>
             </div>
+
+            <?php if (!empty($baseAvailableVehicles)): ?>
+              <div>
+                <a href="booking.php?<?= htmlspecialchars(http_build_query(['step' => 1, 'service' => $service, 'chauffeur_type' => $chauffeurType, 'pickup_date' => $pickupDate, 'pickup_time' => $pickupTime, 'return_date' => $returnDate, 'return_time' => $returnTime, 'car_size' => 'all'])) ?>" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 transition">
+                  Reset Filters
+                </a>
+              </div>
+            <?php endif; ?>
 
             <?php if (!empty($alternativeSchedules)): ?>
               <div class="max-w-2xl mx-auto pt-2 text-left space-y-3">
@@ -379,6 +466,9 @@ $sortOptions = [
                     <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-xs text-white text-[10px] font-mono font-bold">
                       AVAILABLE
                     </span>
+                    <span class="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-50/95 text-amber-900 border border-amber-200 text-[11px] font-mono font-bold">
+                      ★ <?= number_format((float)($car['rating'] ?? 4.80), 2) ?>
+                    </span>
                   </div>
 
                   <!-- Car Info -->
@@ -392,10 +482,12 @@ $sortOptions = [
                       </span>
                     </div>
 
-                    <div class="flex items-center gap-3 text-xs text-slate-600 font-medium">
+                    <div class="flex items-center gap-2.5 text-xs text-slate-600 font-medium flex-wrap">
                       <span><?= (int)$car['seats'] ?> Seats</span>
                       <span class="text-slate-300">·</span>
                       <span><?= htmlspecialchars($car['classCode']) ?></span>
+                      <span class="text-slate-300">·</span>
+                      <span class="text-amber-700 font-semibold">★ <?= number_format((float)($car['rating'] ?? 4.80), 2) ?></span>
                     </div>
                   </div>
                 </a>
@@ -515,13 +607,17 @@ $sortOptions = [
                 <div class="mt-6 pt-5 border-t border-black/10">
                   <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Optional Add-ons</p>
                   <div class="space-y-2.5">
-                    <label class="flex items-center justify-between p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 cursor-pointer text-sm select-none transition">
-                      <span class="flex items-center gap-3">
-                        <input type="checkbox" name="addon_child_seat" value="1" <?= $childSeat ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
-                        <span class="font-semibold text-slate-800">Child Safety Seat (Group 0+/1/2)</span>
-                      </span>
-                      <span class="font-bold text-slate-900 font-mono">+£5.00</span>
-                    </label>
+                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 text-sm transition">
+                      <div>
+                        <span class="block font-semibold text-slate-800">Child Safety Seat (Group 0+/1/2)</span>
+                        <span class="block text-xs text-slate-500">£5.00 each · Max 2 seats</span>
+                      </div>
+                      <select name="addon_child_seat" aria-label="Child Safety Seat quantity" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 cursor-pointer">
+                        <option value="0" <?= $childSeatQty === 0 ? 'selected' : '' ?>>0 (£0.00)</option>
+                        <option value="1" <?= $childSeatQty === 1 ? 'selected' : '' ?>>1 (+£5.00)</option>
+                        <option value="2" <?= $childSeatQty === 2 ? 'selected' : '' ?>>2 (+£10.00)</option>
+                      </select>
+                    </div>
                     <label class="flex items-center justify-between p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 cursor-pointer text-sm select-none transition">
                       <span class="flex items-center gap-3">
                         <input type="checkbox" name="addon_extra_driver" value="1" <?= $extraDriver ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
@@ -569,13 +665,29 @@ $sortOptions = [
                     <div class="js-loc-menu hidden absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1"></div>
                   </div>
 
-                  <label class="flex items-center justify-between p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 cursor-pointer text-sm select-none transition">
-                    <span class="flex items-center gap-3">
-                      <input type="checkbox" name="meet_greet" value="1" <?= ($meetGreet || !isset($_GET['step']) || $_GET['step'] === '2') ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
-                      <span class="font-semibold text-slate-800">Meet &amp; Greet in Arrivals</span>
-                    </span>
-                    <span class="font-bold text-slate-900 font-mono">+£15.00</span>
-                  </label>
+                  <div class="space-y-3 p-3.5 rounded-xl bg-[#f4f1ea] border border-black/10 hover:border-emerald-700/40 transition">
+                    <label class="flex items-center justify-between cursor-pointer text-sm select-none">
+                      <span class="flex items-center gap-3">
+                        <input type="checkbox" id="meetGreetCheckbox" name="meet_greet" value="1" <?= ($meetGreet || !isset($_GET['step']) || $_GET['step'] === '2') ? 'checked' : '' ?> class="accent-emerald-700 w-4 h-4 cursor-pointer">
+                        <span class="font-semibold text-slate-800">Meet &amp; Greet in Arrivals</span>
+                      </span>
+                      <span class="font-bold text-slate-900 font-mono">+£15.00</span>
+                    </label>
+                    <div id="meetGreetNameWrap" class="pt-2 border-t border-black/10">
+                      <label for="meetGreetNameInput" class="block text-xs font-bold text-slate-700 mb-1">
+                        Name for Meet &amp; Greet Sign *
+                      </label>
+                      <input
+                        id="meetGreetNameInput"
+                        name="meet_greet_name"
+                        type="text"
+                        required
+                        placeholder="e.g. Mr. John Smith / Acme Corp"
+                        class="suite-underline-input !text-sm !py-2 font-medium text-slate-900 bg-transparent"
+                        value="<?= htmlspecialchars($meetGreetName) ?>"
+                      >
+                    </div>
+                  </div>
                 </div>
 
               <?php elseif ($chauffeurType === 'hotel'): ?>
@@ -754,8 +866,9 @@ $sortOptions = [
 
             <?php
               $showGateRow = ($service === 'chauffeur' && $chauffeurType === 'airport' && $gate !== '');
+              $showMeetGreetSignRow = ($service === 'chauffeur' && $chauffeurType === 'airport' && $meetGreet && $meetGreetName !== '');
               $showTripTypeRow = ($service === 'chauffeur' && $chauffeurType === 'long_journey');
-              $hasExtraRow = ($showGateRow || $showTripTypeRow);
+              $hasExtraRow = ($showGateRow || $showMeetGreetSignRow || $showTripTypeRow);
             ?>
             <div class="bg-black/40 rounded-xl p-5 space-y-3.5 border border-white/10 text-sm">
               <div class="flex justify-between gap-4 border-b border-white/10 pb-3">
@@ -770,6 +883,12 @@ $sortOptions = [
                 <div class="flex justify-between gap-4">
                   <span class="text-slate-400 shrink-0">Gate</span>
                   <strong class="text-white text-right"><?= htmlspecialchars($gate) ?></strong>
+                </div>
+              <?php endif; ?>
+              <?php if ($showMeetGreetSignRow): ?>
+                <div class="flex justify-between gap-4">
+                  <span class="text-slate-400 shrink-0">Meet &amp; Greet Sign</span>
+                  <strong class="text-white text-right"><?= htmlspecialchars($meetGreetName) ?></strong>
                 </div>
               <?php endif; ?>
               <?php if ($showTripTypeRow): ?>
@@ -807,6 +926,7 @@ $sortOptions = [
             <input type="hidden" name="trip_type" value="<?= htmlspecialchars($tripType) ?>">
             <?php if ($meetGreet): ?>
               <input type="hidden" name="meet_greet" value="1">
+              <input type="hidden" name="meet_greet_name" value="<?= htmlspecialchars($meetGreetName) ?>">
             <?php endif; ?>
             <input type="hidden" name="pickup_date" value="<?= htmlspecialchars($pickupDate) ?>">
             <input type="hidden" name="pickup_time" value="<?= htmlspecialchars($pickupTime) ?>">
@@ -814,8 +934,8 @@ $sortOptions = [
             <input type="hidden" name="return_time" value="<?= htmlspecialchars($returnTime) ?>">
             <input type="hidden" name="first_name" value="<?= htmlspecialchars($driverFirstName) ?>">
             <input type="hidden" name="last_name" value="<?= htmlspecialchars($driverLastName) ?>">
-            <?php if ($childSeat): ?>
-              <input type="hidden" name="addon_child_seat" value="1">
+            <?php if ($childSeatQty > 0): ?>
+              <input type="hidden" name="addon_child_seat" value="<?= (int)$childSeatQty ?>">
             <?php endif; ?>
             <?php if ($extraDriver): ?>
               <input type="hidden" name="addon_extra_driver" value="1">
@@ -834,7 +954,24 @@ $sortOptions = [
                   <span>Vehicle Rate (<?= $hoursText ?>h × £<?= number_format($pricing['hourlyRate'], 2) ?>)</span>
                   <strong class="font-mono text-slate-900">£<?= number_format($pricing['baseFare'], 2) ?></strong>
                 </div>
-                <?php if ($pricing['addonsTotal'] > 0): ?>
+                <?php if (!empty($pricing['addonItems'])): ?>
+                  <?php foreach ($pricing['addonItems'] as $addonItem): ?>
+                    <div class="flex items-start justify-between gap-3 text-slate-700">
+                      <div>
+                        <span>
+                          <?= htmlspecialchars($addonItem['label']) ?>
+                          <?php if ((int)($addonItem['qty'] ?? 1) > 1): ?>
+                            <span class="font-mono text-xs text-slate-500">× <?= (int)$addonItem['qty'] ?></span>
+                          <?php endif; ?>
+                        </span>
+                        <?php if (!empty($addonItem['meta'])): ?>
+                          <span class="block text-xs text-slate-500"><?= htmlspecialchars($addonItem['meta']) ?></span>
+                        <?php endif; ?>
+                      </div>
+                      <strong class="font-mono text-slate-900 shrink-0">£<?= number_format((float)$addonItem['total_price'], 2) ?></strong>
+                    </div>
+                  <?php endforeach; ?>
+                <?php elseif ($pricing['addonsTotal'] > 0): ?>
                   <div class="flex items-center justify-between text-slate-700">
                     <span>Add-ons / Meet &amp; Greet</span>
                     <strong class="font-mono text-slate-900">£<?= number_format($pricing['addonsTotal'], 2) ?></strong>
@@ -1164,6 +1301,21 @@ $sortOptions = [
           step3Form.submit();
         }, 2500);
       });
+    }
+
+    // Meet & Greet required sign name toggle (Step 2)
+    const meetGreetCheckbox = document.getElementById('meetGreetCheckbox');
+    const meetGreetNameWrap = document.getElementById('meetGreetNameWrap');
+    const meetGreetNameInput = document.getElementById('meetGreetNameInput');
+    if (meetGreetCheckbox && meetGreetNameWrap && meetGreetNameInput) {
+      const syncMeetGreetField = function () {
+        const active = meetGreetCheckbox.checked;
+        meetGreetNameWrap.classList.toggle('hidden', !active);
+        meetGreetNameInput.required = active;
+        meetGreetNameInput.disabled = !active;
+      };
+      syncMeetGreetField();
+      meetGreetCheckbox.addEventListener('change', syncMeetGreetField);
     }
   </script>
 </body>

@@ -353,3 +353,46 @@ $vehicles = [
         'tags' => ['vip', 'range rover', 'suv', 'luxury', 'first class'],
     ],
 ];
+
+$defaultVehicleRatings = [
+    'polestar-2'                => 4.96,
+    'mercedes-s-class'          => 4.98,
+    'bmw-7-series'              => 4.95,
+    'range-rover-autobiography' => 4.94,
+    'tesla-model-y'             => 4.92,
+    'bmw-i5-edrive'             => 4.91,
+    'lexus-es-300h'             => 4.90,
+    'mercedes-e-class'          => 4.89,
+    'mercedes-v-class'          => 4.88,
+    'tesla-model-3'             => 4.87,
+    'audi-a6-avant'             => 4.86,
+    'bmw-5-series'              => 4.85,
+    'volvo-v90'                 => 4.85,
+    'mercedes-eqv'              => 4.84,
+    'kia-ev6'                   => 4.83,
+    'vw-multivan'               => 4.82,
+    'mercedes-c-estate'         => 4.81,
+    'hyundai-staria'            => 4.79,
+    'toyota-camry'              => 4.78,
+    'skoda-superb'              => 4.77,
+    'bmw-3-touring'             => 4.76,
+    'audi-a4-sline'             => 4.75,
+    'vw-passat-estate'          => 4.74,
+    'ford-tourneo'              => 4.72,
+];
+foreach ($vehicles as &$vItem) {
+    $vId = $vItem['id'] ?? '';
+    $vItem['rating'] = $defaultVehicleRatings[$vId] ?? 4.80;
+    if (empty($vItem['brand'])) {
+        $vName = $vItem['name'] ?? '';
+        if (stripos($vName, 'Range Rover') === 0) {
+            $vItem['brand'] = 'Range Rover';
+        } elseif (stripos($vName, 'Mercedes-Benz') === 0 || stripos($vName, 'Mercedes') === 0) {
+            $vItem['brand'] = 'Mercedes-Benz';
+        } else {
+            $parts = preg_split('/\s+/', trim($vName));
+            $vItem['brand'] = $parts[0] ?? 'Other';
+        }
+    }
+}
+unset($vItem);

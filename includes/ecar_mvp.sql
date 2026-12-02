@@ -46,6 +46,7 @@ CREATE TABLE `bookings` (
   `driver_vehicle` varchar(255) NOT NULL DEFAULT '',
   `payment_method` varchar(100) NOT NULL DEFAULT '',
   `total_payable` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `addons_json` text DEFAULT NULL,
   `status` varchar(32) NOT NULL DEFAULT 'CONFIRMED',
   `status_label` varchar(255) NOT NULL DEFAULT '',
   `locked_until` datetime DEFAULT NULL,

@@ -112,6 +112,9 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
                 <?= htmlspecialchars($car['classBadge']) ?>
               </span>
             <?php endif; ?>
+            <span class="px-3 py-1 rounded-full bg-amber-50/95 text-amber-900 border border-amber-200 text-[11px] font-mono font-bold shadow-xs">
+              ★ <?= number_format((float)($car['rating'] ?? 4.80), 2) ?>
+            </span>
           </div>
         </div>
 
