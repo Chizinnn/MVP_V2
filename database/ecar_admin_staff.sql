@@ -16,7 +16,7 @@
 -- (non-MVP) tables, columns and demo rows added by older versions of this
 -- file, so an already-imported database is brought back to the MVP scope.
 --
--- Demo staff logins (password for all: password123)
+-- Demo staff logins (password for all: Password123@)
 --   admin@ecar.co.uk      System Admin   -> Staff Management + Call Centre Desk
 --   staff@ecar.co.uk      Call Centre    -> Call Centre Desk
 --   manager@ecar.co.uk    Manager     (staff record only, no login)
@@ -109,9 +109,9 @@ CREATE TABLE IF NOT EXISTS `customer_access_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 4. Staff accounts (bcrypt of "password123")
+-- 4. Staff accounts (bcrypt of "Password123@")
 -- ---------------------------------------------------------------------
-SET @demo_hash = '$2y$10$gs4/OQTXbBnGaDmEtbyFcezKxQn3XU5YkR21JN6.sNetl3hmc7aZy';
+SET @demo_hash = '$2y$10$7miSiOXUW4otffbL2rmRBOR3SP6i83MtXhFlnh8d2cMDgrnMpDpHy';
 
 INSERT IGNORE INTO `users`
   (`full_name`, `email`, `phone`, `address`, `dob`, `role`, `staff_role`, `account_status`, `password_hash`, `is_active`)

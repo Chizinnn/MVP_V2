@@ -22,7 +22,7 @@
       <li>Choose <code class="font-mono text-emerald-300">database/ecar_admin_staff.sql</code> and click <strong>Import</strong></li>
     </ol>
     <pre class="rounded-xl bg-black/40 border border-white/10 p-4 text-xs font-mono text-emerald-200 overflow-x-auto">mysql -u root ecar_mvp &lt; database/ecar_admin_staff.sql</pre>
-    <p class="text-xs text-slate-400">The import is additive and safe to run again — existing customers and bookings are kept. Demo admin: <strong>admin@ecar.co.uk / password123</strong>.</p>
+    <p class="text-xs text-slate-400">The import is additive and safe to run again — existing customers and bookings are kept. Demo admin: <strong>admin@ecar.co.uk / Password123@</strong>.</p>
     <div class="flex gap-2">
       <a href="admin.php" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold">I've imported it — reload</a>
       <a href="login.php?action=logout&amp;redirect=hero-ev.php" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold">Sign out</a>

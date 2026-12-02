@@ -166,7 +166,7 @@ function getDbConnection()
         }
     }
 
-    // Tự động tạo tài khoản Demo (demo@ecar.co.uk / password123) và Staff (staff@ecar.co.uk / password123) nếu chưa có trong MySQL
+    // Tự động tạo tài khoản Demo (demo@ecar.co.uk / Password123@) và Staff (staff@ecar.co.uk / Password123@) nếu chưa có trong MySQL
     $demoAccounts = [
         [
             'Oliver Bennett',
@@ -218,7 +218,7 @@ function getDbConnection()
                 $acc[5],
                 $acc[6],
                 $acc[7],
-                password_hash('password123', PASSWORD_DEFAULT),
+                password_hash('Password123@', PASSWORD_DEFAULT),
             ]);
         } elseif (($existingAcc['role'] ?? 'customer') !== $acc[7]) {
             $syncRoleStmt->execute([$acc[7], $existingAcc['id']]);
