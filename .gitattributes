@@ -3,4 +3,3 @@
 
 # Force GitHub to count .php templates as PHP (not Hack)
 *.php linguist-language=PHP
-*.php linguist-language=PHP
