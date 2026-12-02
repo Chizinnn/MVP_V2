@@ -379,23 +379,38 @@ try {
             if ($emailValue === '' || !filter_var($emailValue, FILTER_VALIDATE_EMAIL)) {
                 $error = 'Please enter your registered email address.';
             } else {
-                $stmt = $pdo->prepare('SELECT id, email FROM users WHERE email = ? LIMIT 1');
+                $stmt = $pdo->prepare('SELECT id, full_name, email, reset_token, reset_expires_at FROM users WHERE email = ? LIMIT 1');
                 $stmt->execute([$emailValue]);
                 $user = $stmt->fetch();
 
                 if ($user) {
-                    $resetToken = bin2hex(random_bytes(16));
+                    // Nếu link cũ còn hạn thì dùng lại token (mọi email reset đã gửi đều còn dùng được),
+                    // nhưng gia hạn thêm 60 phút kể từ lần yêu cầu mới nhất
+                    $existingToken = (string)($user['reset_token'] ?? '');
+                    $existingExpiry = (string)($user['reset_expires_at'] ?? '');
+                    $tokenStillValid = $existingToken !== '' && $existingExpiry !== '' && strtotime($existingExpiry) >= time();
+                    $resetToken = $tokenStillValid ? $existingToken : bin2hex(random_bytes(16));
                     $expiresAt = date('Y-m-d H:i:s', time() + 3600);
                     $pdo->prepare('UPDATE users SET reset_token = ?, reset_expires_at = ? WHERE id = ?')
                         ->execute([$resetToken, $expiresAt, $user['id']]);
 
-                    $demoEmailNotice = [
-                        'title' => 'Password Reset Email',
-                        'to' => $user['email'],
-                        'link' => buildAuthActionUrl('reset', $resetToken, $redirect),
-                        'linkLabel' => 'Reset Password Now →',
-                    ];
-                    $success = 'A password reset link has been sent to your email.';
+                    $resetLink = buildAuthActionUrl('reset', $resetToken, $redirect);
+                    if (!isMailEnabled()) {
+                        $demoEmailNotice = [
+                            'title' => 'Password Reset Email',
+                            'to' => $user['email'],
+                            'link' => $resetLink,
+                            'linkLabel' => 'Reset Password Now →',
+                        ];
+                        $success = 'A password reset link has been sent to your email.';
+                    } else {
+                        $sendResult = sendPasswordResetEmail($user['email'], (string)($user['full_name'] ?? ''), buildAbsoluteAppUrl($resetLink), 60);
+                        if ($sendResult['ok']) {
+                            $success = 'A password reset link has been sent to ' . $user['email'] . '. It may take up to a minute to arrive. Please check your inbox (and Spam folder). The link expires in 60 minutes.';
+                        } else {
+                            $error = 'We could not send the password reset email right now. Please try again in a moment.';
+                        }
+                    }
                 } else {
                     $error = 'Account does not exist.';
                 }

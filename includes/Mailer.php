@@ -109,3 +109,32 @@ HTML;
 
     return sendAppEmail($toEmail, $fullName, 'Activate your ECAR London account', $html, $text);
 }
+
+/**
+ * Email đặt lại mật khẩu (US-04 AC2/AC3). Link hết hạn sau $validMinutes phút và chỉ dùng được một lần.
+ */
+function sendPasswordResetEmail(string $toEmail, string $fullName, string $resetUrl, int $validMinutes = 60): array
+{
+    $name = htmlspecialchars($fullName !== '' ? $fullName : 'there');
+    $url  = htmlspecialchars($resetUrl);
+
+    $html = <<<HTML
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a">
+  <h2 style="margin:0 0 16px">Reset your ECAR London password</h2>
+  <p>Hi {$name},</p>
+  <p>We received a request to reset the password for your account. Click the button below to choose a new password.</p>
+  <p style="margin:28px 0">
+    <a href="{$url}" style="background:#0f172a;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">Reset my password</a>
+  </p>
+  <p style="font-size:13px;color:#475569">If the button does not work, copy this link into your browser:<br><a href="{$url}" style="color:#166534;word-break:break-all">{$url}</a></p>
+  <p style="font-size:13px;color:#475569">This link expires in {$validMinutes} minutes and can only be used once. If you did not request a password reset, you can ignore this email and your password will stay the same.</p>
+  <p style="margin-top:24px">ECAR London</p>
+</div>
+HTML;
+
+    $text = "Hi " . ($fullName !== '' ? $fullName : 'there') . ",\n\n"
+        . "Reset your ECAR London password by opening this link:\n{$resetUrl}\n\n"
+        . "This link expires in {$validMinutes} minutes and can only be used once. If you did not request a password reset, ignore this email.\n";
+
+    return sendAppEmail($toEmail, $fullName, 'Reset your ECAR London password', $html, $text);
+}
