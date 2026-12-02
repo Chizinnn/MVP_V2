@@ -600,6 +600,101 @@ function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extra
     ];
 }
 
+// Nhận diện hãng thẻ từ dãy số (US-17a AC2: chỉ chấp nhận VISA, Mastercard, American Express)
+function detectCardBrand($digits)
+{
+    $digits = preg_replace('/\D/', '', (string)$digits);
+    if (preg_match('/^3[47]/', $digits)) {
+        return 'amex';
+    }
+    if (preg_match('/^5[1-5]/', $digits)) {
+        return 'mastercard';
+    }
+    if (preg_match('/^2(\d{3})/', $digits, $m) && (int)$m[1] >= 221 && (int)$m[1] <= 720) {
+        return 'mastercard';
+    }
+    if (preg_match('/^4/', $digits)) {
+        return 'visa';
+    }
+    return '';
+}
+
+// Thuật toán Luhn để kiểm tra số thẻ hợp lệ
+function passesLuhnCheck($digits)
+{
+    $digits = preg_replace('/\D/', '', (string)$digits);
+    if ($digits === '') {
+        return false;
+    }
+    $sum = 0;
+    $double = false;
+    for ($i = strlen($digits) - 1; $i >= 0; $i--) {
+        $n = (int)$digits[$i];
+        if ($double) {
+            $n *= 2;
+            if ($n > 9) {
+                $n -= 9;
+            }
+        }
+        $sum += $n;
+        $double = !$double;
+    }
+    return $sum % 10 === 0;
+}
+
+// Thẻ test luôn bị ngân hàng từ chối, dùng để demo luồng Payment Failed + Hold 10 phút (US-17a AC2)
+const DEMO_DECLINED_CARD = '4000000000000002';
+
+// Kiểm tra số thẻ, ngày hết hạn (MM/YY) và CVV trước khi thanh toán (US-17a AC2)
+// Trả về ['valid', 'errors' => [field => message], 'brand', 'brandLabel', 'last4', 'testDecline']
+function validateCardPayment($cardNumber, $expiry, $cvv, $nowTs = null)
+{
+    $nowTs = $nowTs ?? time();
+    $digits = preg_replace('/[\s-]+/', '', trim((string)$cardNumber));
+    $expiry = trim((string)$expiry);
+    $cvv = trim((string)$cvv);
+    $errors = [];
+
+    $brand = ctype_digit($digits) ? detectCardBrand($digits) : '';
+    $lengths = ['visa' => [13, 16, 19], 'mastercard' => [16], 'amex' => [15]];
+
+    if ($digits === '') {
+        $errors['card_number'] = 'Please enter your card number.';
+    } elseif (!ctype_digit($digits)) {
+        $errors['card_number'] = 'Card number can only contain digits.';
+    } elseif ($brand === '') {
+        $errors['card_number'] = 'We only accept VISA, Mastercard and American Express.';
+    } elseif (!in_array(strlen($digits), $lengths[$brand], true) || !passesLuhnCheck($digits)) {
+        $errors['card_number'] = 'Card number is not valid.';
+    }
+
+    if (!preg_match('/^(\d{2})\s*\/\s*(\d{2}|\d{4})$/', $expiry, $m) || (int)$m[1] < 1 || (int)$m[1] > 12) {
+        $errors['card_expiry'] = 'Enter the expiry date as MM/YY.';
+    } else {
+        $year = strlen($m[2]) === 2 ? 2000 + (int)$m[2] : (int)$m[2];
+        // Thẻ còn hiệu lực đến hết ngày cuối cùng của tháng hết hạn
+        $endOfMonth = mktime(23, 59, 59, (int)$m[1] + 1, 0, $year);
+        if ($endOfMonth < $nowTs) {
+            $errors['card_expiry'] = 'This card has expired.';
+        }
+    }
+
+    $cvvLength = $brand === 'amex' ? 4 : 3;
+    if (!preg_match('/^\d{' . $cvvLength . '}$/', $cvv)) {
+        $errors['card_cvv'] = 'CVV must be ' . $cvvLength . ' digits' . ($brand === 'amex' ? ' for American Express.' : '.');
+    }
+
+    $labels = ['visa' => 'VISA', 'mastercard' => 'Mastercard', 'amex' => 'American Express'];
+    return [
+        'valid' => empty($errors),
+        'errors' => $errors,
+        'brand' => $brand,
+        'brandLabel' => $labels[$brand] ?? 'Card',
+        'last4' => strlen($digits) >= 4 ? substr($digits, -4) : '',
+        'testDecline' => $digits === DEMO_DECLINED_CARD,
+    ];
+}
+
 // Check password strength: at least 8 chars, 1 uppercase, 1 number, 1 special character (US-01a AC2 & US-04 AC4)
 function getPasswordValidationError($password)
 {

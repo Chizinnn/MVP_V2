@@ -31,12 +31,13 @@ $pdo = getDbConnection();
 $userId = (int)($_SESSION['user']['id'] ?? 0);
 $userEmail = trim($_SESSION['user']['email'] ?? '');
 
-// Handle Retry Payment Action (Complete a 10-minute locked booking)
+// Handle Retry Payment Action: đưa khách quay lại Step 3 để nhập thẻ / PayPal lại (US-17a, US-17b)
+// Không tự xác nhận đơn ở đây – chỉ booking.php mới chốt đơn sau khi thanh toán thành công.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retry_payment') {
     $retryRef = trim($_POST['booking_ref'] ?? '');
     $booking = findBookingByRef($pdo, $retryRef);
 
-    if (!$booking || ((int)$booking['user_id'] !== $userId && $booking['user_email'] !== $userEmail)) {
+    if (!$booking || (int)$booking['user_id'] !== $userId) {
         header('Location: activities.php?expired=1');
         exit;
     }
@@ -46,24 +47,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retry
         exit;
     }
 
-    $isChauffeur = stripos($booking['type'] ?? '', 'Chauffeur') !== false;
-    $statusLabel = $isChauffeur ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
-
-    if (completePendingBooking($pdo, $retryRef, (int)$booking['user_id'], $statusLabel)) {
-        $confirmedBooking = findBookingByRef($pdo, $retryRef);
-        $targetEmail = $confirmedBooking['user_email'] !== '' ? $confirmedBooking['user_email'] : $userEmail;
-        if ($confirmedBooking && $targetEmail !== '') {
-            $mailRes = sendBookingConfirmationEmail($confirmedBooking, $targetEmail, $_SESSION['user']['full_name'] ?? '');
-            $_SESSION['booking_email_status'][$retryRef] = [
-                'sent' => !empty($mailRes['ok']),
-                'error' => (string)($mailRes['error'] ?? ''),
-                'sent_at' => time(),
-            ];
-        }
-        header('Location: booking-confirmed.php?ref=' . urlencode($retryRef));
-    } else {
-        header('Location: activities.php?expired=1&ref=' . urlencode($retryRef));
+    // Ưu tiên URL Step 3 đã lưu lúc thanh toán lỗi (giữ nguyên dịch vụ, địa điểm, add-on khách đã chọn)
+    $resumeUrl = (string)($_SESSION['hold_resume_url'][$retryRef] ?? '');
+    if ($resumeUrl === '' || strpos($resumeUrl, 'booking.php?') !== 0) {
+        // Dự phòng (vd: phiên đăng nhập mới): dựng lại Step 3 từ dữ liệu đơn
+        $pickupTs = strtotime((string)$booking['pickup_at']);
+        $returnTs = strtotime((string)$booking['return_at']);
+        $isChauffeur = stripos($booking['type'] ?? '', 'Chauffeur') !== false;
+        $resumeUrl = 'booking.php?' . http_build_query([
+            'step' => 3,
+            'service' => $isChauffeur ? 'chauffeur' : 'self_drive',
+            'car_id' => $booking['car_id'],
+            'pickup' => $booking['pickup'],
+            'return_location' => $booking['dropoff'],
+            'pickup_date' => $pickupTs ? date('Y-m-d', $pickupTs) : '',
+            'pickup_time' => $pickupTs ? date('H:i', $pickupTs) : '',
+            'return_date' => $returnTs ? date('Y-m-d', $returnTs) : '',
+            'return_time' => $returnTs ? date('H:i', $returnTs) : '',
+            'payment_failed' => 'declined',
+            'hold_ref' => $retryRef,
+        ]);
     }
+
+    header('Location: ' . $resumeUrl);
     exit;
 }
 

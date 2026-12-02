@@ -104,7 +104,7 @@ foreach ($bookings ?? [] as $b) {
           Booking Cancelled
         </span>
         <span class="font-semibold text-slate-100">
-          Reservation has been cancelled successfully (US-13).
+          Reservation has been cancelled successfully.
         </span>
       </div>
     </div>

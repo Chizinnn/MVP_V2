@@ -194,24 +194,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
 
     $serviceLabel = getServiceLabel($service, $chauffeurType);
     $bookingType = ($service === 'chauffeur') ? 'Executive Chauffeur Drive' : 'Self-Drive Car Rental';
+    // $paymentOutcome: 'success' | 'fail' (thẻ bị từ chối) | 'cancel' (khách hủy ở cửa sổ PayPal)
+    $cardCheck = null;
     if ($isCallCentreMode) {
         // US-12b AC4: phương thức thanh toán của đơn Call Centre luôn là Pay at Pickup (staff không chọn)
         $paymentMethodKey = 'pay_at_pickup';
         $paymentMethod = 'Pay at Pickup';
         $paymentOutcome = 'success';
     } else {
-        $cardDigits = preg_replace('/\D/', '', (string)($activeBookingUser['card_number'] ?? ''));
-        $cardLast4 = strlen($cardDigits) >= 4 ? substr($cardDigits, -4) : ($cardDigits !== '' ? $cardDigits : '4242');
-        $paymentMethodKey = ($_POST['payment_method'] ?? 'visa') === 'paypal' ? 'paypal' : 'visa';
-        $paymentMethod = $paymentMethodKey === 'paypal' ? 'PayPal •••• 9012' : ('VISA •••• ' . $cardLast4);
-        $paymentOutcome = ($_POST['payment_outcome'] ?? 'success') === 'fail' ? 'fail' : 'success';
+        $paymentMethodKey = ($_POST['payment_method'] ?? 'card') === 'paypal' ? 'paypal' : 'card';
+        $rawOutcome = (string)($_POST['payment_outcome'] ?? 'success');
 
-        // Tài khoản demo thanh toán lỗi (fail@ecar.co.uk): tự động từ chối thẻ VISA để test luồng Hold 10 phút,
-        // và cho phép chuyển sang PayPal để thanh toán lại thành công.
-        if (strtolower($userEmail) === 'fail@ecar.co.uk' && $paymentMethodKey === 'visa') {
-            $paymentOutcome = 'fail';
+        if ($paymentMethodKey === 'paypal') {
+            $paymentMethod = 'PayPal (' . $userEmail . ')';
+            // US-17b AC3: chỉ trừ tiền khi khách đã bấm "Approve" trong cửa sổ PayPal; bấm Cancel -> không trừ tiền
+            if ($rawOutcome === 'cancel' || ($_POST['paypal_authorised'] ?? '') !== '1') {
+                $paymentOutcome = 'cancel';
+            } else {
+                $paymentOutcome = $rawOutcome === 'fail' ? 'fail' : 'success';
+            }
+        } else {
+            // US-17a AC2: kiểm tra số thẻ (VISA / Mastercard / Amex), ngày hết hạn và CVV trước khi thanh toán
+            $cardCheck = validateCardPayment($_POST['card_number'] ?? '', $_POST['card_expiry'] ?? '', $_POST['card_cvv'] ?? '');
+            $paymentMethod = $cardCheck['brandLabel'] . ' •••• ' . $cardCheck['last4'];
+            $paymentOutcome = $rawOutcome === 'fail' ? 'fail' : 'success';
+
+            // Thẻ test 4000 0000 0000 0002 và tài khoản demo fail@ecar.co.uk luôn bị từ chối
+            // để test luồng Hold 10 phút; khách có thể chuyển sang PayPal để thanh toán lại.
+            if ($cardCheck['testDecline'] || strtolower($userEmail) === 'fail@ecar.co.uk') {
+                $paymentOutcome = 'fail';
+            }
         }
     }
+    $failReason = $paymentOutcome === 'cancel' ? 'cancelled' : 'declined';
 
     $targetCarId = $selectedVehicle['id'];
     $pickupAtStr = $schedule['valid'] ? $schedule['pickupStr'] : ($pickupDate . ' ' . $pickupTime);
@@ -219,7 +234,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $holdRef = trim($_POST['hold_ref'] ?? '');
 
     // Helper: dựng URL quay lại Step 3 khi thanh toán lỗi để hiện giao diện Payment Failed
-    $buildStep3FailUrl = function ($refCode) use (
+    // $refCode rỗng = chưa có đơn giữ xe (vd: nhập sai thông tin thẻ ngay lần đầu) -> quay lại Step 3 bình thường
+    $buildStep3FailUrl = function ($refCode, $reason = 'declined') use (
         $service, $chauffeurType, $targetCarId, $pickup, $returnLocation,
         $pickupDate, $pickupTime, $returnDate, $returnTime,
         $childSeatQty, $extraDriver, $extraOptions, $meetGreetName
@@ -240,9 +256,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
             'gate' => trim($_POST['gate'] ?? ''),
             'hotel_name' => trim($_POST['hotel_name'] ?? ''),
             'trip_type' => trim($_POST['trip_type'] ?? 'one_way'),
-            'payment_failed' => 1,
-            'hold_ref' => $refCode,
         ];
+        if ($refCode !== '') {
+            $params['payment_failed'] = $reason;
+            $params['hold_ref'] = $refCode;
+        }
         if ($childSeatQty > 0) $params['addon_child_seat'] = $childSeatQty;
         if ($extraDriver) $params['addon_extra_driver'] = 1;
         if (!empty($extraOptions['meet_greet'])) {
@@ -252,6 +270,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         return 'booking.php?' . http_build_query($params);
     };
 
+    // Thông tin thẻ không hợp lệ -> chưa gửi đi thanh toán, quay lại Step 3 báo lỗi từng ô (US-17a AC2).
+    // Không tạo đơn mới; nếu đang có đơn giữ xe thì giữ nguyên.
+    if ($cardCheck !== null && !$cardCheck['valid']) {
+        $_SESSION['payment_form_error'] = [
+            'errors' => $cardCheck['errors'],
+            'card_number' => trim((string)($_POST['card_number'] ?? '')),
+            'card_expiry' => trim((string)($_POST['card_expiry'] ?? '')),
+        ];
+        header('Location: ' . $buildStep3FailUrl($holdRef));
+        exit;
+    }
+
     // Trường hợp A: Khách đang thử thanh toán lại từ màn hình Payment Failed (đã có hold_ref)
     if ($holdRef !== '') {
         $existingHold = findBookingByRef($pdo, $holdRef);
@@ -260,14 +290,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
             exit;
         }
 
-        if ($paymentOutcome === 'fail') {
-            // Vẫn lỗi -> giữ nguyên mốc khóa 10 phút cũ và báo lại ở Step 3
-            header('Location: ' . $buildStep3FailUrl($holdRef));
+        if ($paymentOutcome !== 'success') {
+            // Vẫn lỗi / khách hủy PayPal -> giữ nguyên mốc khóa 10 phút cũ và báo lại ở Step 3
+            $failUrl = $buildStep3FailUrl($holdRef, $failReason);
+            $_SESSION['hold_resume_url'][$holdRef] = $failUrl;
+            header('Location: ' . $failUrl);
             exit;
         }
 
         $statusLabel = ($service === 'chauffeur') ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
         if (completePendingBooking($pdo, $holdRef, $userId, $statusLabel, $paymentMethod)) {
+            unset($_SESSION['hold_resume_url'][$holdRef]);
             $confirmedBooking = findBookingByRef($pdo, $holdRef);
             if ($confirmedBooking && $userEmail !== '') {
                 $mailRes = sendBookingConfirmationEmail($confirmedBooking, $userEmail, $driverFullName);
@@ -308,10 +341,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     }
 
     // Bước 2: Xác định trạng thái đơn dựa theo kết quả thanh toán
-    if ($paymentOutcome === 'fail') {
-        // Thanh toán gặp sự cố -> khóa xe 10 phút (600 giây) để user thanh toán lại
+    if ($paymentOutcome !== 'success') {
+        // Thẻ bị từ chối hoặc khách hủy PayPal (không trừ tiền) -> khóa xe 10 phút (600 giây) để user thanh toán lại (US-11a AC5)
         $status = 'PENDING_PAYMENT';
-        $statusLabel = 'Payment Pending (10m Hold)';
+        $statusLabel = $paymentOutcome === 'cancel' ? 'Payment Pending (PayPal Cancelled · 10m Hold)' : 'Payment Pending (10m Hold)';
         $lockedUntil = date('Y-m-d H:i:s', time() + 600);
     } else {
         // Thanh toán thành công -> chốt đơn luôn
@@ -370,8 +403,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     }
 
     // Bước 4: Nếu lỗi -> ở lại Step 3 hiện giao diện Payment Failed; nếu thành công -> gửi email xác nhận & sang trang Booking Confirmed (US-18a, US-19)
-    if ($paymentOutcome === 'fail') {
-        header('Location: ' . $buildStep3FailUrl($ref));
+    if ($paymentOutcome !== 'success') {
+        // Lưu lại URL Step 3 của đơn giữ xe để nút "Complete Payment" ở My Bookings đưa khách về đúng chỗ thanh toán lại
+        $failUrl = $buildStep3FailUrl($ref, $failReason);
+        $_SESSION['hold_resume_url'][$ref] = $failUrl;
+        header('Location: ' . $failUrl);
     } else {
         $confirmedBooking = findBookingByRef($pdo, $ref);
         if ($confirmedBooking && $userEmail !== '') {
@@ -503,6 +539,11 @@ if ($schedule['valid']) {
 $carId = trim($_GET['car_id'] ?? '');
 $holdRef = trim($_GET['hold_ref'] ?? '');
 $paymentFailed = !empty($_GET['payment_failed']);
+// 'declined' = thẻ bị từ chối, 'cancelled' = khách hủy ở cửa sổ PayPal (không bị trừ tiền)
+$paymentFailReason = ($_GET['payment_failed'] ?? '') === 'cancelled' ? 'cancelled' : 'declined';
+// Lỗi nhập thẻ từ lần POST trước (chỉ hiện 1 lần)
+$paymentFormError = $_SESSION['payment_form_error'] ?? null;
+unset($_SESSION['payment_form_error']);
 $activeHoldBooking = null;
 if ($holdRef !== '' && !empty($_SESSION['user'])) {
     $foundHold = findBookingByRef($pdo, $holdRef);
@@ -600,9 +641,10 @@ if ($selectedVehicle) {
     $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeatQty, $extraDriver, $applyOnlineDiscount, $extraOptions);
 }
 
-$savedCardDigits = preg_replace('/\D/', '', (string)($activeBookingUser['card_number'] ?? ''));
-$savedCardLast4 = strlen($savedCardDigits) >= 4 ? substr($savedCardDigits, -4) : ($savedCardDigits !== '' ? $savedCardDigits : '4242');
-$savedCardExpiry = trim((string)($activeBookingUser['card_expiry'] ?? ''));
+// Điền sẵn số thẻ / ngày hết hạn đã lưu trong My Profile (CVV không bao giờ được lưu)
+$cardFormErrors = $paymentFormError['errors'] ?? [];
+$cardNumberValue = $paymentFormError['card_number'] ?? trim((string)($activeBookingUser['card_number'] ?? ''));
+$cardExpiryValue = $paymentFormError['card_expiry'] ?? trim((string)($activeBookingUser['card_expiry'] ?? ''));
 
 // Chuỗi URL dùng chung để giữ ngày giờ & loại dịch vụ khi chuyển bước
 $scheduleQueryParams = http_build_query([

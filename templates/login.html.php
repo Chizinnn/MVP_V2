@@ -290,7 +290,6 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
         <?php if ($mode === 'login'): ?>
           <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[11px] text-emerald-900 font-mono">
             <strong>Demo Account:</strong> demo@ecar.co.uk / Password123@<br>
-            <strong>Payment Fail Demo:</strong> fail@ecar.co.uk / Password123@ (VISA declined)<br>
             <strong>Staff:</strong> admin@ecar.co.uk · staff@ (Password123@)
           </div>
         <?php endif; ?>

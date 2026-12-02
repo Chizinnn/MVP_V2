@@ -803,14 +803,18 @@ $ratingFilterOptions = [
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="px-2.5 py-0.5 rounded bg-rose-600 text-white font-mono text-[11px] font-bold uppercase tracking-wider">
-                Payment Failed · Error 402
+                <?= ($paymentFailReason ?? 'declined') === 'cancelled' ? 'PayPal Payment Cancelled' : 'Payment Failed · Card Declined' ?>
               </span>
               <span class="font-mono text-xs font-bold text-rose-900">
                 Ref: <?= htmlspecialchars($activeHoldBooking['ref']) ?>
               </span>
             </div>
             <p class="text-sm font-semibold text-rose-950 leading-relaxed">
-              Card authorization was declined. Your booking stays in Pending Payment — switch payment method or retry before the 10-minute hold expires.
+              <?php if (($paymentFailReason ?? 'declined') === 'cancelled'): ?>
+                You cancelled the PayPal payment, so you have not been charged. Your booking stays in Pending Payment — try again or choose another payment method before the 10-minute hold expires.
+              <?php else: ?>
+                Your card was declined. Your booking stays in Pending Payment — retry or choose another payment method before the 10-minute hold expires.
+              <?php endif; ?>
             </p>
           </div>
           <div class="flex items-center gap-2 shrink-0 bg-amber-100 border border-amber-300 px-3.5 py-2 rounded-xl">
@@ -1025,32 +1029,70 @@ $ratingFilterOptions = [
                   </label>
                 </div>
               <?php else: ?>
-                <!-- Payment Method (VISA / PayPal - Last 4 digits) -->
+                <!-- Payment Method: Card (VISA / Mastercard / Amex - US-17a) or PayPal (US-17b) -->
+                <?php
+                  $defaultPayMethod = (($paymentFailReason ?? '') === 'cancelled' && !empty($paymentFailed)) ? 'paypal' : 'card';
+                  $cardFormErrors = $cardFormErrors ?? [];
+                  $cardInputClass = 'w-full h-11 px-3.5 rounded-xl border bg-white font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 ';
+                ?>
                 <div class="mt-6 pt-5 border-t border-black/10">
                   <p class="text-xs font-bold uppercase tracking-wider text-[#101513] mb-3 font-mono">Payment Method</p>
                   <div class="grid grid-cols-2 gap-3">
                     <label class="cursor-pointer select-none">
-                      <input type="radio" name="payment_method" value="visa" checked class="peer sr-only">
-                      <div class="p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition flex items-center justify-between">
-                        <div>
-                          <span class="block text-sm font-extrabold text-slate-900">VISA</span>
-                          <span class="block text-xs font-mono text-slate-600 mt-0.5">•••• 4242</span>
-                        </div>
-                        <span class="w-4 h-4 rounded-full border-2 border-slate-400 flex items-center justify-center"></span>
+                      <input type="radio" name="payment_method" value="card" <?= $defaultPayMethod === 'card' ? 'checked' : '' ?> class="peer sr-only js-pay-method">
+                      <div class="h-full p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition">
+                        <span class="block text-sm font-extrabold text-slate-900">Credit / Debit Card</span>
+                        <span class="block text-[10px] font-mono font-bold text-slate-600 mt-1 tracking-wide">VISA · MASTERCARD · AMEX</span>
                       </div>
                     </label>
 
                     <label class="cursor-pointer select-none">
-                      <input type="radio" name="payment_method" value="paypal" class="peer sr-only">
-                      <div class="p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition flex items-center justify-between">
-                        <div>
-                          <span class="block text-sm font-extrabold text-slate-900">PayPal</span>
-                          <span class="block text-xs font-mono text-slate-600 mt-0.5">•••• 9012</span>
-                        </div>
-                        <span class="w-4 h-4 rounded-full border-2 border-slate-400 flex items-center justify-center"></span>
+                      <input type="radio" name="payment_method" value="paypal" <?= $defaultPayMethod === 'paypal' ? 'checked' : '' ?> class="peer sr-only js-pay-method">
+                      <div class="h-full p-3.5 rounded-xl bg-[#f4f1ea] border-2 border-transparent peer-checked:border-emerald-700 peer-checked:bg-emerald-50/70 hover:border-black/20 transition">
+                        <span class="block text-sm font-extrabold text-slate-900">PayPal</span>
+                        <span class="block text-[10px] font-mono font-bold text-slate-600 mt-1 tracking-wide">PAY WITH YOUR PAYPAL ACCOUNT</span>
                       </div>
                     </label>
                   </div>
+
+                  <!-- Card details (US-17a AC2) -->
+                  <div id="cardFields" class="mt-4 space-y-3 <?= $defaultPayMethod === 'card' ? '' : 'hidden' ?>">
+                    <div>
+                      <div class="flex items-center justify-between mb-1">
+                        <label for="cardNumberInput" class="text-xs font-bold text-slate-700">Card Number *</label>
+                        <span id="cardBrandBadge" class="hidden px-2 py-0.5 rounded bg-slate-900 text-white font-mono text-[10px] font-bold uppercase"></span>
+                      </div>
+                      <input id="cardNumberInput" name="card_number" type="text" inputmode="numeric" autocomplete="cc-number" maxlength="23"
+                             placeholder="1234 5678 9012 3456" value="<?= htmlspecialchars($cardNumberValue ?? '') ?>"
+                             class="<?= $cardInputClass . (isset($cardFormErrors['card_number']) ? 'border-rose-500' : 'border-slate-300') ?>">
+                      <p class="js-card-error text-xs text-rose-700 mt-1 <?= isset($cardFormErrors['card_number']) ? '' : 'hidden' ?>" data-for="card_number"><?= htmlspecialchars($cardFormErrors['card_number'] ?? '') ?></p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label for="cardExpiryInput" class="block text-xs font-bold text-slate-700 mb-1">Expiry (MM/YY) *</label>
+                        <input id="cardExpiryInput" name="card_expiry" type="text" inputmode="numeric" autocomplete="cc-exp" maxlength="7"
+                               placeholder="MM/YY" value="<?= htmlspecialchars($cardExpiryValue ?? '') ?>"
+                               class="<?= $cardInputClass . (isset($cardFormErrors['card_expiry']) ? 'border-rose-500' : 'border-slate-300') ?>">
+                        <p class="js-card-error text-xs text-rose-700 mt-1 <?= isset($cardFormErrors['card_expiry']) ? '' : 'hidden' ?>" data-for="card_expiry"><?= htmlspecialchars($cardFormErrors['card_expiry'] ?? '') ?></p>
+                      </div>
+                      <div>
+                        <label for="cardCvvInput" class="block text-xs font-bold text-slate-700 mb-1">CVV *</label>
+                        <input id="cardCvvInput" name="card_cvv" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4"
+                               placeholder="123"
+                               class="<?= $cardInputClass . (isset($cardFormErrors['card_cvv']) ? 'border-rose-500' : 'border-slate-300') ?>">
+                        <p class="js-card-error text-xs text-rose-700 mt-1 <?= isset($cardFormErrors['card_cvv']) ? '' : 'hidden' ?>" data-for="card_cvv"><?= htmlspecialchars($cardFormErrors['card_cvv'] ?? '') ?></p>
+                      </div>
+                    </div>
+                    <p class="text-[11px] text-slate-500">
+                      Your card is verified with 3-D Secure. CVV is never stored.
+                      Demo: <span class="font-mono">4242 4242 4242 4242</span> succeeds, <span class="font-mono">4000 0000 0000 0002</span> is declined.
+                    </p>
+                  </div>
+
+                  <p id="paypalInfo" class="mt-4 text-xs text-slate-600 <?= $defaultPayMethod === 'paypal' ? '' : 'hidden' ?>">
+                    You will be asked to approve <strong class="font-mono">£<?= number_format($pricing['totalPayable'], 2) ?></strong> in PayPal. You are not charged if you cancel.
+                  </p>
+                  <input type="hidden" name="paypal_authorised" id="paypalAuthorisedInput" value="0">
                 </div>
               <?php endif; ?>
             </div>
@@ -1110,6 +1152,33 @@ $ratingFilterOptions = [
           <p class="text-xs text-slate-400">
             Please do not close or refresh this window while we confirm your booking.
           </p>
+        </div>
+      </div>
+
+      <!-- Simulated PayPal authorisation window (US-17b AC2/AC3) -->
+      <div id="paypalAuthModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="paypalAuthTitle">
+        <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl overflow-hidden">
+          <div class="bg-[#003087] px-6 py-4 flex items-center justify-between">
+            <span class="text-white text-xl font-extrabold italic tracking-tight">Pay<span class="text-[#009cde]">Pal</span></span>
+            <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-100">Sandbox</span>
+          </div>
+          <div class="p-6 space-y-4">
+            <h3 id="paypalAuthTitle" class="text-lg font-bold text-slate-900">Approve your payment</h3>
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-sm">
+              <div class="flex justify-between"><span class="text-slate-500">Pay to</span><strong class="text-slate-900">ECAR London</strong></div>
+              <div class="flex justify-between"><span class="text-slate-500">Account</span><strong class="text-slate-900 truncate ml-3"><?= htmlspecialchars($activeBookingUser['email'] ?? '') ?></strong></div>
+              <div class="flex justify-between border-t border-slate-200 pt-2"><span class="text-slate-500">Amount</span><strong class="font-mono text-lg text-slate-900">£<?= number_format($pricing['totalPayable'], 2) ?></strong></div>
+            </div>
+            <p class="text-xs text-slate-500">You will not be charged unless you approve this payment.</p>
+            <div class="flex flex-col gap-2">
+              <button type="button" id="paypalApproveBtn" class="h-11 rounded-full bg-[#ffc439] hover:bg-[#f2b62b] text-[#003087] font-extrabold text-sm cursor-pointer transition">
+                Approve &amp; Pay £<?= number_format($pricing['totalPayable'], 2) ?>
+              </button>
+              <button type="button" id="paypalCancelBtn" class="h-11 rounded-full border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-50 cursor-pointer transition">
+                Cancel and return to ECAR
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1255,6 +1324,129 @@ $ratingFilterOptions = [
     const processingMethodLabel = document.getElementById('processingMethodLabel');
     const outcomeInput = document.getElementById('step3PaymentOutcomeInput');
 
+    // ---- Card / PayPal checkout (US-17a AC2, US-17b AC3) ----
+    const cardFields = document.getElementById('cardFields');
+    const paypalInfo = document.getElementById('paypalInfo');
+    const cardNumberInput = document.getElementById('cardNumberInput');
+    const cardExpiryInput = document.getElementById('cardExpiryInput');
+    const cardCvvInput = document.getElementById('cardCvvInput');
+    const cardBrandBadge = document.getElementById('cardBrandBadge');
+    const paypalModal = document.getElementById('paypalAuthModal');
+    const paypalAuthorisedInput = document.getElementById('paypalAuthorisedInput');
+    const brandLabels = { visa: 'VISA', mastercard: 'Mastercard', amex: 'Amex' };
+
+    function currentPayMethod() {
+      const checked = step3Form ? step3Form.querySelector('input[name="payment_method"]:checked') : null;
+      return checked ? checked.value : 'card';
+    }
+
+    function syncPayMethod() {
+      if (!cardFields) return;
+      const isCard = currentPayMethod() === 'card';
+      cardFields.classList.toggle('hidden', !isCard);
+      if (paypalInfo) paypalInfo.classList.toggle('hidden', isCard);
+      // Không gửi thông tin thẻ khi khách chọn PayPal
+      [cardNumberInput, cardExpiryInput, cardCvvInput].forEach(function (el) {
+        if (el) el.disabled = !isCard;
+      });
+    }
+
+    function detectCardBrand(digits) {
+      if (/^3[47]/.test(digits)) return 'amex';
+      if (/^5[1-5]/.test(digits)) return 'mastercard';
+      const two = /^2(\d{3})/.exec(digits);
+      if (two && +two[1] >= 221 && +two[1] <= 720) return 'mastercard';
+      if (/^4/.test(digits)) return 'visa';
+      return '';
+    }
+
+    function passesLuhn(digits) {
+      let sum = 0;
+      let dbl = false;
+      for (let i = digits.length - 1; i >= 0; i--) {
+        let n = +digits[i];
+        if (dbl) { n *= 2; if (n > 9) n -= 9; }
+        sum += n;
+        dbl = !dbl;
+      }
+      return digits.length > 0 && sum % 10 === 0;
+    }
+
+    // Cùng quy tắc với validateCardPayment() ở server
+    function validateCardClient() {
+      const errors = {};
+      const digits = (cardNumberInput.value || '').replace(/[\s-]+/g, '');
+      const brand = /^\d+$/.test(digits) ? detectCardBrand(digits) : '';
+      const lengths = { visa: [13, 16, 19], mastercard: [16], amex: [15] };
+      if (digits === '') errors.card_number = 'Please enter your card number.';
+      else if (!/^\d+$/.test(digits)) errors.card_number = 'Card number can only contain digits.';
+      else if (!brand) errors.card_number = 'We only accept VISA, Mastercard and American Express.';
+      else if (lengths[brand].indexOf(digits.length) === -1 || !passesLuhn(digits)) errors.card_number = 'Card number is not valid.';
+
+      const exp = /^(\d{2})\s*\/\s*(\d{2}|\d{4})$/.exec((cardExpiryInput.value || '').trim());
+      if (!exp || +exp[1] < 1 || +exp[1] > 12) {
+        errors.card_expiry = 'Enter the expiry date as MM/YY.';
+      } else {
+        const year = exp[2].length === 2 ? 2000 + +exp[2] : +exp[2];
+        if (new Date(year, +exp[1], 0, 23, 59, 59) < new Date()) errors.card_expiry = 'This card has expired.';
+      }
+
+      const cvvLen = brand === 'amex' ? 4 : 3;
+      if (!new RegExp('^\\d{' + cvvLen + '}$').test((cardCvvInput.value || '').trim())) {
+        errors.card_cvv = 'CVV must be ' + cvvLen + ' digits' + (brand === 'amex' ? ' for American Express.' : '.');
+      }
+      return errors;
+    }
+
+    function showCardErrors(errors) {
+      document.querySelectorAll('.js-card-error').forEach(function (el) {
+        const field = el.dataset.for;
+        const input = step3Form.querySelector('[name="' + field + '"]');
+        const msg = errors[field] || '';
+        el.textContent = msg;
+        el.classList.toggle('hidden', msg === '');
+        if (input) {
+          input.classList.toggle('border-rose-500', msg !== '');
+          input.classList.toggle('border-slate-300', msg === '');
+        }
+      });
+    }
+
+    function updateBrandBadge() {
+      if (!cardBrandBadge || !cardNumberInput) return;
+      const brand = detectCardBrand(cardNumberInput.value.replace(/\D/g, ''));
+      cardBrandBadge.textContent = brandLabels[brand] || '';
+      cardBrandBadge.classList.toggle('hidden', !brand);
+      if (cardCvvInput) cardCvvInput.placeholder = brand === 'amex' ? '1234' : '123';
+    }
+
+    if (cardNumberInput) {
+      cardNumberInput.addEventListener('input', function () {
+        const digits = cardNumberInput.value.replace(/\D/g, '').slice(0, 19);
+        const groups = detectCardBrand(digits) === 'amex' ? [4, 6, 5] : [4, 4, 4, 4, 3];
+        const parts = [];
+        let pos = 0;
+        groups.forEach(function (len) {
+          if (pos < digits.length) { parts.push(digits.substr(pos, len)); pos += len; }
+        });
+        cardNumberInput.value = parts.join(' ');
+        updateBrandBadge();
+      });
+      updateBrandBadge();
+    }
+    if (cardExpiryInput) {
+      cardExpiryInput.addEventListener('input', function (e) {
+        const digits = cardExpiryInput.value.replace(/\D/g, '').slice(0, 4);
+        cardExpiryInput.value = (digits.length > 2 || (digits.length === 2 && e.inputType !== 'deleteContentBackward'))
+          ? digits.slice(0, 2) + '/' + digits.slice(2)
+          : digits;
+      });
+    }
+    document.querySelectorAll('.js-pay-method').forEach(function (radio) {
+      radio.addEventListener('change', syncPayMethod);
+    });
+    syncPayMethod();
+
     if (step3Form && processingOverlay) {
       let isSubmittingPayment = false;
       let clickedOutcome = 'success';
@@ -1265,28 +1457,26 @@ $ratingFilterOptions = [
         });
       });
 
-      step3Form.addEventListener('submit', function (e) {
-        if (isSubmittingPayment) {
-          e.preventDefault();
-          return;
-        }
-        e.preventDefault();
+      // Hiện màn hình Processing, khóa nút Pay để không thanh toán 2 lần (US-17a AC5/AC6, US-17b AC5)
+      function startProcessing(mode) {
         isSubmittingPayment = true;
-
         if (outcomeInput) {
-          outcomeInput.value = clickedOutcome;
+          outcomeInput.value = mode === 'paypal_cancel' ? 'cancel' : clickedOutcome;
         }
-
-        const selectedMethod = step3Form.querySelector('input[name="payment_method"]:checked');
-        const methodVal = selectedMethod ? selectedMethod.value : 'visa';
 
         if (processingTitle && processingMethodLabel) {
-          if (methodVal === 'paypal') {
-            processingTitle.textContent = 'Connecting to PayPal...';
-            processingMethodLabel.textContent = 'Authorising your PayPal payment and verifying vehicle availability.';
-          } else {
-            processingTitle.textContent = 'Processing VISA Check...';
+          if (mode === 'paypal_cancel') {
+            processingTitle.textContent = 'Returning from PayPal...';
+            processingMethodLabel.textContent = 'Payment cancelled — you have not been charged.';
+          } else if (mode === 'paypal') {
+            processingTitle.textContent = 'Confirming PayPal payment...';
+            processingMethodLabel.textContent = 'Capturing your approved PayPal payment and verifying vehicle availability.';
+          } else if (mode === 'card') {
+            processingTitle.textContent = 'Processing Card Payment...';
             processingMethodLabel.textContent = 'Verifying 3-D Secure card authorisation and vehicle availability.';
+          } else {
+            processingTitle.textContent = 'Confirming Booking...';
+            processingMethodLabel.textContent = 'Verifying vehicle availability.';
           }
         }
 
@@ -1299,8 +1489,44 @@ $ratingFilterOptions = [
 
         setTimeout(function () {
           step3Form.submit();
-        }, 2500);
+        }, mode === 'paypal_cancel' ? 1000 : 2500);
+      }
+
+      step3Form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (isSubmittingPayment) {
+          return;
+        }
+
+        const method = currentPayMethod();
+        if (method === 'card') {
+          const errors = validateCardClient();
+          showCardErrors(errors);
+          if (Object.keys(errors).length > 0) {
+            return;
+          }
+        } else if (method === 'paypal' && paypalModal) {
+          // US-17b AC3: khách phải tự xác nhận trong cửa sổ PayPal trước khi bị trừ tiền
+          paypalAuthorisedInput.value = '0';
+          paypalModal.classList.remove('hidden');
+          return;
+        }
+
+        startProcessing(method);
       });
+
+      if (paypalModal) {
+        document.getElementById('paypalApproveBtn').addEventListener('click', function () {
+          paypalAuthorisedInput.value = '1';
+          paypalModal.classList.add('hidden');
+          startProcessing('paypal');
+        });
+        document.getElementById('paypalCancelBtn').addEventListener('click', function () {
+          paypalAuthorisedInput.value = '0';
+          paypalModal.classList.add('hidden');
+          startProcessing('paypal_cancel');
+        });
+      }
     }
 
     // Meet & Greet required sign name toggle (Step 2)
