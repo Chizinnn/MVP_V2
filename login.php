@@ -111,6 +111,7 @@ if (!empty($_SESSION['user']) && $mode !== 'change_password') {
 }
 
 $error = '';
+$fieldErrors = [];
 $success = '';
 $demoEmailNotice = null;
 $pendingActivationEmail = '';
@@ -300,25 +301,31 @@ try {
             $dobNormalized = normalizeDobToIso($dobValue);
             $passwordError = getPasswordValidationError($password);
 
-            if ($fullNameValue === '' || $emailValue === '' || $password === '' || $confirmPassword === '' || $dobValue === '') {
-                $error = 'Please fill in all required fields.';
-            } elseif ($dobNormalized === '') {
-                $error = 'Please enter a valid Date of Birth in DD/MM/YYYY format (e.g. 15/08/2000).';
-            } elseif (!isAtLeast17($dobNormalized)) {
-                $error = 'You must be at least 17 years old to register.';
-            } elseif (!filter_var($emailValue, FILTER_VALIDATE_EMAIL)) {
-                $error = 'Please enter a valid email address.';
-            } elseif ($passwordError !== '') {
-                $error = $passwordError;
-            } elseif ($password !== $confirmPassword) {
-                $error = 'Passwords do not match.';
+            if ($fullNameValue === '') {
+                $fieldErrors['full_name'] = 'Please enter your full name.';
+            }
+            if ($dobValue === '' || $dobNormalized === '') {
+                $fieldErrors['dob'] = 'Please enter a valid Date of Birth in the past (DD/MM/YYYY).';
+            }
+            if ($emailValue === '' || !filter_var($emailValue, FILTER_VALIDATE_EMAIL)) {
+                $fieldErrors['email'] = 'Please enter a valid email address.';
             } else {
                 $checkStmt = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
                 $checkStmt->execute([$emailValue]);
-
                 if ($checkStmt->fetch()) {
-                    $error = 'Email already registered.';
-                } else {
+                    $fieldErrors['email'] = 'Email already registered.';
+                }
+            }
+            if ($password === '' || $passwordError !== '') {
+                $fieldErrors['password'] = $passwordError !== '' ? $passwordError : 'Invalid password.';
+            }
+            if ($confirmPassword === '' || $password !== $confirmPassword) {
+                $fieldErrors['confirm_password'] = 'Passwords do not match.';
+            }
+
+            if (!empty($fieldErrors)) {
+                $error = reset($fieldErrors);
+            } else {
                     $hash = password_hash($password, PASSWORD_DEFAULT);
                     $activationToken = bin2hex(random_bytes(16));
                     $insertStmt = $pdo->prepare(
@@ -337,7 +344,6 @@ try {
                     } else {
                         $success = 'Account created! Please open the activation link sent to your email before signing in.';
                     }
-                }
             }
         } elseif ($postAction === 'resend_activation') {
             $targetEmail = trim($_POST['email'] ?? '');
@@ -452,19 +458,43 @@ try {
                 $mode = 'login';
             }
         } elseif ($postAction === 'profile' && !empty($_SESSION['user'])) {
+            $profileEmailClean = trim((string)($_POST['email'] ?? ($_SESSION['user']['email'] ?? '')));
             $dobNormalized = normalizeDobToIso($dobValue);
             $addressClean = trim($addressValue);
             $cardNumberClean = preg_replace('/\s+/', ' ', trim($cardNumberValue));
             $cardExpiryClean = trim($cardExpiryValue);
 
-            if ($fullNameValue === '' || $phoneValue === '' || $addressClean === '' || $dobNormalized === '') {
-                $error = 'Please complete all required contact fields (Full Name, Phone Number, Address, Date of Birth).';
+            if ($fullNameValue === '') {
+                $fieldErrors['full_name'] = 'Please enter your full name.';
+            }
+            if ($profileEmailClean === '' || !filter_var($profileEmailClean, FILTER_VALIDATE_EMAIL)) {
+                $fieldErrors['email'] = 'Please enter a valid email address.';
+            } else {
+                $chk = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1');
+                $chk->execute([$profileEmailClean, (int)$_SESSION['user']['id']]);
+                if ($chk->fetch()) {
+                    $fieldErrors['email'] = 'This email is already used by another account.';
+                }
+            }
+            if ($phoneValue === '') {
+                $fieldErrors['phone'] = 'Please enter your phone number.';
+            }
+            if ($dobNormalized === '') {
+                $fieldErrors['dob'] = 'Please enter a valid Date of Birth in DD/MM/YYYY format.';
+            }
+            if ($addressClean === '') {
+                $fieldErrors['address'] = 'Please enter your address.';
+            }
+
+            if (!empty($fieldErrors)) {
+                $error = 'Please complete all required contact fields correctly.';
                 $mode = 'profile';
             } else {
-                $pdo->prepare('UPDATE users SET full_name = ?, phone = ?, address = ?, dob = ?, card_number = ?, card_expiry = ? WHERE id = ?')
-                    ->execute([$fullNameValue, $phoneValue, $addressClean, $dobNormalized, $cardNumberClean, $cardExpiryClean, $_SESSION['user']['id']]);
+                $pdo->prepare('UPDATE users SET full_name = ?, email = ?, phone = ?, address = ?, dob = ?, card_number = ?, card_expiry = ? WHERE id = ?')
+                    ->execute([$fullNameValue, $profileEmailClean, $phoneValue, $addressClean, $dobNormalized, $cardNumberClean, $cardExpiryClean, $_SESSION['user']['id']]);
 
                 $_SESSION['user']['full_name'] = $fullNameValue;
+                $_SESSION['user']['email'] = $profileEmailClean;
                 $_SESSION['user']['phone'] = $phoneValue;
                 $_SESSION['user']['address'] = $addressClean;
                 $_SESSION['user']['dob'] = $dobNormalized;

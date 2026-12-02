@@ -8,6 +8,9 @@ session_start();
 
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
+require_once __DIR__ . '/includes/Mailer.php';
+
+sendNoCacheHeaders();
 
 if (empty($_SESSION['user'])) {
     header('Location: login.php?redirect=' . urlencode('activities.php'));
@@ -47,6 +50,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retry
     $statusLabel = $isChauffeur ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
 
     if (completePendingBooking($pdo, $retryRef, (int)$booking['user_id'], $statusLabel)) {
+        $confirmedBooking = findBookingByRef($pdo, $retryRef);
+        $targetEmail = $confirmedBooking['user_email'] !== '' ? $confirmedBooking['user_email'] : $userEmail;
+        if ($confirmedBooking && $targetEmail !== '') {
+            $mailRes = sendBookingConfirmationEmail($confirmedBooking, $targetEmail, $_SESSION['user']['full_name'] ?? '');
+            $_SESSION['booking_email_status'][$retryRef] = [
+                'sent' => !empty($mailRes['ok']),
+                'error' => (string)($mailRes['error'] ?? ''),
+                'sent_at' => time(),
+            ];
+        }
         header('Location: booking-confirmed.php?ref=' . urlencode($retryRef));
     } else {
         header('Location: activities.php?expired=1&ref=' . urlencode($retryRef));

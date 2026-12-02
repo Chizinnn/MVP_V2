@@ -12,6 +12,8 @@ require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 require_once __DIR__ . '/includes/AdminFunction.php';
 
+sendNoCacheHeaders();
+
 if (empty($_SESSION['staff'])) {
     header('Location: login.php?redirect=' . urlencode('admin.php'));
     exit;

@@ -10,6 +10,11 @@ require_once __DIR__ . '/includes/vehicles.php';
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 require_once __DIR__ . '/includes/AdminFunction.php';
+require_once __DIR__ . '/includes/Mailer.php';
+
+if ((int)($_GET['step'] ?? 1) >= 2 || $_SERVER['REQUEST_METHOD'] === 'POST') {
+    sendNoCacheHeaders();
+}
 
 $pdo = getDbConnection();
 $dbVehicles = getVehiclesFromDb($pdo, 'all');
@@ -213,6 +218,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
 
         $statusLabel = ($service === 'chauffeur') ? 'Confirmed & Chauffeur Allocated' : 'Confirmed & Allocated';
         if (completePendingBooking($pdo, $holdRef, $userId, $statusLabel, $paymentMethod)) {
+            $confirmedBooking = findBookingByRef($pdo, $holdRef);
+            if ($confirmedBooking && $userEmail !== '') {
+                $mailRes = sendBookingConfirmationEmail($confirmedBooking, $userEmail, $driverFullName);
+                $_SESSION['booking_email_status'][$holdRef] = [
+                    'sent' => !empty($mailRes['ok']),
+                    'error' => (string)($mailRes['error'] ?? ''),
+                    'sent_at' => time(),
+                ];
+            }
             header('Location: booking-confirmed.php?ref=' . urlencode($holdRef));
         } else {
             header('Location: activities.php?expired=1&ref=' . urlencode($holdRef));
@@ -305,10 +319,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
             ->execute([(int)($_SESSION['staff']['id'] ?? 0), $ref]);
     }
 
-    // Bước 4: Nếu lỗi -> ở lại Step 3 hiện giao diện Payment Failed; nếu thành công -> sang trang Booking Confirmed & Hóa đơn (US-19)
+    // Bước 4: Nếu lỗi -> ở lại Step 3 hiện giao diện Payment Failed; nếu thành công -> gửi email xác nhận & sang trang Booking Confirmed (US-18a, US-19)
     if ($paymentOutcome === 'fail') {
         header('Location: ' . $buildStep3FailUrl($ref));
     } else {
+        $confirmedBooking = findBookingByRef($pdo, $ref);
+        if ($confirmedBooking && $userEmail !== '') {
+            $mailRes = sendBookingConfirmationEmail($confirmedBooking, $userEmail, $driverFullName);
+            $_SESSION['booking_email_status'][$ref] = [
+                'sent' => !empty($mailRes['ok']),
+                'error' => (string)($mailRes['error'] ?? ''),
+                'sent_at' => time(),
+            ];
+        }
         header('Location: booking-confirmed.php?ref=' . urlencode($ref));
     }
     exit;
