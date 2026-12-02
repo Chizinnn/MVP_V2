@@ -64,7 +64,7 @@ CREATE TABLE `bookings` (
 
 LOCK TABLES `bookings` WRITE;
 /*!40000 ALTER TABLE `bookings` DISABLE KEYS */;
-INSERT INTO `bookings` VALUES (20,'PHC-1FEE8',1,'demo@ecar.co.uk','bmw-5-series','Self-Drive Car Rental','Self-Drive Rental (BMW 5 Series M-Sport)','221B Baker Street, London','221B Baker Street, London','2026-11-26 13:00','2026-11-27 10:00','26/11/2026 13:00 â†’ 27/11/2026 10:00','21 Hours Rental (21h)','BMW 5 Series M-Sport','Oliver Bennett (DVLA Verified)','BMW 5 Series M-Sport (LD26 ECV)','PayPal â€¢â€¢â€¢â€¢ 9012',48.96,'CONFIRMED','Confirmed & Allocated',NULL,'2026-11-26 12:01:44');
+INSERT INTO `bookings` VALUES (20,'PHC-1FEE8',1,'demo@ecar.co.uk','bmw-5-series','Self-Drive Car Rental','Self-Drive Rental (BMW 5 Series M-Sport)','221B Baker Street, London','221B Baker Street, London','2026-11-26 13:00','2026-11-27 10:00','26/11/2026 13:00 → 27/11/2026 10:00','21 Hours Rental (21h)','BMW 5 Series M-Sport','Oliver Bennett (DVLA Verified)','BMW 5 Series M-Sport (LD26 ECV)','PayPal •••• 9012',48.96,NULL,'CONFIRMED','Confirmed & Allocated',NULL,'2026-11-26 12:01:44');
 /*!40000 ALTER TABLE `bookings` ENABLE KEYS */;
 UNLOCK TABLES;
 
