@@ -212,3 +212,41 @@ HTML;
 
     return sendAppEmail($toEmail, $toName, "ECAR Booking Confirmation ({$booking['ref']})", $html, $text);
 }
+
+/**
+ * Email gửi thông tin đăng nhập + mật khẩu mặc định cho khách do Call Centre tạo (US-24b AC5/AC6).
+ */
+function sendCallCentreWelcomeEmail(string $toEmail, string $fullName, string $defaultPassword, string $loginUrl): array
+{
+    $name  = htmlspecialchars($fullName !== '' ? $fullName : 'there');
+    $email = htmlspecialchars($toEmail);
+    $pwd   = htmlspecialchars($defaultPassword);
+    $url   = htmlspecialchars($loginUrl);
+
+    $html = <<<HTML
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a">
+  <h2 style="margin:0 0 16px">Your ECAR London account is ready</h2>
+  <p>Hi {$name},</p>
+  <p>Our Call Centre team has created an ECAR London account for you. You can use the details below to sign in to our website and manage your bookings.</p>
+  <table style="width:100%;border-collapse:collapse;font-size:14px;margin:18px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+    <tr><td style="padding:10px 14px;color:#475569">Login email</td><td style="padding:10px 14px;font-weight:bold">{$email}</td></tr>
+    <tr><td style="padding:10px 14px;color:#475569">Default password</td><td style="padding:10px 14px;font-weight:bold;font-family:monospace;font-size:15px">{$pwd}</td></tr>
+  </table>
+  <p style="margin:24px 0">
+    <a href="{$url}" style="background:#0f172a;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">Sign in to ECAR London</a>
+  </p>
+  <p style="font-size:13px;color:#475569"><strong>Important:</strong> when you sign in for the first time, you will be asked to change this default password to a new password (at least 8 characters, including 1 uppercase letter, 1 number and 1 special character).</p>
+  <p style="font-size:13px;color:#475569">If you did not contact ECAR London, please call our Call Centre.</p>
+  <p style="margin-top:24px">ECAR London</p>
+</div>
+HTML;
+
+    $text = "Hi " . ($fullName !== '' ? $fullName : 'there') . ",\n\n"
+        . "Our Call Centre team has created an ECAR London account for you.\n\n"
+        . "Login email: {$toEmail}\n"
+        . "Default password: {$defaultPassword}\n"
+        . "Sign in: {$loginUrl}\n\n"
+        . "When you sign in for the first time, you must change this default password.\n";
+
+    return sendAppEmail($toEmail, $fullName, 'Your ECAR London account is ready', $html, $text);
+}

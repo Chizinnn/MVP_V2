@@ -87,11 +87,26 @@
     <?php endif; ?>
 
     <!-- Simulated Email/SMS Dispatch Notice (US-24b) -->
-    <?php if (!empty($dispatchNotice)): ?>
+    <?php if (!empty($dispatchNotice) && ($dispatchNotice['delivery'] ?? 'demo') === 'sent'): ?>
+      <div class="rounded-2xl border border-emerald-300 bg-emerald-50 p-5 space-y-2 shadow-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded bg-emerald-700 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
+            Login Email Sent
+          </span>
+          <span class="text-xs font-bold text-emerald-950">
+            To: <?= htmlspecialchars($dispatchNotice['email'] ?? '') ?>
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-emerald-950">
+          The customer's account is <strong>Active</strong>. Their login email and default password have been sent by email.
+          They must change the default password at first sign-in.
+        </p>
+      </div>
+    <?php elseif (!empty($dispatchNotice)): ?>
       <div class="rounded-2xl border border-amber-300 bg-amber-50 p-5 space-y-2 shadow-xs">
         <div class="flex flex-wrap items-center gap-2">
           <span class="px-2.5 py-0.5 rounded bg-amber-700 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
-            Simulated Email / SMS Sent
+            <?= ($dispatchNotice['delivery'] ?? 'demo') === 'failed' ? 'Email Not Sent · Read Password To Caller' : 'Simulated Email / SMS Sent' ?>
           </span>
           <span class="text-xs font-bold text-amber-950">
             To: <?= htmlspecialchars($dispatchNotice['email'] ?? '') ?> · <?= htmlspecialchars($dispatchNotice['phone'] ?? '') ?>

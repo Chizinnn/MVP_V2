@@ -9,6 +9,7 @@ session_start();
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 require_once __DIR__ . '/includes/AdminFunction.php';
+require_once __DIR__ . '/includes/Mailer.php';
 
 sendNoCacheHeaders();
 
@@ -183,14 +184,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'card_expiry' => '',
                 'is_active' => 1,
             ];
+            // US-24b AC5: gửi email đăng nhập + mật khẩu mặc định cho khách (SMTP tắt -> giả lập trên màn hình)
+            if (isMailEnabled()) {
+                $mailRes = sendCallCentreWelcomeEmail(
+                    $newUser['email'],
+                    (string)($newUser['full_name'] ?? ''),
+                    $res['default_password'],
+                    buildAbsoluteAppUrl('login.php')
+                );
+                $deliveryMode = !empty($mailRes['ok']) ? 'sent' : 'failed';
+            } else {
+                $deliveryMode = 'demo';
+            }
+
             $_SESSION['call_centre_notice'] = [
                 'email' => $newUser['email'],
                 'phone' => $newUser['phone'],
-                'default_password' => $res['default_password'],
+                'delivery' => $deliveryMode,
+                // Chỉ hiện mật khẩu cho nhân viên khi chưa gửi được email (demo / lỗi) để đọc cho khách qua điện thoại
+                'default_password' => $deliveryMode === 'sent' ? '' : $res['default_password'],
             ];
             unset($_SESSION['call_centre_lookup']);
             $showQuickCreate = false;
-            $success = 'Active customer account created and default password dispatched via Email/SMS.';
+            if ($deliveryMode === 'sent') {
+                $success = 'Active customer account created. Login details and the default password have been emailed to ' . $newUser['email'] . '.';
+            } elseif ($deliveryMode === 'failed') {
+                $success = 'Active customer account created.';
+                $error = 'The login email could not be sent. Please read the default password to the caller over the phone.';
+            } else {
+                $success = 'Active customer account created and default password dispatched via Email/SMS.';
+            }
         }
     }
 }
