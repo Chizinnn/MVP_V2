@@ -1,76 +1,76 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <testsuites>
-  <testsuite name="C:\xampp\htdocs\MVP_V2\phpunit.xml" tests="60" assertions="86" errors="0" failures="0" skipped="0" time="0.008944">
-    <testsuite name="Unit" tests="60" assertions="86" errors="0" failures="0" skipped="0" time="0.008944">
-      <testsuite name="AccountValidationTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" tests="22" assertions="22" errors="0" failures="0" skipped="0" time="0.005300">
-        <testcase name="testTC01" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="27" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.003917"/>
-        <testcase name="testTC02" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="33" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000185"/>
-        <testcase name="testTC03" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="39" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000104"/>
-        <testcase name="testTC04" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="45" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000047"/>
-        <testcase name="testTC05" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="51" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000042"/>
+  <testsuite name="C:\xampp\htdocs\MVP_V2\phpunit.xml" tests="60" assertions="86" errors="0" failures="0" skipped="0" time="0.007299">
+    <testsuite name="Unit" tests="60" assertions="86" errors="0" failures="0" skipped="0" time="0.007299">
+      <testsuite name="AccountValidationTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" tests="22" assertions="22" errors="0" failures="0" skipped="0" time="0.003668">
+        <testcase name="testTC01" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="27" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.002452"/>
+        <testcase name="testTC02" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="33" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000119"/>
+        <testcase name="testTC03" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="39" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000044"/>
+        <testcase name="testTC04" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="45" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000039"/>
+        <testcase name="testTC05" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="51" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000038"/>
         <testcase name="testTC06" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="57" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000038"/>
-        <testcase name="testTC07" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="65" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000115"/>
-        <testcase name="testTC08" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="71" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000053"/>
+        <testcase name="testTC07" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="65" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000111"/>
+        <testcase name="testTC08" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="71" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000050"/>
         <testcase name="testTC09" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="77" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000035"/>
-        <testcase name="testTC10" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="83" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000048"/>
-        <testcase name="testTC11" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="90" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000035"/>
-        <testcase name="testTC12" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="98" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000241"/>
-        <testcase name="testTC13" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="104" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000132"/>
-        <testcase name="testTC14" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="110" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000033"/>
-        <testcase name="testTC15" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="116" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000031"/>
-        <testcase name="testTC16" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="124" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000030"/>
+        <testcase name="testTC10" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="83" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000046"/>
+        <testcase name="testTC11" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="90" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000032"/>
+        <testcase name="testTC12" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="98" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000210"/>
+        <testcase name="testTC13" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="104" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000123"/>
+        <testcase name="testTC14" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="110" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000037"/>
+        <testcase name="testTC15" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="116" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000033"/>
+        <testcase name="testTC16" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="124" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000033"/>
         <testcase name="testTC17" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="130" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000034"/>
-        <testcase name="testTC18" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="138" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000039"/>
-        <testcase name="testTC19" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="144" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000037"/>
-        <testcase name="testTC20" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="150" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000037"/>
-        <testcase name="testTC21" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="157" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000034"/>
-        <testcase name="testTC22" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="164" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000032"/>
+        <testcase name="testTC18" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="138" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000041"/>
+        <testcase name="testTC19" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="144" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000040"/>
+        <testcase name="testTC20" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="150" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000038"/>
+        <testcase name="testTC21" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="157" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000042"/>
+        <testcase name="testTC22" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AccountValidationTest.php" line="164" class="AccountValidationTest" classname="AccountValidationTest" assertions="1" time="0.000033"/>
       </testsuite>
-      <testsuite name="AvailabilityTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" tests="16" assertions="20" errors="0" failures="0" skipped="0" time="0.002423">
-        <testcase name="testTC32" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="55" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000168"/>
-        <testcase name="testTC33" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="62" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000045"/>
-        <testcase name="testTC34" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="69" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000046"/>
-        <testcase name="testTC35" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="75" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000040"/>
-        <testcase name="testTC36" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="81" class="AvailabilityTest" classname="AvailabilityTest" assertions="3" time="0.000049"/>
-        <testcase name="testTC37" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="98" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000396"/>
-        <testcase name="testTC38" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="105" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000112"/>
-        <testcase name="testTC39" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="112" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000073"/>
-        <testcase name="testTC40" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="119" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000063"/>
-        <testcase name="testTC41" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="126" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000060"/>
-        <testcase name="testTC42" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="135" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000067"/>
-        <testcase name="testTC43" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="144" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000062"/>
-        <testcase name="testTC44" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="153" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000060"/>
-        <testcase name="testTC45" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="160" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000060"/>
-        <testcase name="testTC46" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="171" class="AvailabilityTest" classname="AvailabilityTest" assertions="3" time="0.000818"/>
-        <testcase name="testTC47" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="184" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000303"/>
+      <testsuite name="AvailabilityTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" tests="16" assertions="20" errors="0" failures="0" skipped="0" time="0.001580">
+        <testcase name="testTC32" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="55" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000179"/>
+        <testcase name="testTC33" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="62" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000049"/>
+        <testcase name="testTC34" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="69" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000048"/>
+        <testcase name="testTC35" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="75" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000043"/>
+        <testcase name="testTC36" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="81" class="AvailabilityTest" classname="AvailabilityTest" assertions="3" time="0.000052"/>
+        <testcase name="testTC37" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="98" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000053"/>
+        <testcase name="testTC38" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="105" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000048"/>
+        <testcase name="testTC39" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="112" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000047"/>
+        <testcase name="testTC40" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="119" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000043"/>
+        <testcase name="testTC41" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="126" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000043"/>
+        <testcase name="testTC42" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="135" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000056"/>
+        <testcase name="testTC43" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="144" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000045"/>
+        <testcase name="testTC44" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="153" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000042"/>
+        <testcase name="testTC45" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="160" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000043"/>
+        <testcase name="testTC46" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="171" class="AvailabilityTest" classname="AvailabilityTest" assertions="3" time="0.000563"/>
+        <testcase name="testTC47" file="C:\xampp\htdocs\MVP_V2\tests\Unit\AvailabilityTest.php" line="184" class="AvailabilityTest" classname="AvailabilityTest" assertions="1" time="0.000226"/>
       </testsuite>
-      <testsuite name="PricingTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" tests="9" assertions="22" errors="0" failures="0" skipped="0" time="0.000631">
-        <testcase name="testTC48" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="21" class="PricingTest" classname="PricingTest" assertions="4" time="0.000218"/>
-        <testcase name="testTC49" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="32" class="PricingTest" classname="PricingTest" assertions="2" time="0.000039"/>
-        <testcase name="testTC50" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="41" class="PricingTest" classname="PricingTest" assertions="1" time="0.000033"/>
-        <testcase name="testTC51" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="50" class="PricingTest" classname="PricingTest" assertions="6" time="0.000170"/>
-        <testcase name="testTC52" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="60" class="PricingTest" classname="PricingTest" assertions="1" time="0.000036"/>
-        <testcase name="testTC53" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="68" class="PricingTest" classname="PricingTest" assertions="2" time="0.000034"/>
-        <testcase name="testTC54" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="77" class="PricingTest" classname="PricingTest" assertions="1" time="0.000035"/>
-        <testcase name="testTC55" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="86" class="PricingTest" classname="PricingTest" assertions="2" time="0.000033"/>
-        <testcase name="testTC56" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="95" class="PricingTest" classname="PricingTest" assertions="3" time="0.000033"/>
+      <testsuite name="PricingTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" tests="9" assertions="22" errors="0" failures="0" skipped="0" time="0.000885">
+        <testcase name="testTC48" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="21" class="PricingTest" classname="PricingTest" assertions="4" time="0.000217"/>
+        <testcase name="testTC49" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="32" class="PricingTest" classname="PricingTest" assertions="2" time="0.000040"/>
+        <testcase name="testTC50" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="41" class="PricingTest" classname="PricingTest" assertions="1" time="0.000036"/>
+        <testcase name="testTC51" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="50" class="PricingTest" classname="PricingTest" assertions="6" time="0.000381"/>
+        <testcase name="testTC52" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="60" class="PricingTest" classname="PricingTest" assertions="1" time="0.000051"/>
+        <testcase name="testTC53" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="68" class="PricingTest" classname="PricingTest" assertions="2" time="0.000051"/>
+        <testcase name="testTC54" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="77" class="PricingTest" classname="PricingTest" assertions="1" time="0.000038"/>
+        <testcase name="testTC55" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="86" class="PricingTest" classname="PricingTest" assertions="2" time="0.000037"/>
+        <testcase name="testTC56" file="C:\xampp\htdocs\MVP_V2\tests\Unit\PricingTest.php" line="95" class="PricingTest" classname="PricingTest" assertions="3" time="0.000035"/>
       </testsuite>
-      <testsuite name="ScheduleTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" tests="9" assertions="17" errors="0" failures="0" skipped="0" time="0.000440">
-        <testcase name="testTC23" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="21" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000069"/>
-        <testcase name="testTC24" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="30" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000046"/>
-        <testcase name="testTC25" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="39" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000044"/>
-        <testcase name="testTC26" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="49" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000044"/>
-        <testcase name="testTC27" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="60" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000045"/>
-        <testcase name="testTC28" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="69" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000066"/>
-        <testcase name="testTC29" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="78" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000043"/>
-        <testcase name="testTC30" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="87" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000043"/>
-        <testcase name="testTC31" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="96" class="ScheduleTest" classname="ScheduleTest" assertions="1" time="0.000039"/>
+      <testsuite name="ScheduleTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" tests="9" assertions="17" errors="0" failures="0" skipped="0" time="0.000756">
+        <testcase name="testTC23" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="21" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000077"/>
+        <testcase name="testTC24" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="30" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000049"/>
+        <testcase name="testTC25" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="39" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000048"/>
+        <testcase name="testTC26" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="49" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000047"/>
+        <testcase name="testTC27" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="60" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000046"/>
+        <testcase name="testTC28" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="69" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000074"/>
+        <testcase name="testTC29" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="78" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000045"/>
+        <testcase name="testTC30" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="87" class="ScheduleTest" classname="ScheduleTest" assertions="2" time="0.000184"/>
+        <testcase name="testTC31" file="C:\xampp\htdocs\MVP_V2\tests\Unit\ScheduleTest.php" line="96" class="ScheduleTest" classname="ScheduleTest" assertions="1" time="0.000185"/>
       </testsuite>
-      <testsuite name="StaffAccessTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" tests="4" assertions="5" errors="0" failures="0" skipped="0" time="0.000150">
-        <testcase name="testTC57" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" line="15" class="StaffAccessTest" classname="StaffAccessTest" assertions="1" time="0.000054"/>
-        <testcase name="testTC58" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" line="22" class="StaffAccessTest" classname="StaffAccessTest" assertions="1" time="0.000031"/>
-        <testcase name="testTC59" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" line="29" class="StaffAccessTest" classname="StaffAccessTest" assertions="1" time="0.000031"/>
-        <testcase name="testTC60" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" line="36" class="StaffAccessTest" classname="StaffAccessTest" assertions="2" time="0.000033"/>
+      <testsuite name="StaffAccessTest" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" tests="4" assertions="5" errors="0" failures="0" skipped="0" time="0.000410">
+        <testcase name="testTC57" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" line="15" class="StaffAccessTest" classname="StaffAccessTest" assertions="1" time="0.000122"/>
+        <testcase name="testTC58" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" line="22" class="StaffAccessTest" classname="StaffAccessTest" assertions="1" time="0.000100"/>
+        <testcase name="testTC59" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" line="29" class="StaffAccessTest" classname="StaffAccessTest" assertions="1" time="0.000093"/>
+        <testcase name="testTC60" file="C:\xampp\htdocs\MVP_V2\tests\Unit\StaffAccessTest.php" line="36" class="StaffAccessTest" classname="StaffAccessTest" assertions="2" time="0.000096"/>
       </testsuite>
     </testsuite>
   </testsuite>

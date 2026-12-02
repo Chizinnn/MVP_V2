@@ -9,6 +9,7 @@ session_start();
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 require_once __DIR__ . '/includes/AdminFunction.php';
+require_once __DIR__ . '/includes/Mailer.php';
 
 /**
  * Validates redirect target so only local relative paths are allowed.
@@ -32,6 +33,26 @@ function buildAuthActionUrl(string $mode, string $token, string $redirect): stri
         'token' => $token,
         'redirect' => $redirect,
     ]);
+}
+
+/**
+ * Gửi email kích hoạt thật (US-01a AC4/AC5). Nếu chưa bật SMTP thì dùng khung "Demo Email Inbox".
+ * Trả về 'sent' | 'failed' | 'demo'. Khi gửi lỗi, không hiện link trên màn hình (chỉ chủ email mới kích hoạt được).
+ */
+function deliverActivationEmail(string $toEmail, string $fullName, string $relativeLink, string $demoTitle, ?array &$demoEmailNotice): string
+{
+    if (!isMailEnabled()) {
+        $demoEmailNotice = [
+            'title' => $demoTitle,
+            'to' => $toEmail,
+            'link' => $relativeLink,
+            'linkLabel' => 'Open Activation Link →',
+        ];
+        return 'demo';
+    }
+
+    $result = sendActivationEmail($toEmail, $fullName, buildAbsoluteAppUrl($relativeLink));
+    return $result['ok'] ? 'sent' : 'failed';
 }
 
 $redirect = sanitizeRedirect($_GET['redirect'] ?? $_POST['redirect'] ?? 'hero-ev.php');
@@ -138,8 +159,14 @@ try {
             $stmt->execute([$tokenParam]);
             $user = $stmt->fetch();
 
-            if ($user) {
-                $upd = $pdo->prepare("UPDATE users SET is_active = 1, activation_token = '' WHERE id = ?");
+            if ($user && (int)$user['is_active'] === 1) {
+                // Link đã dùng: không đăng nhập lại (US-01a AC6), chỉ báo tài khoản đã kích hoạt
+                $success = 'Your account is already activated. Please sign in.';
+                $emailValue = $user['email'];
+                $mode = 'login';
+            } elseif ($user) {
+                // Giữ token để lần bấm lại link hiện thông báo "already activated" thay vì lỗi
+                $upd = $pdo->prepare('UPDATE users SET is_active = 1 WHERE id = ?');
                 $upd->execute([$user['id']]);
                 unset($_SESSION['staff'], $_SESSION['acting_customer']);
                 $_SESSION['user'] = [
@@ -301,13 +328,15 @@ try {
 
                     $mode = 'activate_sent';
                     $pendingActivationEmail = $emailValue;
-                    $success = 'Account created! Please open the activation link sent to your email before signing in.';
-                    $demoEmailNotice = [
-                        'title' => 'Activation Email Sent',
-                        'to' => $emailValue,
-                        'link' => buildAuthActionUrl('activate', $activationToken, $redirect),
-                        'linkLabel' => 'Open Activation Link →',
-                    ];
+                    $activationLink = buildAuthActionUrl('activate', $activationToken, $redirect);
+                    $sendResult = deliverActivationEmail($emailValue, $fullNameValue, $activationLink, 'Activation Email Sent', $demoEmailNotice);
+                    if ($sendResult === 'sent') {
+                        $success = 'Account created! We have sent an activation link to ' . $emailValue . '. It may take up to a minute to arrive. Please check your inbox (and Spam folder) to activate your account.';
+                    } elseif ($sendResult === 'failed') {
+                        $error = 'Account created, but we could not send the activation email right now. Please use "Resend activation email" below.';
+                    } else {
+                        $success = 'Account created! Please open the activation link sent to your email before signing in.';
+                    }
                 }
             }
         } elseif ($postAction === 'resend_activation') {
@@ -316,7 +345,7 @@ try {
                 $error = 'Please enter a valid email address to resend activation.';
                 $mode = 'activate_sent';
             } else {
-                $stmt = $pdo->prepare('SELECT id, email, is_active FROM users WHERE email = ? LIMIT 1');
+                $stmt = $pdo->prepare('SELECT id, full_name, email, is_active, activation_token FROM users WHERE email = ? LIMIT 1');
                 $stmt->execute([$targetEmail]);
                 $user = $stmt->fetch();
 
@@ -328,17 +357,22 @@ try {
                     $emailValue = $user['email'];
                     $mode = 'login';
                 } else {
-                    $newToken = bin2hex(random_bytes(16));
-                    $pdo->prepare('UPDATE users SET activation_token = ? WHERE id = ?')->execute([$newToken, $user['id']]);
+                    // Giữ nguyên token chưa dùng để mọi email kích hoạt đã gửi đều còn hiệu lực
+                    // (tránh trường hợp bấm link trong email cũ bị lỗi sau khi Resend)
+                    $newToken = (string)($user['activation_token'] ?? '');
+                    if ($newToken === '') {
+                        $newToken = bin2hex(random_bytes(16));
+                        $pdo->prepare('UPDATE users SET activation_token = ? WHERE id = ?')->execute([$newToken, $user['id']]);
+                    }
                     $mode = 'activate_sent';
                     $pendingActivationEmail = $user['email'];
-                    $success = 'A new activation email has been sent to ' . $user['email'] . '.';
-                    $demoEmailNotice = [
-                        'title' => 'Resent Activation Email',
-                        'to' => $user['email'],
-                        'link' => buildAuthActionUrl('activate', $newToken, $redirect),
-                        'linkLabel' => 'Open Activation Link →',
-                    ];
+                    $activationLink = buildAuthActionUrl('activate', $newToken, $redirect);
+                    $sendResult = deliverActivationEmail($user['email'], (string)($user['full_name'] ?? ''), $activationLink, 'Resent Activation Email', $demoEmailNotice);
+                    if ($sendResult === 'failed') {
+                        $error = 'We could not send the activation email right now. Please try again in a moment.';
+                    } else {
+                        $success = 'A new activation email has been sent to ' . $user['email'] . '. Please check your inbox (and Spam folder).';
+                    }
                 }
             }
         } elseif ($postAction === 'forgot') {

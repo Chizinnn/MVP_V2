@@ -156,52 +156,23 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
               >
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="space-y-1.5">
-                <label for="phone" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Phone Number
-                </label>
-                <input
-                  type="tel"
-                  id="phone"
-                  name="phone"
-                  value="<?= htmlspecialchars($phoneValue) ?>"
-                  placeholder="07700 900123"
-                  class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
-                >
-              </div>
-              <div class="space-y-1.5">
-                <label for="dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Date of Birth <span class="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  id="dob"
-                  name="dob"
-                  required
-                  maxlength="10"
-                  pattern="\d{2}/\d{2}/\d{4}"
-                  value="<?= htmlspecialchars($dobValue) ?>"
-                  placeholder="DD/MM/YYYY"
-                  class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
-                >
-              </div>
-            </div>
-            <p class="text-[11px] text-slate-500 -mt-2">DoB format: DD/MM/YYYY (must be 17+ to rent a self-drive vehicle).</p>
-
             <div class="space-y-1.5">
-              <label for="address" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                Address
+              <label for="dob" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Date of Birth <span class="text-red-600">*</span>
               </label>
               <input
                 type="text"
-                id="address"
-                name="address"
-                value="<?= htmlspecialchars($addressValue) ?>"
-                placeholder="e.g. 221B Baker Street, London"
+                id="dob"
+                name="dob"
+                required
+                maxlength="10"
+                pattern="\d{2}/\d{2}/\d{4}"
+                value="<?= htmlspecialchars($dobValue) ?>"
+                placeholder="DD/MM/YYYY"
                 class="enterprise-field-input w-full h-11 px-4 text-sm font-semibold rounded-xl"
               >
             </div>
+            <p class="text-[11px] text-slate-500 -mt-2">DoB format: DD/MM/YYYY (must be 17+ to rent a self-drive vehicle).</p>
           <?php endif; ?>
 
           <div class="space-y-1.5">

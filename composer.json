@@ -2,7 +2,9 @@
     "name": "ecar/mvp",
     "description": "ECar MVP - COMP1807",
     "type": "project",
-    "require": {},
+    "require": {
+        "phpmailer/phpmailer": "6.9"
+    },
     "require-dev": {
         "phpunit/phpunit": "^11"
     },

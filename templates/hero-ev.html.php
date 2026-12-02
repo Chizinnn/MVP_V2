@@ -222,7 +222,7 @@ $isSelfDrive = ($activeService === 'self_drive');
               href="login.php?mode=register&redirect=hero-ev.php"
               class="px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs tracking-wider transition-all border border-white/25 shrink-0 cursor-pointer"
             >
-              Register
+              Sign Up
             </a>
             <a 
               href="login.php?redirect=hero-ev.php"
