@@ -76,18 +76,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     if (!$selectedVehicle) {
         $selectedVehicle = findVehicleById($vehicles, $carId);
     }
-    $vehName = $selectedVehicle ? $selectedVehicle['name'] : ($_POST['veh_name'] ?? 'Executive Saloon');
+
+    // Xe không tồn tại hoặc không hỗ trợ dịch vụ đã chọn -> không cho thanh toán (không bao giờ dùng giá do client gửi lên)
+    if (!$selectedVehicle || !vehicleSupportsService($selectedVehicle, $service)) {
+        header('Location: booking.php?' . http_build_query([
+            'step' => 1,
+            'service' => $service,
+            'chauffeur_type' => $chauffeurType,
+            'pickup_date' => trim($_POST['pickup_date'] ?? ''),
+            'pickup_time' => trim($_POST['pickup_time'] ?? ''),
+            'return_date' => trim($_POST['return_date'] ?? ''),
+            'return_time' => trim($_POST['return_time'] ?? ''),
+            'unavailable' => 1,
+        ]));
+        exit;
+    }
+    $vehName = $selectedVehicle['name'];
+
+    // Kiểm tra lại các trường bắt buộc và vùng phục vụ ở phía server (US-10 AC3/AC5).
+    // Nếu sai -> quay lại GET Step 3, nơi đó sẽ đưa khách về Step 2 kèm thông báo lỗi.
+    $journeyFields = [
+        'pickup' => trim($_POST['pickup'] ?? ''),
+        'return_location' => trim($_POST['return_location'] ?? ''),
+        'airport' => trim($_POST['airport'] ?? ''),
+        'terminal' => trim($_POST['terminal'] ?? ''),
+        'gate' => trim($_POST['gate'] ?? ''),
+        'hotel_name' => trim($_POST['hotel_name'] ?? ''),
+        'meet_greet' => !empty($_POST['meet_greet']) && $service === 'chauffeur' && $chauffeurType === 'airport',
+        'meet_greet_name' => trim($_POST['meet_greet_name'] ?? ''),
+    ];
+    $locPickupInput = ($service === 'chauffeur' && $chauffeurType === 'airport') ? $journeyFields['airport'] : $journeyFields['pickup'];
+    $locValidation = hasRequiredJourneyFields($service, $chauffeurType, $journeyFields)
+        ? validateBookingLocations($pdo, $service, $chauffeurType, $locPickupInput, $journeyFields['return_location'])
+        : ['valid' => false];
+    if (!$locValidation['valid']) {
+        $backParams = array_merge($journeyFields, [
+            'step' => 3,
+            'service' => $service,
+            'chauffeur_type' => $chauffeurType,
+            'car_id' => $carId,
+            'pickup_date' => trim($_POST['pickup_date'] ?? ''),
+            'pickup_time' => trim($_POST['pickup_time'] ?? ''),
+            'return_date' => trim($_POST['return_date'] ?? ''),
+            'return_time' => trim($_POST['return_time'] ?? ''),
+            'trip_type' => trim($_POST['trip_type'] ?? 'one_way'),
+        ]);
+        if (empty($backParams['meet_greet'])) {
+            unset($backParams['meet_greet'], $backParams['meet_greet_name']);
+        } else {
+            $backParams['meet_greet'] = 1;
+        }
+        header('Location: booking.php?' . http_build_query($backParams));
+        exit;
+    }
 
     // Xác định điểm đón & điểm trả theo từng loại dịch vụ
-    $pickup = trim($_POST['pickup'] ?? 'London Heathrow Airport (LHR)');
-    $returnLocation = trim($_POST['return_location'] ?? '');
+    // Dùng tên địa điểm chuẩn từ bảng locations thay vì chuỗi client gửi lên
+    $pickup = $locValidation['pickupLabel'];
+    $returnLocation = $locValidation['dropoffLabel'];
     if ($service === 'chauffeur' && $chauffeurType === 'airport') {
-        $airport = trim($_POST['airport'] ?? 'Heathrow Airport (LHR)');
-        $terminal = trim($_POST['terminal'] ?? '');
+        $airport = $journeyFields['airport'];
+        $terminal = $journeyFields['terminal'];
         $pickup = $terminal !== '' ? ($airport . ' (' . $terminal . ')') : $airport;
-    }
-    if ($returnLocation === '') {
-        $returnLocation = ($service === 'chauffeur' && $chauffeurType === 'daily') ? 'As directed' : $pickup;
     }
 
     $pickupDate = trim($_POST['pickup_date'] ?? date('Y-m-d'));
@@ -132,15 +182,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $rentalHours = (float)$schedule['hours'];
 
     // Tính lại tổng tiền ở phía server cho an toàn (Call Centre áp dụng Standard Gross Tariff - không giảm 15%)
-    $addonItems = [];
-    if ($selectedVehicle) {
-        $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeatQty, $extraDriver, $applyOnlineDiscount, $extraOptions);
-        $totalPayable = $pricing['totalPayable'];
-        $addonItems = $pricing['addonItems'] ?? [];
-    } else {
-        $totalAmount = (float)($_POST['total_amount'] ?? 40.80);
-        $totalPayable = $applyOnlineDiscount ? ($totalAmount * 0.85 * 1.20) : ($totalAmount * 1.20);
-    }
+    $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeatQty, $extraDriver, $applyOnlineDiscount, $extraOptions);
+    $totalPayable = $pricing['totalPayable'];
+    $addonItems = $pricing['addonItems'] ?? [];
 
     $driverFullName = trim($activeBookingUser['full_name'] ?? 'Lead Driver');
     $userId = (int)($activeBookingUser['id'] ?? 0);
@@ -169,7 +213,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         }
     }
 
-    $targetCarId = $selectedVehicle ? $selectedVehicle['id'] : $carId;
+    $targetCarId = $selectedVehicle['id'];
     $pickupAtStr = $schedule['valid'] ? $schedule['pickupStr'] : ($pickupDate . ' ' . $pickupTime);
     $returnAtStr = $schedule['valid'] ? $schedule['returnStr'] : ($returnDate . ' ' . $returnTime);
     $holdRef = trim($_POST['hold_ref'] ?? '');
@@ -416,12 +460,6 @@ if (!in_array($sort, ['default', 'rating_desc', 'price_asc', 'price_desc', 'seat
 }
 $availableBrands = getAvailableCarBrands($vehicles);
 
-// Kiểu sắp xếp danh sách xe ở Step 1 (chỉ chấp nhận các giá trị trong whitelist)
-$sort = trim($_GET['sort'] ?? 'default');
-if (!in_array($sort, ['default', 'price_asc', 'price_desc', 'seats_desc'], true)) {
-    $sort = 'default';
-}
-
 // Kiểm tra ngày giờ hợp lệ
 $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
 if (!$schedule['valid']) {
@@ -586,28 +624,16 @@ $scheduleQueryParams = http_build_query([
 // Check Step 2 form, login status and age (>= 17) before proceeding to Step 3 (Payment)
 $ageError = '';
 if ($step === 3) {
-    $missingRequired = false;
-    if ($service === 'self_drive') {
-        if ($pickupStation === '') {
-            $missingRequired = true;
-        }
-    } elseif ($chauffeurType === 'airport') {
-        if ($airport === '' || $terminal === '' || $gate === '' || $returnLocation === '' || ($meetGreet && $meetGreetName === '')) {
-            $missingRequired = true;
-        }
-    } elseif ($chauffeurType === 'hotel') {
-        if ($hotelName === '' || $pickupStation === '' || $returnLocation === '') {
-            $missingRequired = true;
-        }
-    } elseif ($chauffeurType === 'daily') {
-        if ($pickupStation === '') {
-            $missingRequired = true;
-        }
-    } elseif ($chauffeurType === 'long_journey') {
-        if ($pickupStation === '' || $returnLocation === '') {
-            $missingRequired = true;
-        }
-    }
+    $missingRequired = !hasRequiredJourneyFields($service, $chauffeurType, [
+        'pickup' => $pickupStation,
+        'return_location' => $returnLocation,
+        'airport' => $airport,
+        'terminal' => $terminal,
+        'gate' => $gate,
+        'hotel_name' => $hotelName,
+        'meet_greet' => $meetGreet,
+        'meet_greet_name' => $meetGreetName,
+    ]);
 
     if ($missingRequired) {
         $step = 2;

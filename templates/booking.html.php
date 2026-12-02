@@ -918,7 +918,6 @@ $ratingFilterOptions = [
             <input type="hidden" name="service" value="<?= htmlspecialchars($service) ?>">
             <input type="hidden" name="chauffeur_type" value="<?= htmlspecialchars($chauffeurType) ?>">
             <input type="hidden" name="car_id" value="<?= htmlspecialchars($selectedVehicle['id']) ?>">
-            <input type="hidden" name="veh_name" value="<?= htmlspecialchars($selectedVehicle['name']) ?>">
             <input type="hidden" name="pickup" value="<?= htmlspecialchars($pickupStation) ?>">
             <input type="hidden" name="return_location" value="<?= htmlspecialchars($returnLocation) ?>">
             <input type="hidden" name="airport" value="<?= htmlspecialchars($airport) ?>">
@@ -942,7 +941,6 @@ $ratingFilterOptions = [
             <?php if ($extraDriver): ?>
               <input type="hidden" name="addon_extra_driver" value="1">
             <?php endif; ?>
-            <input type="hidden" name="total_amount" value="<?= htmlspecialchars((string)$pricing['subtotal']) ?>">
 
             <div>
               <div class="flex items-center justify-between bg-[#141a18] text-white px-4 py-3 mb-6">

@@ -1039,6 +1039,34 @@ function findLocationByQuery($pdo, $input)
     return $match ?: null;
 }
 
+// 3b. Kiểm tra các trường bắt buộc ở Step 2 theo từng loại dịch vụ (US-10 AC4/AC5).
+// Dùng chung cho GET Step 3 và POST thanh toán. Trả về true nếu đủ thông tin.
+function hasRequiredJourneyFields($service, $chauffeurType, $fields)
+{
+    $get = function ($key) use ($fields) {
+        return trim((string)($fields[$key] ?? ''));
+    };
+
+    if ($service === 'self_drive') {
+        return $get('pickup') !== '';
+    }
+    if ($chauffeurType === 'airport') {
+        return $get('airport') !== '' && $get('terminal') !== '' && $get('gate') !== ''
+            && $get('return_location') !== ''
+            && (empty($fields['meet_greet']) || $get('meet_greet_name') !== '');
+    }
+    if ($chauffeurType === 'hotel') {
+        return $get('hotel_name') !== '' && $get('pickup') !== '' && $get('return_location') !== '';
+    }
+    if ($chauffeurType === 'daily') {
+        return $get('pickup') !== '';
+    }
+    if ($chauffeurType === 'long_journey') {
+        return $get('pickup') !== '' && $get('return_location') !== '';
+    }
+    return false;
+}
+
 // 4. Kiểm tra hợp lệ điểm đón & điểm trả theo quy tắc US-10 AC3
 function validateBookingLocations($pdo, $service, $chauffeurType, $pickupInput, $dropoffInput = '')
 {
