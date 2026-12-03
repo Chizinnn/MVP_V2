@@ -248,8 +248,8 @@
               </div>
             <?php else: ?>
               <div class="flex items-center justify-between text-amber-800 font-medium">
-                <span>Standard Gross Tariff (Call Centre)</span>
-                <span class="font-mono text-xs uppercase">No 15% Discount</span>
+                <span><?= !empty($receiptBreakdown['isOnline']) ? 'Discount' : 'Discount (Standard Gross Tariff · Call Centre)' ?></span>
+                <span class="font-mono">£0.00</span>
               </div>
             <?php endif; ?>
             <div class="flex items-center justify-between text-slate-700 pb-3 border-b border-black/10">

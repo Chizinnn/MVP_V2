@@ -76,8 +76,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retry
 // Handle Cancel Action (US-13) / Release 10-minute hold
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel') {
     $cancelRef = trim($_POST['booking_ref'] ?? '');
-    cancelBookingRecord($pdo, $cancelRef, $userId);
-    header('Location: activities.php?cancelled=1');
+    // Luật 24h được kiểm tra lại ở server ngay lúc xác nhận hủy (US-21 AC1/AC2)
+    $cancelled = cancelBookingRecord($pdo, $cancelRef, $userId);
+    header('Location: activities.php?' . ($cancelled ? 'cancelled=1' : 'cancel_error=1'));
     exit;
 }
 
@@ -112,7 +113,8 @@ foreach ($allUserBookings as $item) {
 
     // Ngược lại, lọc theo từng tab
     if ($filter === 'UPCOMING') {
-        if ($st === 'CONFIRMED' || $st === 'PENDING_PAYMENT') {
+        // Đơn đã qua giờ nhận xe không còn hiển thị ở Upcoming (US-21)
+        if (($st === 'CONFIRMED' || $st === 'PENDING_PAYMENT') && !isBookingPickupPassed($item)) {
             $bookings[] = $item;
         }
     } elseif ($filter === 'PENDING') {

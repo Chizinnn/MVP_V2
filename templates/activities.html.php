@@ -108,6 +108,17 @@ foreach ($bookings ?? [] as $b) {
         </span>
       </div>
     </div>
+  <?php elseif (!empty($_GET['cancel_error'])): ?>
+    <div class="bg-amber-900 border-b border-amber-700/80 text-white py-3 px-4 shadow-inner">
+      <div class="max-w-[1280px] mx-auto flex items-center gap-3 text-xs sm:text-sm">
+        <span class="px-2.5 py-1 rounded bg-amber-800 border border-amber-600 font-mono font-black text-[11px] uppercase tracking-wider text-amber-200">
+          Cannot Cancel
+        </span>
+        <span class="font-semibold text-slate-100">
+          Online cancellation closes 24 hours before pick-up. Within 24h: contact Call Centre.
+        </span>
+      </div>
+    </div>
   <?php elseif (!empty($_GET['deleted'])): ?>
     <div class="bg-slate-800 border-b border-slate-700 text-white py-3 px-4 shadow-inner">
       <div class="max-w-[1280px] mx-auto flex items-center gap-3 text-xs sm:text-sm">
@@ -356,6 +367,12 @@ foreach ($bookings ?? [] as $b) {
                 >
                   View &amp; Print Receipt
                 </a>
+                <?php
+                  // US-21 AC1/AC2: chỉ cho hủy online khi còn >= 24h trước giờ nhận xe
+                  $cancelCheck = canSelfCancelBooking($item, (int)($serverNowTs ?? time()));
+                  $cancelTooltip = $cancelCheck['reason'] === 'pickup_passed' ? 'Pick-up time has passed' : 'Within 24h: contact Call Centre';
+                ?>
+                <?php if ($cancelCheck['allowed']): ?>
                 <form action="activities.php" method="POST" class="inline">
                   <input type="hidden" name="action" value="cancel">
                   <input type="hidden" name="booking_ref" value="<?= htmlspecialchars($item['ref'] ?? '') ?>">
@@ -366,6 +383,19 @@ foreach ($bookings ?? [] as $b) {
                     Cancel Booking
                   </button>
                 </form>
+                <?php else: ?>
+                <span class="inline-block" title="<?= htmlspecialchars($cancelTooltip) ?>">
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="<?= htmlspecialchars($cancelTooltip) ?>"
+                    class="px-4 py-2 text-slate-400 font-bold rounded-xl cursor-not-allowed opacity-60"
+                  >
+                    Cancel Booking
+                  </button>
+                </span>
+                <?php endif; ?>
               <?php else: ?>
                 <form action="activities.php" method="POST" class="inline" onsubmit="return confirm('Delete this booking from your history?');">
                   <input type="hidden" name="action" value="delete">

@@ -1,5 +1,5 @@
 <!-- ========================================================
-     15% FIRST ONLINE BOOKING OFFER MODAL (PRESENTER LEFT + BANNER RIGHT)
+     15% ONLINE BOOKING OFFER MODAL (PRESENTER LEFT + BANNER RIGHT)
      ======================================================== -->
 <div
   id="offerPromoModal"
@@ -13,7 +13,7 @@
     <div class="hidden sm:flex items-end justify-center shrink-0 w-44 md:w-52 select-none pointer-events-none">
       <img
         src="assets/images/offer-presenter-left.png"
-        alt="First Online Booking 15% Off"
+        alt="Online Booking 15% Off"
         class="w-full h-auto max-h-[340px] object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.45)]"
       />
     </div>
@@ -24,7 +24,7 @@
         <!-- Top Cream Strip -->
         <div class="bg-[#FDF2D0] px-6 py-4 flex items-center justify-between gap-4">
           <p class="font-serif text-lg sm:text-xl font-bold text-[#064E3B] tracking-tight">
-            First Online Booking Only
+            Every Online Booking
           </p>
           <button
             type="button"
@@ -43,7 +43,7 @@
               15% OFF
             </h2>
             <p class="text-base sm:text-lg font-medium text-[#FDF2D0]/95">
-              Auto-applied on your first online ride!
+              Auto-applied on every online booking!
             </p>
           </div>
 
@@ -67,7 +67,7 @@
       <div class="flex items-start justify-center -mt-2 select-none pointer-events-none">
         <img
           src="assets/images/offer-presenter-bottom.png"
-          alt="First Online Booking 15% Off"
+          alt="Online Booking 15% Off"
           class="w-40 sm:w-48 h-auto max-h-[190px] object-contain drop-shadow-[0_14px_22px_rgba(0,0,0,0.45)]"
         />
       </div>
@@ -77,7 +77,7 @@
     <div class="hidden sm:flex items-end justify-center shrink-0 w-44 md:w-52 select-none pointer-events-none">
       <img
         src="assets/images/offer-presenter-right.png"
-        alt="First Online Booking 15% Off"
+        alt="Online Booking 15% Off"
         class="w-full h-auto max-h-[340px] object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.45)]"
       />
     </div>

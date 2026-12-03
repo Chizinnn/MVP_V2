@@ -1037,7 +1037,7 @@ $ratingFilterOptions = [
                 <?php endif; ?>
                 <?php if (!empty($applyOnlineDiscount)): ?>
                   <div class="flex items-center justify-between text-emerald-700 font-medium">
-                    <span>15% First Online Booking Discount</span>
+                    <span>15% Online Booking Discount</span>
                     <strong class="font-mono">-£<?= number_format($pricing['discount'], 2) ?></strong>
                   </div>
                 <?php elseif (!empty($isCallCentreMode)): ?>

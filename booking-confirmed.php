@@ -71,27 +71,16 @@ $resendEmailFailed = !empty($_SESSION['resend_email_failed']);
 unset($_SESSION['resend_email_notice'], $_SESSION['resend_email_failed']);
 $emailStatus = $_SESSION['booking_email_status'][$booking['ref']] ?? ['sent' => true, 'error' => '', 'sent_at' => time()];
 
-// Tính lại chi tiết hóa đơn (Online: -15% rồi +20% VAT; Call Centre: Standard Gross Tariff +20% VAT)
-$totalPaid = (float)($booking['totalPayable'] ?? 0);
-$isPhoneBooking = in_array($booking['paymentMethod'] ?? '', ['Pay to Driver', 'Pay at Pickup'], true);
-if ($isPhoneBooking) {
-    $subtotal = round($totalPaid / 1.20, 2);
-    $discount = 0.0;
-    $vat = round($totalPaid - $subtotal, 2);
-} else {
-    $subtotal = round($totalPaid / 1.02, 2);
-    $discount = round($subtotal * 0.15, 2);
-    $afterDiscount = round($subtotal - $discount, 2);
-    $vat = round($totalPaid - $afterDiscount, 2);
-}
-
-$addons = is_array($booking['addons'] ?? null) ? $booking['addons'] : [];
-$addonsTotal = 0.0;
-foreach ($addons as $addonItem) {
-    $addonsTotal += (float)($addonItem['total_price'] ?? 0);
-}
-$addonsTotal = round($addonsTotal, 2);
-$baseFare = max(0.0, round($subtotal - $addonsTotal, 2));
+// Tính lại chi tiết hóa đơn từ dữ liệu đơn (giá/giờ, số giờ, add-on, kênh đặt) - US-19 AC3/AC5
+// Online: -15% rồi +20% VAT; Call Centre: Standard Gross Tariff +20% VAT (không giả định luôn có giảm giá)
+$receiptBreakdown = buildReceiptBreakdown($booking, findVehicleWithDriverById($pdo, (string)$booking['car_id']));
+$totalPaid = $receiptBreakdown['totalPaid'];
+$subtotal = $receiptBreakdown['subtotal'];
+$discount = $receiptBreakdown['discount'];
+$vat = $receiptBreakdown['vat'];
+$addons = $receiptBreakdown['addons'];
+$addonsTotal = $receiptBreakdown['addonsTotal'];
+$baseFare = $receiptBreakdown['baseFare'];
 
 // Nếu bấm "Download Receipt" -> xuất file PDF khổ A4 tên ECar_ReceiptID.pdf (US-19 AC4)
 if (!empty($_GET['download'])) {
@@ -116,6 +105,7 @@ if (!empty($_GET['download'])) {
         'addons' => $addons,
         'subtotal' => $subtotal,
         'discount' => $discount,
+        'isOnline' => $receiptBreakdown['isOnline'],
         'vat' => $vat,
         'totalPaid' => $totalPaid,
     ]);

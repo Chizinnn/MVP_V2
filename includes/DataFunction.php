@@ -524,42 +524,18 @@ function findVehicleById($vehicles, $carId)
 }
 
 /**
- * Kiểm tra user có đủ điều kiện hưởng ưu đãi 15% cho lần đặt xe trực tuyến đầu tiên không.
- * - Không áp dụng cho Call Centre ($isCallCentreMode = true).
- * - Khách chưa đăng nhập ($activeUser = null) tạm tính theo mức ưu đãi lần đầu (sẽ kiểm tra lại khi đăng nhập/thanh toán).
- * - Đã đăng nhập: chỉ áp dụng nếu user chưa có đơn đặt xe online hợp lệ nào trước đó (bỏ qua CANCELLED / EXPIRED / PENDING_PAYMENT).
+ * Kiểm tra đơn có được giảm 15% đặt online không (US-11b AC2).
+ * - MỌI đơn đặt online đều được giảm 15% trên Net (không còn giới hạn "lần đầu").
+ * - Call Centre ($isCallCentreMode = true) / đặt trực tiếp: không giảm.
+ * - Đơn sửa đổi online (US-20 AC2) vẫn giữ mức giảm vì vẫn là kênh online.
+ * Giữ nguyên chữ ký hàm ($pdo, $activeUser) để không phải sửa nơi gọi.
  */
 function isEligibleForFirstOnlineBookingDiscount($pdo, $activeUser, $isCallCentreMode = false)
 {
-    if ($isCallCentreMode) {
-        return false;
-    }
-    if (empty($activeUser) || !($pdo instanceof PDO)) {
-        return true;
-    }
-
-    $userId = (int)($activeUser['id'] ?? 0);
-    $userEmail = trim((string)($activeUser['email'] ?? ''));
-    if ($userId <= 0 && $userEmail === '') {
-        return true;
-    }
-
-    static $hasChannelCol = null;
-    if ($hasChannelCol === null) {
-        $hasChannelCol = (bool)$pdo->query("SHOW COLUMNS FROM bookings LIKE 'channel'")->fetch();
-    }
-
-    $channelFilter = $hasChannelCol ? " AND COALESCE(channel, 'ONLINE') = 'ONLINE'" : '';
-    $sql = "SELECT COUNT(*) FROM bookings
-            WHERE ((? > 0 AND user_id = ?) OR (? <> '' AND user_email = ?))
-              AND status NOT IN ('CANCELLED', 'EXPIRED', 'PENDING_PAYMENT'){$channelFilter}";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([$userId, $userId, $userEmail, $userEmail]);
-
-    return ((int)$stmt->fetchColumn()) === 0;
+    return !$isCallCentreMode;
 }
 
-// Hàm 6: Tính tiền thuê xe theo giờ (US-11b: Net = hourly rate * hours + fixed add-ons; Online -15% lần đầu, sau đó + VAT 20%)
+// Hàm 6: Tính tiền thuê xe theo giờ (US-11b: Net = hourly rate * hours + fixed add-ons; Online -15%, sau đó + VAT 20%)
 function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extraDriver = false, $applyDiscount = true, $extraOptions = [])
 {
     $hours = ((float)$rentalHours < 3.0) ? 3.0 : (float)$rentalHours;
@@ -633,6 +609,109 @@ function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extra
         'discount' => $discount,
         'vat' => $vat,
         'totalPayable' => $totalPayable,
+    ];
+}
+
+// Đơn có đặt qua kênh online không (US-11b AC2). Call Centre / trả tiền tại chỗ = không phải online
+function isOnlineChannelBooking($booking)
+{
+    $channel = strtoupper(trim((string)($booking['channel'] ?? '')));
+    if ($channel !== '') {
+        return $channel === 'ONLINE';
+    }
+    return !in_array($booking['paymentMethod'] ?? '', ['Pay to Driver', 'Pay at Pickup'], true);
+}
+
+// Số giờ tính tiền từ pickup_at / return_at đã lưu (giống parseRentalSchedule: làm tròn lên 0.5h, tối thiểu 3h). 0 = không xác định
+function getBookingBillableHours($booking)
+{
+    $pickupTs = strtotime((string)($booking['pickup_at'] ?? ''));
+    $returnTs = strtotime((string)($booking['return_at'] ?? ''));
+    if ($pickupTs === false || $returnTs === false || $returnTs <= $pickupTs) {
+        return 0.0;
+    }
+    $hours = (float)(ceil((($returnTs - $pickupTs) / 60) / 30) * 0.5);
+    return max(3.0, $hours);
+}
+
+/**
+ * Tính lại chi tiết hóa đơn (US-19 AC3/AC5) từ dữ liệu đơn: giá/giờ của xe, số giờ, add-on, kênh đặt.
+ * - Tính lại bằng calculateRentalPrice() và chọn phương án khớp đúng tổng tiền đã thu
+ *   (online: có giảm 15%; đơn online cũ trước khi bỏ luật "lần đầu" có thể không giảm; Call Centre: không giảm).
+ * - Nếu không tính lại được (thiếu xe / giá xe đã đổi) thì tách ngược từ tổng tiền theo đúng kênh đặt.
+ */
+function buildReceiptBreakdown($booking, $vehicle = null)
+{
+    $totalPaid = round((float)($booking['totalPayable'] ?? 0), 2);
+    $isOnline = isOnlineChannelBooking($booking);
+    $addons = is_array($booking['addons'] ?? null) ? $booking['addons'] : [];
+
+    $addonsTotal = 0.0;
+    $childSeatQty = 0;
+    $extraDriver = false;
+    $meetGreet = false;
+    foreach ($addons as $addonItem) {
+        $addonsTotal += (float)($addonItem['total_price'] ?? 0);
+        $code = (string)($addonItem['code'] ?? '');
+        if ($code === 'child_seat') {
+            $childSeatQty = (int)($addonItem['qty'] ?? 1);
+        } elseif ($code === 'extra_driver') {
+            $extraDriver = true;
+        } elseif ($code === 'meet_greet') {
+            $meetGreet = true;
+        }
+    }
+    $addonsTotal = round($addonsTotal, 2);
+
+    $hours = getBookingBillableHours($booking);
+    if (is_array($vehicle) && $hours > 0) {
+        $service = stripos((string)($booking['type'] ?? ''), 'Chauffeur') !== false ? 'chauffeur' : 'self_drive';
+        $roundTripOptions = stripos((string)($booking['serviceTitle'] ?? ''), 'Long Journey') !== false ? [false, true] : [false];
+        $discountOptions = $isOnline ? [true, false] : [false];
+
+        foreach ($discountOptions as $applyDiscount) {
+            foreach ($roundTripOptions as $roundTrip) {
+                $p = calculateRentalPrice($vehicle, $hours, $childSeatQty, $extraDriver, $applyDiscount, [
+                    'service' => $service,
+                    'round_trip' => $roundTrip,
+                    'meet_greet' => $meetGreet,
+                ]);
+                if (abs($p['totalPayable'] - $totalPaid) < 0.005) {
+                    return [
+                        'isOnline' => $isOnline,
+                        'hourlyRate' => $p['hourlyRate'],
+                        'hours' => $p['hours'],
+                        'baseFare' => $p['baseFare'],
+                        'addons' => $addons,
+                        'addonsTotal' => $p['addonsTotal'],
+                        'subtotal' => $p['subtotal'],
+                        'discount' => $p['discount'],
+                        'vat' => $p['vat'],
+                        'totalPaid' => $totalPaid,
+                        'source' => 'recomputed',
+                    ];
+                }
+            }
+        }
+    }
+
+    // Dự phòng: tách ngược từ tổng tiền theo kênh đặt (online -15%, còn lại không giảm)
+    $afterDiscount = round($totalPaid / 1.20, 2);
+    $subtotal = $isOnline ? round($afterDiscount / 0.85, 2) : $afterDiscount;
+    $discount = round($subtotal - $afterDiscount, 2);
+
+    return [
+        'isOnline' => $isOnline,
+        'hourlyRate' => 0.0,
+        'hours' => $hours,
+        'baseFare' => max(0.0, round($subtotal - $addonsTotal, 2)),
+        'addons' => $addons,
+        'addonsTotal' => $addonsTotal,
+        'subtotal' => $subtotal,
+        'discount' => $discount,
+        'vat' => round($totalPaid - $afterDiscount, 2),
+        'totalPaid' => $totalPaid,
+        'source' => 'derived',
     ];
 }
 
@@ -939,6 +1018,7 @@ function mapBookingRow($row)
         'user_email' => $row['user_email'] ?? '',
         'car_id' => $row['car_id'] ?? '',
         'type' => $row['type'] ?? '',
+        'channel' => strtoupper((string)($row['channel'] ?? '')),
         'serviceTitle' => $row['service_title'] ?? '',
         'pickup' => $row['pickup'] ?? '',
         'dropoff' => $row['dropoff'] ?? '',
@@ -1087,26 +1167,69 @@ function completePendingBooking($pdo, $ref, $userId, $statusLabel, $paymentMetho
     return $stmt->rowCount() > 0;
 }
 
-// 8. Hủy đơn đặt xe (hoặc hủy giữ xe 10 phút để mở khóa ngay)
-function cancelBookingRecord($pdo, $ref, $userId)
+// Giờ nhận xe đã qua chưa (đơn đã qua giờ nhận xe không còn là "Upcoming" và không được hủy - US-21)
+function isBookingPickupPassed($booking, $nowTs = null)
 {
+    $nowTs = $nowTs ?? time();
+    $pickupTs = strtotime((string)($booking['pickup_at'] ?? ''));
+    return $pickupTs === false || $nowTs >= $pickupTs;
+}
+
+/**
+ * Khách có được tự hủy đơn online không (US-21 AC1/AC2, US-16 AC3).
+ * - Chỉ đơn CONFIRMED; được hủy khi now <= giờ nhận xe - 24h (áp dụng cả đơn tạo qua Call Centre).
+ * - Không yêu cầu lý do hủy.
+ * Trả về ['allowed' => bool, 'reason' => 'ok' | 'not_cancellable' | 'pickup_passed' | 'within_24h'].
+ */
+function canSelfCancelBooking($booking, $nowTs = null)
+{
+    $nowTs = $nowTs ?? time();
+    if (strtoupper((string)($booking['status'] ?? '')) !== 'CONFIRMED') {
+        return ['allowed' => false, 'reason' => 'not_cancellable'];
+    }
+    if (isBookingPickupPassed($booking, $nowTs)) {
+        return ['allowed' => false, 'reason' => 'pickup_passed'];
+    }
+    $pickupTs = strtotime((string)$booking['pickup_at']);
+    if ($nowTs > $pickupTs - 24 * 3600) {
+        return ['allowed' => false, 'reason' => 'within_24h'];
+    }
+    return ['allowed' => true, 'reason' => 'ok'];
+}
+
+// 8. Hủy đơn đặt xe (hoặc hủy giữ xe 10 phút để mở khóa ngay)
+// Đơn CONFIRMED: kiểm tra lại luật 24h ở server ngay lúc khách xác nhận hủy (US-21 AC1/AC2)
+function cancelBookingRecord($pdo, $ref, $userId, $nowTs = null)
+{
+    $nowTs = $nowTs ?? time();
     $booking = findBookingByRef($pdo, $ref);
     if (!$booking || (int)$booking['user_id'] !== (int)$userId) {
         return false;
     }
 
-    $newLabel = 'Booking Cancelled (Refunded)';
     if ($booking['status'] === 'PENDING_PAYMENT') {
-        $newLabel = 'Payment Hold Cancelled';
+        // Hủy giữ xe 10 phút (chưa thanh toán) - không áp dụng luật 24h
+        $stmt = $pdo->prepare("UPDATE bookings
+                SET status = 'CANCELLED',
+                    status_label = 'Payment Hold Cancelled',
+                    locked_until = NULL
+                WHERE ref = ? AND user_id = ? AND status = 'PENDING_PAYMENT'");
+        $stmt->execute([$ref, (int)$userId]);
+        return $stmt->rowCount() > 0;
     }
 
+    if (!canSelfCancelBooking($booking, $nowTs)['allowed']) {
+        return false;
+    }
+
+    // Điều kiện pickup_at trong SQL chặn thêm trường hợp đơn bị đổi giờ giữa lúc đọc và lúc cập nhật
     $sql = "UPDATE bookings
             SET status = 'CANCELLED',
-                status_label = ?,
+                status_label = 'Booking Cancelled (Refunded)',
                 locked_until = NULL
-            WHERE ref = ? AND user_id = ? AND status IN ('CONFIRMED', 'PENDING_PAYMENT')";
+            WHERE ref = ? AND user_id = ? AND status = 'CONFIRMED' AND pickup_at = ?";
     $stmt = $pdo->prepare($sql);
-    $stmt->execute([$newLabel, $ref, (int)$userId]);
+    $stmt->execute([$ref, (int)$userId, (string)$booking['pickup_at']]);
 
     return $stmt->rowCount() > 0;
 }

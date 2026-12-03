@@ -174,8 +174,9 @@ function generateReceiptPdfA4(array $data)
         $addText($marginL, $y, 9.5, '15% Online Discount', 'F1', '0.02 0.47 0.34');
         $addRightText($marginR, $y, 9.5, '-£' . number_format($discount, 2), 'F3', '0.02 0.47 0.34');
     } else {
-        $addText($marginL, $y, 9.5, 'Standard Gross Tariff (Call Centre)', 'F1', '0.57 0.25 0.05');
-        $addRightText($marginR, $y, 9, 'No 15% Discount', 'F3', '0.57 0.25 0.05');
+        $discountLabel = !empty($data['isOnline']) ? 'Discount' : 'Discount (Standard Gross Tariff - Call Centre)';
+        $addText($marginL, $y, 9.5, $discountLabel, 'F1', '0.57 0.25 0.05');
+        $addRightText($marginR, $y, 9.5, '£0.00', 'F3', '0.57 0.25 0.05');
     }
     $y -= 15;
 
