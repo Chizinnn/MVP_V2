@@ -241,7 +241,7 @@ function getDbConnection()
             class_badge VARCHAR(64) DEFAULT '',
             service_type ENUM('self_drive', 'chauffeur', 'both') NOT NULL DEFAULT 'both',
             seats INT NOT NULL DEFAULT 4,
-            bags INT NOT NULL DEFAULT 2,
+            boot_litres INT NOT NULL DEFAULT 500,
             fuel_type VARCHAR(64) NOT NULL DEFAULT 'Hybrid / Petrol',
             transmission VARCHAR(32) NOT NULL DEFAULT 'Automatic',
             registration_plate VARCHAR(20) NOT NULL DEFAULT '',
@@ -259,6 +259,19 @@ function getDbConnection()
             INDEX idx_category (category)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
+
+    // Tự động nâng cấp cột boot_litres cho bảng cars (thay thế bags bằng dung tích cốp tính bằng lít)
+    $bootCol = $pdo->query("SHOW COLUMNS FROM cars LIKE 'boot_litres'")->fetch();
+    if (!$bootCol) {
+        $pdo->exec("ALTER TABLE cars ADD COLUMN boot_litres INT NOT NULL DEFAULT 500 AFTER seats");
+        require __DIR__ . '/vehicles.php';
+        $syncBootStmt = $pdo->prepare("UPDATE cars SET boot_litres = ? WHERE id = ?");
+        foreach ($vehicles as $v) {
+            if (isset($v['bootLitres'])) {
+                $syncBootStmt->execute([(int) $v['bootLitres'], $v['id']]);
+            }
+        }
+    }
 
     // Tự động nâng cấp cột rating cho bảng cars (US-09a AC2 & AC5)
     $ratingCol = $pdo->query("SHOW COLUMNS FROM cars LIKE 'rating'")->fetch();
@@ -350,7 +363,7 @@ function getDbConnection()
         $insertCarStmt = $pdo->prepare("
             INSERT INTO cars (
                 id, name, category, class_code, class_badge, service_type,
-                seats, bags, fuel_type, transmission, registration_plate, colour,
+                seats, boot_litres, fuel_type, transmission, registration_plate, colour,
                 gross_price, chauffeur_price, description, amenities, image_url, tags, status
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Automatic', ?, ?, ?, ?, ?, ?, ?, ?, 'Available')
         ");
@@ -375,7 +388,7 @@ function getDbConnection()
                 $v['classBadge'] ?? '',
                 $serviceType,
                 (int) $v['seats'],
-                (int) $v['bags'],
+                (int) ($v['bootLitres'] ?? 500),
                 $meta[3],
                 $meta[1],
                 $meta[2],

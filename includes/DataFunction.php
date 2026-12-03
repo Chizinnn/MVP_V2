@@ -279,7 +279,7 @@ function mapVehicleRow($row)
         'classBadge' => $row['class_badge'] ?? '',
         'serviceType' => $row['service_type'] ?? 'both',
         'seats' => (int)($row['seats'] ?? 4),
-        'bags' => (int)($row['bags'] ?? 2),
+        'bootLitres' => (int)($row['boot_litres'] ?? 500),
         'fuelType' => $row['fuel_type'] ?? 'Hybrid / Petrol',
         'transmission' => $row['transmission'] ?? 'Automatic',
         'registrationPlate' => $row['registration_plate'] ?? '',
@@ -523,7 +523,43 @@ function findVehicleById($vehicles, $carId)
     return null;
 }
 
-// Hàm 6: Tính tiền thuê xe theo giờ (US-11b: Net = hourly rate * hours + fixed add-ons; Online -15%, sau đó + VAT 20%)
+/**
+ * Kiểm tra user có đủ điều kiện hưởng ưu đãi 15% cho lần đặt xe trực tuyến đầu tiên không.
+ * - Không áp dụng cho Call Centre ($isCallCentreMode = true).
+ * - Khách chưa đăng nhập ($activeUser = null) tạm tính theo mức ưu đãi lần đầu (sẽ kiểm tra lại khi đăng nhập/thanh toán).
+ * - Đã đăng nhập: chỉ áp dụng nếu user chưa có đơn đặt xe online hợp lệ nào trước đó (bỏ qua CANCELLED / EXPIRED / PENDING_PAYMENT).
+ */
+function isEligibleForFirstOnlineBookingDiscount($pdo, $activeUser, $isCallCentreMode = false)
+{
+    if ($isCallCentreMode) {
+        return false;
+    }
+    if (empty($activeUser) || !($pdo instanceof PDO)) {
+        return true;
+    }
+
+    $userId = (int)($activeUser['id'] ?? 0);
+    $userEmail = trim((string)($activeUser['email'] ?? ''));
+    if ($userId <= 0 && $userEmail === '') {
+        return true;
+    }
+
+    static $hasChannelCol = null;
+    if ($hasChannelCol === null) {
+        $hasChannelCol = (bool)$pdo->query("SHOW COLUMNS FROM bookings LIKE 'channel'")->fetch();
+    }
+
+    $channelFilter = $hasChannelCol ? " AND COALESCE(channel, 'ONLINE') = 'ONLINE'" : '';
+    $sql = "SELECT COUNT(*) FROM bookings
+            WHERE ((? > 0 AND user_id = ?) OR (? <> '' AND user_email = ?))
+              AND status NOT IN ('CANCELLED', 'EXPIRED', 'PENDING_PAYMENT'){$channelFilter}";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$userId, $userId, $userEmail, $userEmail]);
+
+    return ((int)$stmt->fetchColumn()) === 0;
+}
+
+// Hàm 6: Tính tiền thuê xe theo giờ (US-11b: Net = hourly rate * hours + fixed add-ons; Online -15% lần đầu, sau đó + VAT 20%)
 function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extraDriver = false, $applyDiscount = true, $extraOptions = [])
 {
     $hours = ((float)$rentalHours < 3.0) ? 3.0 : (float)$rentalHours;

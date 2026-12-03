@@ -124,12 +124,18 @@ function pickAvailableCars($allAvailable, $preferredIds, $limit)
 $recommendedSelfDriveCar = getHighestRatedRecommendedCar($allAvailableSelfDrive);
 $recommendedChauffeurCar = getHighestRatedRecommendedCar($allAvailableChauffeur);
 
-// Danh sách xe tự lái còn trống hiển thị ở trang chủ (tối đa 4 xe)
-$selfDriveIds = ['polestar-2', 'tesla-model-y', 'lexus-es-300h', 'bmw-i5-edrive'];
+// Danh sách xe tự lái còn trống hiển thị ở trang chủ (tối đa 4 xe, luôn ưu tiên xe rating cao nhất lên đầu)
+$selfDriveIds = array_values(array_unique(array_filter(array_merge(
+    $recommendedSelfDriveCar ? [$recommendedSelfDriveCar['id']] : [],
+    ['polestar-2', 'tesla-model-y', 'lexus-es-300h', 'bmw-i5-edrive']
+))));
 $selfDriveFleet = pickAvailableCars($allAvailableSelfDrive, $selfDriveIds, 4);
 
-// Danh sách xe có tài xế còn trống được yêu thích nhất (tối đa 3 xe)
-$popularChauffeurIds = ['mercedes-s-class', 'bmw-7-series', 'range-rover-autobiography'];
+// Danh sách xe có tài xế còn trống được yêu thích nhất (tối đa 3 xe, luôn ưu tiên xe rating cao nhất lên đầu)
+$popularChauffeurIds = array_values(array_unique(array_filter(array_merge(
+    $recommendedChauffeurCar ? [$recommendedChauffeurCar['id']] : [],
+    ['mercedes-s-class', 'bmw-7-series', 'range-rover-autobiography']
+))));
 $popularChauffeurFleet = pickAvailableCars($allAvailableChauffeur, $popularChauffeurIds, 3);
 
 include __DIR__ . '/templates/hero-ev.html.php';

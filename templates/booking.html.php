@@ -1037,13 +1037,18 @@ $ratingFilterOptions = [
                 <?php endif; ?>
                 <?php if (!empty($applyOnlineDiscount)): ?>
                   <div class="flex items-center justify-between text-emerald-700 font-medium">
-                    <span>15% Online Discount</span>
+                    <span>15% First Online Booking Discount</span>
                     <strong class="font-mono">-£<?= number_format($pricing['discount'], 2) ?></strong>
                   </div>
-                <?php else: ?>
+                <?php elseif (!empty($isCallCentreMode)): ?>
                   <div class="flex items-center justify-between text-amber-800 font-medium">
                     <span>Standard Gross Tariff (Call Centre)</span>
                     <strong class="font-mono text-xs uppercase tracking-wider">No 15% Online Discount</strong>
+                  </div>
+                <?php else: ?>
+                  <div class="flex items-center justify-between text-slate-500 font-medium">
+                    <span>Standard Rate</span>
+                    <strong class="font-mono text-xs">First-order 15% offer used</strong>
                   </div>
                 <?php endif; ?>
                 <div class="flex items-center justify-between text-slate-700 pb-4 border-b border-black/10">

@@ -144,8 +144,8 @@ $bookUrl = 'booking.php?step=2&car_id=' . urlencode($car['id']) . '&' . $schedul
               <strong class="text-sm font-bold text-slate-900"><?= (int)$car['seats'] ?> Seats</strong>
             </div>
             <div class="p-3 rounded-xl bg-white border">
-              <small class="block text-[11px] text-slate-500">Luggage</small>
-              <strong class="text-sm font-bold text-slate-900"><?= (int)$car['bags'] ?> Bags</strong>
+              <small class="block text-[11px] text-slate-500">Boot Space</small>
+              <strong class="text-sm font-bold text-slate-900"><?= (int)($car['bootLitres'] ?? 500) ?> L</strong>
             </div>
             <div class="p-3 rounded-xl bg-white border">
               <small class="block text-[11px] text-slate-500">Fuel / Drive</small>

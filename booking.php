@@ -34,7 +34,7 @@ if (!empty($_SESSION['staff']) && !refreshActingCustomer($pdo)) {
 $isStaffLoggedIn = !empty($_SESSION['staff']) && ($_SESSION['staff']['role'] ?? '') === 'staff';
 $isCallCentreMode = $isStaffLoggedIn && !empty($_SESSION['acting_customer']);
 $activeBookingUser = $isCallCentreMode ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
-$applyOnlineDiscount = !$isCallCentreMode;
+$applyOnlineDiscount = isEligibleForFirstOnlineBookingDiscount($pdo, $activeBookingUser, $isCallCentreMode);
 
 // Tài khoản tạo qua Call Centre phải đổi mật khẩu mặc định trước khi tự đặt xe (US-24b AC6)
 if (!$isCallCentreMode && !empty($_SESSION['user']['must_change_password'])) {

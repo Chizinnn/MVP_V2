@@ -84,15 +84,15 @@
       <!-- Right Actions: Special Offers, Search & Sign In -->
       <div class="flex items-center gap-3 shrink-0">
         <!-- Special Offers: 15% discount -->
-        <a 
-          href="hero-ev.php#special-offer"
+        <button
+          type="button"
           id="btnSpecialOffersPromo"
           class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-mono text-[11px] font-bold hover:bg-emerald-900 transition-all cursor-pointer"
           title="View 15% Online Discount Offer"
         >
           <span>Offer</span>
           <span class="text-white">-15%</span>
-        </a>
+        </button>
 
         <!-- Sign In Button -->
         <a 
@@ -273,7 +273,7 @@
                   <div class="flex items-center gap-3 text-xs font-bold text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100">
                     <span class="flex items-center gap-1.5">👤 <?= (int)($car['seats'] ?? 4) ?> Passengers</span>
                     <span class="text-slate-300">•</span>
-                    <span class="flex items-center gap-1.5">🧳 <?= (int)($car['bags'] ?? 2) ?> Suitcases</span>
+                    <span class="flex items-center gap-1.5">🧳 <?= (int)($car['bootLitres'] ?? 500) ?> L Boot</span>
                   </div>
 
                   <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
@@ -327,5 +327,6 @@
     </a>
   </aside>
 
+  <?php include __DIR__ . '/partials/offer-modal.html.php'; ?>
 </body>
 </html>

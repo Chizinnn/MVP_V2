@@ -104,15 +104,15 @@ $isSelfDrive = ($activeService === 'self_drive');
           <span class="hidden md:inline-block h-4 w-px bg-white/25 mr-1" aria-hidden="true"></span>
 
           <!-- Special Offers: 15% discount -->
-          <a 
-            href="hero-ev.php#special-offer"
+          <button
+            type="button"
             id="btnSpecialOffersPromo"
             class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-mono text-[11px] font-bold hover:bg-emerald-900 transition-all cursor-pointer"
             title="Click to view 15% Online Discount Offer"
           >
             <span>Offer</span>
             <span class="text-white">-15%</span>
-          </a>
+          </button>
         <?php endif; ?>
 
         <!-- Sign In / Register / User Account Dropdown / Staff Desk -->
@@ -558,168 +558,178 @@ $isSelfDrive = ($activeService === 'self_drive');
   </section>
 
   <!-- ========================================================
-       SECTION 2: RECOMMENDED VEHICLES (US-09a AC5 — 1 Self-Drive + 1 Chauffeur, Highest Rated)
+       SECTION 2A: SELF-DRIVE VEHICLES (Hire without Driver)
        ======================================================== -->
-    <section class="bg-white py-14 sm:py-16 px-4 sm:px-6 border-b border-slate-200">
-      <div class="max-w-[1400px] mx-auto space-y-8">
+    <section class="bg-white py-12 sm:py-14 px-4 sm:px-6 border-b border-slate-200">
+      <div class="max-w-[1400px] mx-auto space-y-7">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span class="text-xs font-mono font-bold uppercase tracking-widest text-emerald-600">
-              RECOMMENDED FOR YOU · HIGHEST RATED
+              HIRE WITHOUT DRIVER · SELF-DRIVE
             </span>
             <h2 class="font-serif text-2xl sm:text-3xl font-bold text-[#101513] mt-1">
-              Top Rated Available Vehicles
+              Top Rated Self-Drive Vehicles
             </h2>
           </div>
-          <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-            <?php if (empty($isUnder17)): ?>
-              <a
-                href="booking.php?step=1&amp;service=self_drive&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>"
-                class="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#101513] font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition shrink-0"
-              >
-                <span>Browse Self-Drive</span>
-                <span>→</span>
-              </a>
-            <?php endif; ?>
-            <a
-              href="booking.php?step=1&amp;service=chauffeur&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>"
-              class="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#101513] font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition shrink-0"
-            >
-              <span>Browse Chauffeur</span>
-              <span>→</span>
+        </div>
+
+        <?php if (!empty($isUnder17)): ?>
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 flex flex-col justify-between gap-4">
+            <p class="text-sm font-semibold text-amber-950">
+              Hire without Driver (Self-Drive) is unavailable for customers under 17.
+            </p>
+          </div>
+        <?php elseif (!empty($selfDriveFleet)): ?>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <?php foreach ($selfDriveFleet as $idx => $car): ?>
+              <?php
+                $isTopRated = ($recommendedSelfDriveCar && $car['id'] === $recommendedSelfDriveCar['id']) || $idx === 0;
+                $sdDetailUrl = 'car-detail.php?car_id=' . urlencode($car['id']) . '&service=self_drive&from=home&' . $homeScheduleQueryParams;
+                $sdBookUrl = 'booking.php?step=2&service=self_drive&car_id=' . urlencode($car['id']) . '&' . $homeScheduleQueryParams;
+              ?>
+              <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition shadow-xs">
+                <div>
+                  <a href="<?= htmlspecialchars($sdDetailUrl) ?>" class="block aspect-[16/10] bg-slate-100 overflow-hidden relative">
+                    <img
+                      src="<?= htmlspecialchars($car['image']) ?>"
+                      alt="<?= htmlspecialchars($car['name']) ?>"
+                      class="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                    <?php if ($isTopRated): ?>
+                      <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/85 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
+                        Recommended
+                      </span>
+                    <?php endif; ?>
+                    <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-mono text-xs font-bold">
+                      ★ <?= number_format((float)($car['rating'] ?? 4.80), 2) ?>
+                    </span>
+                  </a>
+                  <div class="p-4 space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="text-base font-bold text-[#101513] leading-snug">
+                        <a href="<?= htmlspecialchars($sdDetailUrl) ?>" class="hover:text-emerald-700 transition">
+                          <?= htmlspecialchars($car['name']) ?>
+                        </a>
+                      </h3>
+                      <span class="text-[10px] font-mono uppercase text-slate-500 shrink-0 pt-0.5"><?= htmlspecialchars($car['category']) ?></span>
+                    </div>
+                    <p class="text-xs text-slate-500 font-medium">
+                      <?= (int)$car['seats'] ?> Seats · <?= (int)($car['bootLitres'] ?? 500) ?> L Boot · <?= htmlspecialchars($car['classBadge']) ?>
+                    </p>
+                  </div>
+                </div>
+
+                <div class="px-4 pb-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                  <div class="whitespace-nowrap">
+                    <strong class="text-base font-mono font-bold text-[#101513]">£<?= number_format((float)$car['netPrice'], 2) ?></strong>
+                    <span class="text-xs text-slate-500">/hr</span>
+                  </div>
+                  <a
+                    href="<?= htmlspecialchars($sdBookUrl) ?>"
+                    class="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
+                  >
+                    Book Self-Drive →
+                  </a>
+                </div>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        <?php else: ?>
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 flex flex-col justify-between gap-4">
+            <p class="text-sm font-semibold text-amber-950">
+              No Self-Drive vehicles are available for the selected schedule.
+            </p>
+            <a href="booking.php?step=1&amp;service=self_drive&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>" class="h-10 px-4 rounded-xl bg-amber-900 text-white font-bold text-xs inline-flex items-center justify-center self-start">
+              Check Alternative Times →
             </a>
+          </div>
+        <?php endif; ?>
+      </div>
+    </section>
+
+  <!-- ========================================================
+       SECTION 2B: CHAUFFEUR VEHICLES (Hire with Driver)
+       ======================================================== -->
+    <section class="bg-[#f8faf9] py-12 sm:py-14 px-4 sm:px-6 border-b border-slate-200">
+      <div class="max-w-[1400px] mx-auto space-y-7">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span class="text-xs font-mono font-bold uppercase tracking-widest text-emerald-600">
+              HIRE WITH DRIVER · CHAUFFEUR
+            </span>
+            <h2 class="font-serif text-2xl sm:text-3xl font-bold text-[#101513] mt-1">
+              Top Rated Chauffeur Vehicles
+            </h2>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <!-- Card 1: Recommended Hire without Driver (Self-Drive) -->
-          <?php if (!empty($recommendedSelfDriveCar) && empty($isUnder17)): ?>
-            <?php
-              $recSd = $recommendedSelfDriveCar;
-              $recSdDetailUrl = 'car-detail.php?car_id=' . urlencode($recSd['id']) . '&service=self_drive&from=home&' . $homeScheduleQueryParams;
-              $recSdBookUrl = 'booking.php?step=2&service=self_drive&car_id=' . urlencode($recSd['id']) . '&' . $homeScheduleQueryParams;
-            ?>
-            <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition shadow-xs">
-              <div>
-                <a href="<?= htmlspecialchars($recSdDetailUrl) ?>" class="block aspect-[16/9] bg-slate-100 overflow-hidden relative">
-                  <img
-                    src="<?= htmlspecialchars($recSd['image']) ?>"
-                    alt="<?= htmlspecialchars($recSd['name']) ?>"
-                    class="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/85 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
-                    Recommended · Hire without Driver
-                  </span>
-                  <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-mono text-xs font-bold">
-                    ★ <?= number_format((float)($recSd['rating'] ?? 4.80), 2) ?>
-                  </span>
-                </a>
-                <div class="p-5 space-y-1.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-lg font-bold text-[#101513] leading-snug">
-                      <a href="<?= htmlspecialchars($recSdDetailUrl) ?>" class="hover:text-emerald-700 transition">
-                        <?= htmlspecialchars($recSd['name']) ?>
-                      </a>
-                    </h3>
-                    <span class="text-[11px] font-mono uppercase text-slate-500"><?= htmlspecialchars($recSd['category']) ?></span>
+        <?php if (!empty($popularChauffeurFleet)): ?>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <?php foreach ($popularChauffeurFleet as $idx => $car): ?>
+              <?php
+                $isTopRated = ($recommendedChauffeurCar && $car['id'] === $recommendedChauffeurCar['id']) || $idx === 0;
+                $chDetailUrl = 'car-detail.php?car_id=' . urlencode($car['id']) . '&service=chauffeur&from=home&' . $homeScheduleQueryParams;
+                $chBookUrl = 'booking.php?step=2&service=chauffeur&car_id=' . urlencode($car['id']) . '&' . $homeScheduleQueryParams;
+              ?>
+              <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition shadow-xs">
+                <div>
+                  <a href="<?= htmlspecialchars($chDetailUrl) ?>" class="block aspect-[16/10] bg-slate-100 overflow-hidden relative">
+                    <img
+                      src="<?= htmlspecialchars($car['image']) ?>"
+                      alt="<?= htmlspecialchars($car['name']) ?>"
+                      class="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                    <?php if ($isTopRated): ?>
+                      <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
+                        Recommended
+                      </span>
+                    <?php endif; ?>
+                    <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-mono text-xs font-bold">
+                      ★ <?= number_format((float)($car['rating'] ?? 4.80), 2) ?>
+                    </span>
+                  </a>
+                  <div class="p-5 space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="text-lg font-bold text-[#101513] leading-snug">
+                        <a href="<?= htmlspecialchars($chDetailUrl) ?>" class="hover:text-emerald-700 transition">
+                          <?= htmlspecialchars($car['name']) ?>
+                        </a>
+                      </h3>
+                      <span class="text-[11px] font-mono uppercase text-slate-500 shrink-0 pt-1"><?= htmlspecialchars($car['category']) ?></span>
+                    </div>
+                    <p class="text-xs text-slate-500 font-medium">
+                      <?= (int)$car['seats'] ?> Passengers · <?= (int)($car['bootLitres'] ?? 500) ?> L Boot · Chauffeur Included
+                    </p>
                   </div>
-                  <p class="text-xs text-slate-500 font-medium">
-                    <?= (int)$recSd['seats'] ?> Seats · <?= (int)$recSd['bags'] ?> Bags · <?= htmlspecialchars($recSd['classBadge']) ?>
-                  </p>
                 </div>
-              </div>
 
-              <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                <div class="whitespace-nowrap">
-                  <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)$recSd['netPrice'], 2) ?></strong>
-                  <span class="text-xs text-slate-500">/hr</span>
-                </div>
-                <a
-                  href="<?= htmlspecialchars($recSdBookUrl) ?>"
-                  class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
-                >
-                  Book Self-Drive →
-                </a>
-              </div>
-            </article>
-          <?php else: ?>
-            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 flex flex-col justify-between gap-4">
-              <p class="text-sm font-semibold text-amber-950">
-                <?= !empty($isUnder17)
-                  ? 'Hire without Driver (Self-Drive) is unavailable for customers under 17.'
-                  : 'No Self-Drive vehicles are available for the selected schedule.' ?>
-              </p>
-              <?php if (empty($isUnder17)): ?>
-                <a href="booking.php?step=1&amp;service=self_drive&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>" class="h-10 px-4 rounded-xl bg-amber-900 text-white font-bold text-xs inline-flex items-center justify-center self-start">
-                  Check Alternative Times →
-                </a>
-              <?php endif; ?>
-            </div>
-          <?php endif; ?>
-
-          <!-- Card 2: Recommended Hire with Driver (Chauffeur) -->
-          <?php if (!empty($recommendedChauffeurCar)): ?>
-            <?php
-              $recCh = $recommendedChauffeurCar;
-              $recChDetailUrl = 'car-detail.php?car_id=' . urlencode($recCh['id']) . '&service=chauffeur&from=home&' . $homeScheduleQueryParams;
-              $recChBookUrl = 'booking.php?step=2&service=chauffeur&car_id=' . urlencode($recCh['id']) . '&' . $homeScheduleQueryParams;
-            ?>
-            <article class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-emerald-600/50 transition shadow-xs">
-              <div>
-                <a href="<?= htmlspecialchars($recChDetailUrl) ?>" class="block aspect-[16/9] bg-slate-100 overflow-hidden relative">
-                  <img
-                    src="<?= htmlspecialchars($recCh['image']) ?>"
-                    alt="<?= htmlspecialchars($recCh['name']) ?>"
-                    class="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
-                    Recommended · Hire with Driver
-                  </span>
-                  <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-mono text-xs font-bold">
-                    ★ <?= number_format((float)($recCh['rating'] ?? 4.80), 2) ?>
-                  </span>
-                </a>
-                <div class="p-5 space-y-1.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-lg font-bold text-[#101513] leading-snug">
-                      <a href="<?= htmlspecialchars($recChDetailUrl) ?>" class="hover:text-emerald-700 transition">
-                        <?= htmlspecialchars($recCh['name']) ?>
-                      </a>
-                    </h3>
-                    <span class="text-[11px] font-mono uppercase text-slate-500"><?= htmlspecialchars($recCh['category']) ?></span>
+                <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                  <div class="whitespace-nowrap">
+                    <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)($car['chauffeurNetPrice'] ?? $car['netPrice']), 2) ?></strong>
+                    <span class="text-xs text-slate-500">/hr</span>
                   </div>
-                  <p class="text-xs text-slate-500 font-medium">
-                    <?= (int)$recCh['seats'] ?> Passengers · <?= (int)$recCh['bags'] ?> Bags · Chauffeur Included
-                  </p>
+                  <a
+                    href="<?= htmlspecialchars($chBookUrl) ?>"
+                    class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
+                  >
+                    Book Chauffeur →
+                  </a>
                 </div>
-              </div>
-
-              <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                <div class="whitespace-nowrap">
-                  <strong class="text-lg font-mono font-bold text-[#101513]">£<?= number_format((float)($recCh['chauffeurNetPrice'] ?? $recCh['netPrice']), 2) ?></strong>
-                  <span class="text-xs text-slate-500">/hr</span>
-                </div>
-                <a
-                  href="<?= htmlspecialchars($recChBookUrl) ?>"
-                  class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center justify-center transition whitespace-nowrap"
-                >
-                  Book Chauffeur →
-                </a>
-              </div>
-            </article>
-          <?php else: ?>
-            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 flex flex-col justify-between gap-4">
-              <p class="text-sm font-semibold text-amber-950">
-                No Chauffeur vehicles are available for the selected schedule.
-              </p>
-              <a href="booking.php?step=1&amp;service=chauffeur&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>" class="h-10 px-4 rounded-xl bg-amber-900 text-white font-bold text-xs inline-flex items-center justify-center self-start">
-                Check Alternative Times →
-              </a>
-            </div>
-          <?php endif; ?>
-        </div>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        <?php else: ?>
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 flex flex-col justify-between gap-4">
+            <p class="text-sm font-semibold text-amber-950">
+              No Chauffeur vehicles are available for the selected schedule.
+            </p>
+            <a href="booking.php?step=1&amp;service=chauffeur&amp;<?= htmlspecialchars($homeScheduleQueryParams) ?>" class="h-10 px-4 rounded-xl bg-amber-900 text-white font-bold text-xs inline-flex items-center justify-center self-start">
+              Check Alternative Times →
+            </a>
+          </div>
+        <?php endif; ?>
       </div>
     </section>
 
@@ -795,6 +805,8 @@ $isSelfDrive = ($activeService === 'self_drive');
 
     </div>
   </div>
+
+  <?php include __DIR__ . '/partials/offer-modal.html.php'; ?>
 
   <script>
     window.ECAR_UK_NOW_STR = '<?= date('Y-m-d\TH:i:s') ?>';

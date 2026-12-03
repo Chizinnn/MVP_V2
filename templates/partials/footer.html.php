@@ -56,14 +56,7 @@ $currentYear = date('Y');
             <svg class="ecar-footer-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-          </a>
-        <?php else: ?>
-          <a href="login.php?redirect=call-centre.php">
-            <span>Staff Portal (Call Centre)</span>
-            <svg class="ecar-footer-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </a>
+          </a>  
         <?php endif; ?>
       </nav>
 
