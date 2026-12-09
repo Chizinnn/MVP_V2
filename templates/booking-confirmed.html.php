@@ -87,7 +87,8 @@
                 <?= !empty($resendEmailFailed) ? '⚠' : '✓' ?> <?= htmlspecialchars($resendEmailNotice) ?>
               </p>
             <?php endif; ?>
-            <p id="emailFallback60sNotice" class="<?= empty($emailStatus['sent']) ? '' : 'hidden' ?> mt-2 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+            <!-- [US-18a AC5] Warning banner if confirmation email delivery fails within 60 seconds -->
+          <p id="emailFallback60sNotice" class="<?= empty($emailStatus['sent']) ? '' : 'hidden' ?> mt-2 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
               If you did not receive the email, please click resend or contact us.
             </p>
             <form action="booking-confirmed.php?ref=<?= urlencode($booking['ref']) ?>" method="POST" class="no-print mt-2.5 flex flex-wrap items-center gap-2">
@@ -284,6 +285,7 @@
           >
             <span>Download Receipt</span>
           </a>
+          <!-- [US-19 AC4] Print A4 receipt -->
           <button
             type="button"
             onclick="window.print()"

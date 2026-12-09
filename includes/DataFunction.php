@@ -1,11 +1,16 @@
 <?php
 /**
- * Các hàm xử lý logic đặt xe (Tầng 2)
+ * Core Booking, Pricing, Availability, Location Validation & Call Centre Business Logic.
  */
 
 date_default_timezone_set('Europe/London');
 
-// Hàm phụ: Tạo mốc giờ mặc định chẵn 30 phút (sau hiện tại ít nhất 1 tiếng, thuê 3 tiếng)
+/**
+ * Generate default pick-up and return timestamps aligned to 30-minute intervals
+ * (at least 1 hour from now, 3-hour default rental duration).
+ *
+ * @return array{pickup: int, return: int}
+ */
 function getDefaultRentalTimestamps()
 {
     $baseTs = time() + 3600;
@@ -22,7 +27,18 @@ function getDefaultRentalTimestamps()
     return ['pickup' => $pickupTs, 'return' => $returnTs];
 }
 
-// Hàm 1: Kiểm tra ngày giờ nhận/trả xe và tính số giờ thuê (bước 0.5h, tối thiểu 3h, đặt trước tối thiểu 30p)
+/**
+ * Validate pick-up/return schedule and compute billable rental hours
+ * (rounded up to 0.5h increments, minimum 3h duration, minimum 30-minute advance notice).
+ *
+ * [US-09a AC1] [US-10 AC2] [US-11b AC1] [US-12b AC3] Schedule validation and 0.5h billing increment.
+ *
+ * @param string $pickupDate
+ * @param string $pickupTime
+ * @param string $returnDate
+ * @param string $returnTime
+ * @return array
+ */
 function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
 {
     $pickupStr = trim($pickupDate) . ' ' . trim($pickupTime);
@@ -31,7 +47,7 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
     $pickupTimestamp = strtotime($pickupStr);
     $returnTimestamp = strtotime($returnStr);
 
-    // Kiểm tra định dạng ngày giờ hợp lệ
+    // Reject unparseable date/time inputs.
     if ($pickupTimestamp === false || $returnTimestamp === false) {
         return [
             'valid' => false,
@@ -48,7 +64,7 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
         ];
     }
 
-    // Kiểm tra thời gian nhận xe không ở quá khứ và cách hiện tại ít nhất 30 phút (US-09a AC1, US-10 AC2)
+    // [US-09a AC1] [US-10 AC2] Enforce at least 30 minutes advance notice before pick-up.
     $minPickupTimestamp = time() + (30 * 60);
     if ($pickupTimestamp < $minPickupTimestamp) {
         return [
@@ -66,7 +82,7 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
         ];
     }
 
-    // Kiểm tra giờ trả xe phải sau giờ nhận xe
+    // Return time must be strictly after pick-up time.
     if ($returnTimestamp <= $pickupTimestamp) {
         return [
             'valid' => false,
@@ -83,7 +99,7 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
         ];
     }
 
-    // Kiểm tra thời lượng thuê tối thiểu 3 giờ (US-09a AC1, US-11b AC1)
+    // [US-09a AC1] [US-11b AC1] Enforce minimum 3-hour rental duration.
     $diffSeconds = $returnTimestamp - $pickupTimestamp;
     $diffMinutes = $diffSeconds / 60;
     if ($diffMinutes < 180) {
@@ -102,7 +118,7 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
         ];
     }
 
-    // Tính tổng số giờ theo bội số 0.5h (30 phút)
+    // Round up total duration to the nearest 0.5-hour (30-minute) increment.
     $hours = (float)(ceil($diffMinutes / 30) * 0.5);
     if ($hours < 3.0) {
         $hours = 3.0;
@@ -128,7 +144,13 @@ function parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime)
     ];
 }
 
-// Hàm 2: Đổi số giờ sang chữ dễ đọc (vd: "3 Hours Rental (3h)", "3.5 Hours Rental (3.5h)")
+/**
+ * Format total rental hours into a human-readable duration label
+ * (e.g. "3 Hours Rental (3h)", "3.5 Hours Rental (3.5h)").
+ *
+ * @param float|int $totalHours
+ * @return string
+ */
 function formatRentalDurationLabel($totalHours)
 {
     $totalHours = (float)$totalHours;
@@ -161,7 +183,19 @@ function formatRentalDurationLabel($totalHours)
     return $dayLabel . ' ' . $remText . 'h Rental (' . $hoursText . 'h)';
 }
 
-// Hàm 3: Kiểm tra 1 chiếc xe có trống trong khoảng thời gian khách chọn không
+/**
+ * Check whether a vehicle is available for the requested pick-up/return window.
+ *
+ * [US-11a AC2/AC4/AC5] Rejects overlaps against CONFIRMED bookings and active
+ * 10-minute PENDING_PAYMENT holds.
+ *
+ * @param string $carId
+ * @param int    $reqStart
+ * @param int    $reqEnd
+ * @param array  $bookings
+ * @param string $ignoreRef Booking reference to exclude (e.g. during retry payment)
+ * @return bool
+ */
 function isVehicleAvailable($carId, $reqStart, $reqEnd, $bookings, $ignoreRef = '')
 {
     $now = time();
@@ -169,17 +203,17 @@ function isVehicleAvailable($carId, $reqStart, $reqEnd, $bookings, $ignoreRef = 
     foreach ($bookings as $booking) {
         $status = strtoupper($booking['status'] ?? '');
 
-        // Bỏ qua đơn đã hủy hoặc đã hết hạn giữ xe
+        // Ignore cancelled or expired bookings.
         if ($status === 'CANCELLED' || $status === 'EXPIRED') {
             continue;
         }
 
-        // Bỏ qua chính đơn đang thanh toán lại (nếu có)
+        // Exclude the current booking when retrying payment.
         if ($ignoreRef !== '' && ($booking['ref'] ?? '') === $ignoreRef) {
             continue;
         }
 
-        // Với đơn đang chờ thanh toán (PENDING_PAYMENT), chỉ khóa xe nếu còn trong hạn 10 phút
+        // For PENDING_PAYMENT holds, block the vehicle only while within the 10-minute hold window.
         if ($status === 'PENDING_PAYMENT') {
             $lockedUntil = $booking['locked_until'] ?? '';
             $lockedTs = $lockedUntil !== '' ? strtotime($lockedUntil) : false;
@@ -188,7 +222,7 @@ function isVehicleAvailable($carId, $reqStart, $reqEnd, $bookings, $ignoreRef = 
             }
         }
 
-        // Bỏ qua nếu không phải xe đang xét
+        // Skip bookings for other vehicles.
         if (($booking['car_id'] ?? '') !== $carId) {
             continue;
         }
@@ -203,7 +237,7 @@ function isVehicleAvailable($carId, $reqStart, $reqEnd, $bookings, $ignoreRef = 
             continue;
         }
 
-        // Nếu hai khoảng thời gian bị giao nhau -> xe đã bận
+        // Two intervals overlap when startA < endB and endA > startB.
         if ($bStart < $reqEnd && $bEnd > $reqStart) {
             return false;
         }
@@ -212,7 +246,13 @@ function isVehicleAvailable($carId, $reqStart, $reqEnd, $bookings, $ignoreRef = 
     return true;
 }
 
-// Helper: Kiểm tra xe có hỗ trợ loại dịch vụ (self_drive / chauffeur) hay không
+/**
+ * Determine whether a vehicle supports the requested service type ('self_drive', 'chauffeur', or 'all').
+ *
+ * @param array  $vehicle
+ * @param string $service
+ * @return bool
+ */
 function vehicleSupportsService($vehicle, $service = 'all')
 {
     if ($service === '' || $service === 'all') {
@@ -222,14 +262,21 @@ function vehicleSupportsService($vehicle, $service = 'all')
     if ($serviceType !== 'both' && $serviceType !== $service) {
         return false;
     }
-    // Hire with Driver: xe lấy từ DB phải có tài xế đang Available
+    // Hire with Driver requires an assigned chauffeur in Available status.
     if ($service === 'chauffeur' && array_key_exists('driver', $vehicle)) {
         return !empty($vehicle['driver']) && ($vehicle['driver']['status'] ?? 'Available') === 'Available';
     }
     return true;
 }
 
-// Helper: Trích xuất hãng xe (Brand) từ tên xe để lọc ở trang duyệt xe (US-09a AC2)
+/**
+ * Extract the vehicle brand name from its display name for search filtering.
+ *
+ * [US-09a AC2] Brand filter extraction.
+ *
+ * @param string $carName
+ * @return string
+ */
 function extractCarBrand($carName)
 {
     $name = trim((string)$carName);
@@ -246,7 +293,12 @@ function extractCarBrand($carName)
     return $parts[0] ?? 'Other';
 }
 
-// Helper: Chuẩn hóa dữ liệu 1 dòng từ bảng cars (+ LEFT JOIN drivers) thành cấu trúc chuẩn
+/**
+ * Normalize a joined cars + drivers database row into the canonical vehicle array shape.
+ *
+ * @param array $row
+ * @return array
+ */
 function mapVehicleRow($row)
 {
     $gross = (float)($row['gross_price'] ?? 0);
@@ -298,7 +350,13 @@ function mapVehicleRow($row)
     ];
 }
 
-// Lấy danh sách xe từ MySQL (kèm thông tin tài xế), có thể lọc theo service ('self_drive' | 'chauffeur' | 'all')
+/**
+ * Fetch available fleet vehicles with optional driver details from MySQL.
+ *
+ * @param PDO    $pdo
+ * @param string $service Filter by 'self_drive', 'chauffeur', or 'all'
+ * @return array
+ */
 function getVehiclesFromDb($pdo, $service = 'all')
 {
     $sql = "SELECT c.*,
@@ -319,7 +377,7 @@ function getVehiclesFromDb($pdo, $service = 'all')
     if ($service === 'self_drive') {
         $sql .= " AND c.service_type IN ('self_drive', 'both')";
     } elseif ($service === 'chauffeur') {
-        // Hire with Driver: xe phải có tài xế đang Available (xe chưa có tài xế thì không cho đặt có tài xế)
+        // Hire with Driver requires an assigned chauffeur in Available status.
         $sql .= " AND c.service_type IN ('chauffeur', 'both') AND d.id IS NOT NULL AND d.status = 'Available'";
     }
 
@@ -333,7 +391,13 @@ function getVehiclesFromDb($pdo, $service = 'all')
     return $list;
 }
 
-// Lấy chi tiết 1 xe kèm tài xế theo car_id từ MySQL
+/**
+ * Fetch a single vehicle and its assigned driver details by car ID.
+ *
+ * @param PDO    $pdo
+ * @param string $carId
+ * @return array|null
+ */
 function findVehicleWithDriverById($pdo, $carId)
 {
     $sql = "SELECT c.*,
@@ -360,18 +424,28 @@ function findVehicleWithDriverById($pdo, $carId)
     return mapVehicleRow($row);
 }
 
-// Hàm 4: Lọc ra danh sách tất cả các xe đang trống (theo Car Size và Service Type nếu có chọn)
+/**
+ * Filter vehicles by availability, service type, and optional vehicle category.
+ *
+ * @param array  $vehicles
+ * @param int    $reqStart
+ * @param int    $reqEnd
+ * @param array  $bookings
+ * @param string $carSize
+ * @param string $service
+ * @return array
+ */
 function getAvailableVehicles($vehicles, $reqStart, $reqEnd, $bookings, $carSize = 'all', $service = 'all')
 {
     $availableList = [];
 
     foreach ($vehicles as $vehicle) {
-        // Lọc theo loại dịch vụ (self_drive / chauffeur) nếu xe có serviceType
+        // Filter by requested service type.
         if (!vehicleSupportsService($vehicle, $service)) {
             continue;
         }
 
-        // Nếu người dùng chọn 1 car size cụ thể thì lọc theo category đó
+        // Filter by vehicle category when a specific car size is selected.
         if ($carSize !== '' && $carSize !== 'all') {
             if (($vehicle['category'] ?? '') !== $carSize) {
                 continue;
@@ -387,15 +461,21 @@ function getAvailableVehicles($vehicles, $reqStart, $reqEnd, $bookings, $carSize
     return $availableList;
 }
 
-// Hàm 4a: Sắp xếp danh sách xe theo lựa chọn của khách ở Step 1
-// $sort: 'default' | 'rating_desc' | 'price_asc' | 'price_desc' | 'seats_desc'
+/**
+ * Sort available vehicles according to the customer's Step 1 preference.
+ *
+ * @param array  $vehicles
+ * @param string $sort    'default' | 'rating_desc' | 'price_asc' | 'price_desc' | 'seats_desc'
+ * @param string $service 'self_drive' | 'chauffeur'
+ * @return array
+ */
 function sortVehicles($vehicles, $sort = 'default', $service = 'self_drive')
 {
     if ($sort === 'default' || count($vehicles) < 2) {
         return $vehicles;
     }
 
-    // Giá theo ngày đúng với loại dịch vụ đang xem (Chauffeur dùng chauffeurPrice)
+    // Use chauffeur hourly rate when browsing Hire with Driver.
     $rateOf = function ($vehicle) use ($service) {
         if ($service === 'chauffeur' && isset($vehicle['chauffeurPrice'])) {
             return (float)$vehicle['chauffeurPrice'];
@@ -410,21 +490,29 @@ function sortVehicles($vehicles, $sort = 'default', $service = 'self_drive')
         }
         if ($sort === 'seats_desc') {
             $cmp = (int)($b['seats'] ?? 0) <=> (int)($a['seats'] ?? 0);
-            // Cùng số ghế thì xe rẻ hơn đứng trước
+            // Break seat-count ties by ascending price.
             return $cmp !== 0 ? $cmp : ($rateOf($a) <=> $rateOf($b));
         }
         $cmp = $rateOf($a) <=> $rateOf($b);
         if ($sort === 'price_desc') {
             $cmp = -$cmp;
         }
-        // Cùng giá thì sắp theo tên để thứ tự luôn ổn định
+        // Tie-break by vehicle name for deterministic ordering.
         return $cmp !== 0 ? $cmp : strcmp((string)($a['name'] ?? ''), (string)($b['name'] ?? ''));
     });
 
     return $vehicles;
 }
 
-// Hàm 4c: Lọc xe theo số ghế, hãng xe (brand) và rating tối thiểu (US-09a AC2)
+/**
+ * Filter vehicles by minimum seat count, brand, and minimum rating.
+ *
+ * [US-09a AC2] Multi-attribute fleet filtering.
+ *
+ * @param array $vehicles
+ * @param array $filters
+ * @return array
+ */
 function filterVehicles($vehicles, $filters = [])
 {
     $minSeats = (int)($filters['seats'] ?? 0);
@@ -448,7 +536,14 @@ function filterVehicles($vehicles, $filters = [])
     }));
 }
 
-// Helper: Lấy danh sách hãng xe duy nhất để đổ vào dropdown filter (US-09a AC2)
+/**
+ * Return a sorted list of unique vehicle brands for the search filter dropdown.
+ *
+ * [US-09a AC2] Vehicle brand filter options.
+ *
+ * @param array $vehicles
+ * @return string[]
+ */
 function getAvailableCarBrands($vehicles)
 {
     $brands = [];
@@ -462,7 +557,14 @@ function getAvailableCarBrands($vehicles)
     return $brands;
 }
 
-// Helper: Chọn 1 xe được đề xuất có rating cao nhất trong danh sách xe còn trống (US-09a AC5)
+/**
+ * Select the highest-rated vehicle among available vehicles as the recommended option.
+ *
+ * [US-09a AC5] Top-rated vehicle recommendation.
+ *
+ * @param array $availableVehicles
+ * @return array|null
+ */
 function getHighestRatedRecommendedCar($availableVehicles)
 {
     if (empty($availableVehicles)) {
@@ -472,7 +574,20 @@ function getHighestRatedRecommendedCar($availableVehicles)
     return $sorted[0] ?? null;
 }
 
-// Hàm 4b: Tìm các khung giờ lân cận còn xe trống khi khung giờ hiện tại hết xe (US-11a)
+/**
+ * Suggest nearby available time windows when the requested slot has no available vehicles.
+ *
+ * [US-09a AC3] [US-11a AC3] Alternative time-slot suggestions.
+ *
+ * @param array  $vehicles
+ * @param int    $reqStart
+ * @param int    $reqEnd
+ * @param array  $bookings
+ * @param string $carSize
+ * @param int    $limit
+ * @param string $service
+ * @return array
+ */
 function findAlternativeSchedules($vehicles, $reqStart, $reqEnd, $bookings, $carSize = 'all', $limit = 4, $service = 'all')
 {
     $durationSeconds = $reqEnd - $reqStart;
@@ -511,7 +626,13 @@ function findAlternativeSchedules($vehicles, $reqStart, $reqEnd, $bookings, $car
     return $alternatives;
 }
 
-// Hàm 5: Tìm thông tin 1 xe theo id
+/**
+ * Find a vehicle definition by its ID from an in-memory fleet array.
+ *
+ * @param array  $vehicles
+ * @param string $carId
+ * @return array|null
+ */
 function findVehicleById($vehicles, $carId)
 {
     foreach ($vehicles as $vehicle) {
@@ -524,18 +645,37 @@ function findVehicleById($vehicles, $carId)
 }
 
 /**
- * Kiểm tra đơn có được giảm 15% đặt online không (US-11b AC2).
- * - MỌI đơn đặt online đều được giảm 15% trên Net (không còn giới hạn "lần đầu").
- * - Call Centre ($isCallCentreMode = true) / đặt trực tiếp: không giảm.
- * - Đơn sửa đổi online (US-20 AC2) vẫn giữ mức giảm vì vẫn là kênh online.
- * Giữ nguyên chữ ký hàm ($pdo, $activeUser) để không phải sửa nơi gọi.
+ * Determine whether a booking qualifies for the 15% online channel discount.
+ * Online bookings (including online amendments under US-20 AC2) receive 15% off net fare;
+ * Call Centre bookings ($isCallCentreMode = true) use Standard Gross Tariff with no discount.
+ * Signature ($pdo, $activeUser) is preserved for caller compatibility.
+ *
+ * [US-11b AC2] [US-20 AC2] Online vs. Call Centre channel discount eligibility.
+ *
+ * @param PDO|null   $pdo
+ * @param array|null $activeUser
+ * @param bool       $isCallCentreMode
+ * @return bool
  */
 function isEligibleForFirstOnlineBookingDiscount($pdo, $activeUser, $isCallCentreMode = false)
 {
     return !$isCallCentreMode;
 }
 
-// Hàm 6: Tính tiền thuê xe theo giờ (US-11b: Net = hourly rate * hours + fixed add-ons; Online -15%, sau đó + VAT 20%)
+/**
+ * Calculate itemized hourly rental pricing:
+ * Net = hourly rate * hours + fixed add-ons, optional 15% online discount, then 20% VAT.
+ *
+ * [US-09b AC2/AC4] [US-11b AC1/AC2] [US-12b AC4] Pricing, add-ons, channel discount, and VAT.
+ *
+ * @param array     $vehicle
+ * @param float|int $rentalHours
+ * @param int|bool  $childSeat
+ * @param bool      $extraDriver
+ * @param bool      $applyDiscount
+ * @param array     $extraOptions
+ * @return array
+ */
 function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extraDriver = false, $applyDiscount = true, $extraOptions = [])
 {
     $hours = ((float)$rentalHours < 3.0) ? 3.0 : (float)$rentalHours;
@@ -547,12 +687,12 @@ function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extra
     }
     $baseFare = round($hourlyRate * $hours, 2);
 
-    // Phụ phí khứ hồi cho dịch vụ đường dài (Long Journey Round Trip)
+    // Apply round-trip surcharge for Long Journey chauffeur bookings.
     if (!empty($extraOptions['round_trip'])) {
         $baseFare = round($baseFare * 1.8, 2);
     }
 
-    // Tính tiền phụ kiện / dịch vụ đi kèm (thu 1 lần cố định theo chuyến)
+    // Calculate fixed per-trip add-on charges.
     $childSeatQty = is_bool($childSeat) ? ($childSeat ? 1 : 0) : max(0, min(2, (int)$childSeat));
     $addonsTotal = 0.0;
     $addonItems = [];
@@ -578,7 +718,7 @@ function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extra
         ];
     }
     if (!empty($extraOptions['meet_greet'])) {
-        $addonsTotal += 15.0; // Phí Meet & Greet đón tại sảnh sân bay
+        $addonsTotal += 15.0; // Fixed Airport Arrivals Meet & Greet fee
         $meetGreetName = trim((string)($extraOptions['meet_greet_name'] ?? ''));
         $item = [
             'code' => 'meet_greet',
@@ -594,9 +734,9 @@ function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extra
     }
 
     $subtotal = round($baseFare + $addonsTotal, 2);
-    $discount = $applyDiscount ? round($subtotal * 0.15, 2) : 0.0; // Giảm 15% đặt online (nếu áp dụng)
+    $discount = $applyDiscount ? round($subtotal * 0.15, 2) : 0.0; // 15% online booking discount
     $afterDiscount = round($subtotal - $discount, 2);
-    $vat = round($afterDiscount * 0.20, 2);       // Thuế VAT 20%
+    $vat = round($afterDiscount * 0.20, 2); // 20% UK VAT
     $totalPayable = round($afterDiscount + $vat, 2);
 
     return [
@@ -612,7 +752,15 @@ function calculateRentalPrice($vehicle, $rentalHours, $childSeat = false, $extra
     ];
 }
 
-// Đơn có đặt qua kênh online không (US-11b AC2). Call Centre / trả tiền tại chỗ = không phải online
+/**
+ * Determine whether a persisted booking was placed via the online channel.
+ * Call Centre / Pay-at-Pickup bookings are non-online.
+ *
+ * [US-11b AC2] Channel identification for pricing and receipt breakdown.
+ *
+ * @param array $booking
+ * @return bool
+ */
 function isOnlineChannelBooking($booking)
 {
     $channel = strtoupper(trim((string)($booking['channel'] ?? '')));
@@ -622,7 +770,13 @@ function isOnlineChannelBooking($booking)
     return !in_array($booking['paymentMethod'] ?? '', ['Pay to Driver', 'Pay at Pickup'], true);
 }
 
-// Số giờ tính tiền từ pickup_at / return_at đã lưu (giống parseRentalSchedule: làm tròn lên 0.5h, tối thiểu 3h). 0 = không xác định
+/**
+ * Compute billable hours from stored pickup_at / return_at timestamps
+ * (rounded up to 0.5h increments, minimum 3h; returns 0.0 if invalid).
+ *
+ * @param array $booking
+ * @return float
+ */
 function getBookingBillableHours($booking)
 {
     $pickupTs = strtotime((string)($booking['pickup_at'] ?? ''));
@@ -635,10 +789,15 @@ function getBookingBillableHours($booking)
 }
 
 /**
- * Tính lại chi tiết hóa đơn (US-19 AC3/AC5) từ dữ liệu đơn: giá/giờ của xe, số giờ, add-on, kênh đặt.
- * - Tính lại bằng calculateRentalPrice() và chọn phương án khớp đúng tổng tiền đã thu
- *   (online: có giảm 15%; đơn online cũ trước khi bỏ luật "lần đầu" có thể không giảm; Call Centre: không giảm).
- * - Nếu không tính lại được (thiếu xe / giá xe đã đổi) thì tách ngược từ tổng tiền theo đúng kênh đặt.
+ * Recompute itemized receipt breakdown from stored booking and vehicle data.
+ * Prefers matching calculateRentalPrice() against totalPayable; falls back to
+ * reverse-deriving net, discount, and VAT from totalPayable by booking channel.
+ *
+ * [US-19 AC3/AC5] Receipt line-item reconstruction.
+ *
+ * @param array      $booking
+ * @param array|null $vehicle
+ * @return array
  */
 function buildReceiptBreakdown($booking, $vehicle = null)
 {
@@ -695,7 +854,7 @@ function buildReceiptBreakdown($booking, $vehicle = null)
         }
     }
 
-    // Dự phòng: tách ngược từ tổng tiền theo kênh đặt (online -15%, còn lại không giảm)
+    // Fallback: reverse-derive subtotal, discount, and VAT from totalPaid by channel.
     $afterDiscount = round($totalPaid / 1.20, 2);
     $subtotal = $isOnline ? round($afterDiscount / 0.85, 2) : $afterDiscount;
     $discount = round($subtotal - $afterDiscount, 2);
@@ -715,7 +874,14 @@ function buildReceiptBreakdown($booking, $vehicle = null)
     ];
 }
 
-// Nhận diện hãng thẻ từ dãy số (US-17a AC2: chỉ chấp nhận VISA, Mastercard, American Express)
+/**
+ * Detect card brand from card number prefix.
+ *
+ * [US-17a AC2] Supports VISA, Mastercard, and American Express only.
+ *
+ * @param string $digits
+ * @return string 'visa' | 'mastercard' | 'amex' | ''
+ */
 function detectCardBrand($digits)
 {
     $digits = preg_replace('/\D/', '', (string)$digits);
@@ -734,7 +900,12 @@ function detectCardBrand($digits)
     return '';
 }
 
-// Thuật toán Luhn để kiểm tra số thẻ hợp lệ
+/**
+ * Validate a card number using the Luhn checksum algorithm.
+ *
+ * @param string $digits
+ * @return bool
+ */
 function passesLuhnCheck($digits)
 {
     $digits = preg_replace('/\D/', '', (string)$digits);
@@ -757,11 +928,20 @@ function passesLuhnCheck($digits)
     return $sum % 10 === 0;
 }
 
-// Thẻ test luôn bị ngân hàng từ chối, dùng để demo luồng Payment Failed + Hold 10 phút (US-17a AC2)
+// [US-17a AC2] Test card number that always triggers a bank decline for Payment Failed + 10-minute hold demo.
 const DEMO_DECLINED_CARD = '4000000000000002';
 
-// Kiểm tra số thẻ, ngày hết hạn (MM/YY) và CVV trước khi thanh toán (US-17a AC2)
-// Trả về ['valid', 'errors' => [field => message], 'brand', 'brandLabel', 'last4', 'testDecline']
+/**
+ * Validate card number, expiry date (MM/YY), and CVV (3 or 4 digits) before checkout.
+ *
+ * [US-17a AC2] Recognizes VISA/Mastercard/Amex, verifies Luhn, expiry, and CVV length.
+ *
+ * @param string   $cardNumber
+ * @param string   $expiry
+ * @param string   $cvv
+ * @param int|null $nowTs
+ * @return array{valid: bool, errors: array<string, string>, brand: string, brandLabel: string, last4: string, testDecline: bool}
+ */
 function validateCardPayment($cardNumber, $expiry, $cvv, $nowTs = null)
 {
     $nowTs = $nowTs ?? time();
@@ -787,7 +967,7 @@ function validateCardPayment($cardNumber, $expiry, $cvv, $nowTs = null)
         $errors['card_expiry'] = 'Enter the expiry date as MM/YY.';
     } else {
         $year = strlen($m[2]) === 2 ? 2000 + (int)$m[2] : (int)$m[2];
-        // Thẻ còn hiệu lực đến hết ngày cuối cùng của tháng hết hạn
+        // Card remains valid through the last day of its expiry month.
         $endOfMonth = mktime(23, 59, 59, (int)$m[1] + 1, 0, $year);
         if ($endOfMonth < $nowTs) {
             $errors['card_expiry'] = 'This card has expired.';
@@ -810,7 +990,14 @@ function validateCardPayment($cardNumber, $expiry, $cvv, $nowTs = null)
     ];
 }
 
-// Check password strength: at least 8 chars, 1 uppercase, 1 number, 1 special character (US-01a AC2 & US-04 AC4)
+/**
+ * Validate password strength (at least 8 chars, 1 uppercase, 1 number, 1 special character).
+ *
+ * [US-01a AC2] [US-04 AC4] Password complexity policy.
+ *
+ * @param string $password
+ * @return string Error message or '' if valid
+ */
 function getPasswordValidationError($password)
 {
     $password = (string)$password;
@@ -831,7 +1018,14 @@ function getPasswordValidationError($password)
     return '';
 }
 
-// Check if Date of Birth (DoB) is at least 17 years old as of today (US-01a AC2 & US-09a AC1)
+/**
+ * Check whether a Date of Birth (DoB) is at least 17 years old as of today.
+ *
+ * [US-01a AC2] [US-09a AC1] Minimum age requirement for Self-Drive hire.
+ *
+ * @param string $dob
+ * @return bool
+ */
 function isAtLeast17($dob)
 {
     $dob = trim((string)$dob);
@@ -853,13 +1047,25 @@ function isAtLeast17($dob)
     return $seventeenthBirthday <= time();
 }
 
-// Keep isAtLeast18() alias calling isAtLeast17() for backwards compatibility
+/**
+ * Backwards-compatible alias for isAtLeast17().
+ *
+ * @param string $dob
+ * @return bool
+ */
 function isAtLeast18($dob)
 {
     return isAtLeast17($dob);
 }
 
-// Check if a signed-in customer has a DoB on file and is under 17 (cannot access Hire without Driver - US-09a AC1)
+/**
+ * Check whether a signed-in customer has a DoB on file and is under 17.
+ *
+ * [US-09a AC1] Under-17 customers cannot access Hire without Driver (Self-Drive).
+ *
+ * @param array|null $user
+ * @return bool
+ */
 function isCustomerUnder17($user)
 {
     if (empty($user) || !is_array($user)) {
@@ -872,7 +1078,13 @@ function isCustomerUnder17($user)
     return !isAtLeast17($dob);
 }
 
-// Prevent browser caching on protected pages so Back button after Sign Out cannot reopen them (US-02 AC6)
+/**
+ * Send no-cache HTTP headers on protected pages so browser Back after Sign Out cannot reopen them.
+ *
+ * [US-02 AC6] Session cache protection on authenticated pages.
+ *
+ * @return void
+ */
 function sendNoCacheHeaders()
 {
     if (!headers_sent()) {
@@ -882,7 +1094,13 @@ function sendNoCacheHeaders()
     }
 }
 
-// Check if user meets requirements to proceed to payment
+/**
+ * Check whether a user meets service eligibility requirements to proceed to payment.
+ *
+ * @param array|null $user
+ * @param string     $serviceType
+ * @return bool
+ */
 function canProceedToSelfDrivePayment($user, $serviceType = 'self_drive')
 {
     if (empty($user)) {
@@ -897,7 +1115,14 @@ function canProceedToSelfDrivePayment($user, $serviceType = 'self_drive')
     return true;
 }
 
-// Hàm 8b: Kiểm tra hồ sơ khách hàng đã đầy đủ thông tin liên hệ chưa (US-01a)
+/**
+ * Check whether a customer profile has all required contact and identity fields.
+ *
+ * [US-01a] Profile completeness check before booking.
+ *
+ * @param array|null $user
+ * @return bool
+ */
 function isUserProfileComplete($user)
 {
     if (empty($user) || !is_array($user)) {
@@ -914,7 +1139,12 @@ function isUserProfileComplete($user)
     return true;
 }
 
-// Hàm 8c: Chuyển ngày sinh DD/MM/YYYY hoặc YYYY-MM-DD sang YYYY-MM-DD hợp lệ
+/**
+ * Normalize a DD/MM/YYYY or YYYY-MM-DD date of birth string to YYYY-MM-DD (not in the future).
+ *
+ * @param string $dobInput
+ * @return string Normalized ISO date or '' if invalid
+ */
 function normalizeDobToIso($dobInput)
 {
     $dobInput = trim((string)$dobInput);
@@ -945,7 +1175,13 @@ function normalizeDobToIso($dobInput)
     return '';
 }
 
-// Hàm 9: Lấy tên hiển thị của loại dịch vụ đặt xe
+/**
+ * Return the customer-facing label for a booking service and chauffeur type.
+ *
+ * @param string $service
+ * @param string $chauffeurType
+ * @return string
+ */
 function getServiceLabel($service, $chauffeurType = 'airport')
 {
     if ($service !== 'chauffeur') {
@@ -963,10 +1199,17 @@ function getServiceLabel($service, $chauffeurType = 'airport')
 }
 
 // ========================================================
-// TẦNG DỮ LIỆU BOOKING (MYSQL - KHÓA XE 10 PHÚT)
+// BOOKING PERSISTENCE & 10-MINUTE PAYMENT HOLD
 // ========================================================
 
-// 1. Tự động mở khóa các đơn PENDING_PAYMENT đã quá 10 phút
+/**
+ * Release vehicles from PENDING_PAYMENT holds whose 10-minute window has elapsed.
+ *
+ * [US-11a AC5] Transition expired payment holds to EXPIRED to free vehicle inventory.
+ *
+ * @param PDO $pdo
+ * @return void
+ */
 function expireStalePendingBookings($pdo)
 {
     $now = date('Y-m-d H:i:s');
@@ -981,7 +1224,12 @@ function expireStalePendingBookings($pdo)
     $stmt->execute([$now]);
 }
 
-// 2. Đổi 1 dòng dữ liệu từ MySQL thành mảng dễ dùng cho giao diện
+/**
+ * Map a raw bookings table row into the normalized application booking structure.
+ *
+ * @param array $row
+ * @return array
+ */
 function mapBookingRow($row)
 {
     $lockedUntil = $row['locked_until'] ?? null;
@@ -1041,10 +1289,15 @@ function mapBookingRow($row)
     ];
 }
 
-// 3. Lấy các đơn đang giữ xe (CONFIRMED hoặc PENDING_PAYMENT) để kiểm tra trùng lịch
+/**
+ * Fetch active CONFIRMED and PENDING_PAYMENT bookings for availability conflict checks.
+ *
+ * @param PDO $pdo
+ * @return array
+ */
 function getBookingsForAvailability($pdo)
 {
-    // Trước khi kiểm tra, dọn dẹp các đơn đã hết hạn 10 phút
+    // Expire any stale 10-minute payment holds before evaluating availability.
     expireStalePendingBookings($pdo);
 
     $sql = "SELECT ref, user_id, car_id, pickup_at, return_at, status, locked_until
@@ -1055,7 +1308,14 @@ function getBookingsForAvailability($pdo)
     return $stmt->fetchAll();
 }
 
-// 4. Lấy danh sách đơn đặt xe của user đang đăng nhập
+/**
+ * Fetch all bookings belonging to the given user ID or email, newest first.
+ *
+ * @param PDO    $pdo
+ * @param int    $userId
+ * @param string $userEmail
+ * @return array
+ */
 function getUserBookings($pdo, $userId, $userEmail = '')
 {
     expireStalePendingBookings($pdo);
@@ -1074,7 +1334,13 @@ function getUserBookings($pdo, $userId, $userEmail = '')
     return $list;
 }
 
-// 5. Tìm 1 đơn đặt xe theo mã ref
+/**
+ * Find a single booking record by its booking reference.
+ *
+ * @param PDO    $pdo
+ * @param string $ref
+ * @return array|null
+ */
 function findBookingByRef($pdo, $ref)
 {
     expireStalePendingBookings($pdo);
@@ -1089,7 +1355,13 @@ function findBookingByRef($pdo, $ref)
     return mapBookingRow($row);
 }
 
-// 6. Thêm 1 đơn đặt xe mới vào MySQL
+/**
+ * Insert a new booking record into MySQL.
+ *
+ * @param PDO   $pdo
+ * @param array $data
+ * @return void
+ */
 function createBookingRecord($pdo, $data)
 {
     $addonsJson = null;
@@ -1133,7 +1405,16 @@ function createBookingRecord($pdo, $data)
     ]);
 }
 
-// 7. Khi user thanh toán lại thành công trong 10 phút -> đổi sang CONFIRMED và bỏ khóa
+/**
+ * Confirm a PENDING_PAYMENT booking when payment succeeds within the 10-minute hold window.
+ *
+ * @param PDO    $pdo
+ * @param string $ref
+ * @param int    $userId
+ * @param string $statusLabel
+ * @param string $paymentMethod
+ * @return bool
+ */
 function completePendingBooking($pdo, $ref, $userId, $statusLabel, $paymentMethod = '')
 {
     $now = date('Y-m-d H:i:s');
@@ -1167,7 +1448,15 @@ function completePendingBooking($pdo, $ref, $userId, $statusLabel, $paymentMetho
     return $stmt->rowCount() > 0;
 }
 
-// Giờ nhận xe đã qua chưa (đơn đã qua giờ nhận xe không còn là "Upcoming" và không được hủy - US-21)
+/**
+ * Check whether a booking's pick-up time has already passed.
+ *
+ * [US-21] Past-pickup bookings are no longer upcoming and cannot be self-cancelled.
+ *
+ * @param array    $booking
+ * @param int|null $nowTs
+ * @return bool
+ */
 function isBookingPickupPassed($booking, $nowTs = null)
 {
     $nowTs = $nowTs ?? time();
@@ -1176,10 +1465,15 @@ function isBookingPickupPassed($booking, $nowTs = null)
 }
 
 /**
- * Khách có được tự hủy đơn online không (US-21 AC1/AC2, US-16 AC3).
- * - Chỉ đơn CONFIRMED; được hủy khi now <= giờ nhận xe - 24h (áp dụng cả đơn tạo qua Call Centre).
- * - Không yêu cầu lý do hủy.
- * Trả về ['allowed' => bool, 'reason' => 'ok' | 'not_cancellable' | 'pickup_passed' | 'within_24h'].
+ * Check whether a customer is allowed to self-cancel a booking online.
+ * Only CONFIRMED bookings at least 24 hours before pick-up can be self-cancelled
+ * (including bookings created via Call Centre), with no cancellation reason required.
+ *
+ * [US-21 AC1/AC2] [US-16 AC3] Online self-cancellation eligibility and 24-hour rule.
+ *
+ * @param array    $booking
+ * @param int|null $nowTs
+ * @return array{allowed: bool, reason: string} reason: 'ok' | 'not_cancellable' | 'pickup_passed' | 'within_24h'
  */
 function canSelfCancelBooking($booking, $nowTs = null)
 {
@@ -1197,8 +1491,18 @@ function canSelfCancelBooking($booking, $nowTs = null)
     return ['allowed' => true, 'reason' => 'ok'];
 }
 
-// 8. Hủy đơn đặt xe (hoặc hủy giữ xe 10 phút để mở khóa ngay)
-// Đơn CONFIRMED: kiểm tra lại luật 24h ở server ngay lúc khách xác nhận hủy (US-21 AC1/AC2)
+/**
+ * Cancel a CONFIRMED booking (enforcing the 24-hour rule server-side) or release a
+ * 10-minute PENDING_PAYMENT hold immediately.
+ *
+ * [US-21 AC1/AC2] Server-side 24-hour cancellation enforcement.
+ *
+ * @param PDO      $pdo
+ * @param string   $ref
+ * @param int      $userId
+ * @param int|null $nowTs
+ * @return bool
+ */
 function cancelBookingRecord($pdo, $ref, $userId, $nowTs = null)
 {
     $nowTs = $nowTs ?? time();
@@ -1208,7 +1512,7 @@ function cancelBookingRecord($pdo, $ref, $userId, $nowTs = null)
     }
 
     if ($booking['status'] === 'PENDING_PAYMENT') {
-        // Hủy giữ xe 10 phút (chưa thanh toán) - không áp dụng luật 24h
+        // Release unpaid 10-minute hold immediately without applying the 24-hour rule.
         $stmt = $pdo->prepare("UPDATE bookings
                 SET status = 'CANCELLED',
                     status_label = 'Payment Hold Cancelled',
@@ -1222,7 +1526,7 @@ function cancelBookingRecord($pdo, $ref, $userId, $nowTs = null)
         return false;
     }
 
-    // Điều kiện pickup_at trong SQL chặn thêm trường hợp đơn bị đổi giờ giữa lúc đọc và lúc cập nhật
+    // Guard on pickup_at in SQL in case the booking schedule changed concurrently.
     $sql = "UPDATE bookings
             SET status = 'CANCELLED',
                 status_label = 'Booking Cancelled (Refunded)',
@@ -1234,7 +1538,14 @@ function cancelBookingRecord($pdo, $ref, $userId, $nowTs = null)
     return $stmt->rowCount() > 0;
 }
 
-// 9. Xóa đơn đã hủy hoặc đã hết hạn khỏi lịch sử
+/**
+ * Permanently delete a CANCELLED or EXPIRED booking from customer history.
+ *
+ * @param PDO    $pdo
+ * @param string $ref
+ * @param int    $userId
+ * @return bool
+ */
 function deleteBookingRecord($pdo, $ref, $userId)
 {
     $sql = "DELETE FROM bookings
@@ -1246,17 +1557,29 @@ function deleteBookingRecord($pdo, $ref, $userId)
 }
 
 // ========================================================
-// TẦNG DỮ LIỆU ĐỊA ĐIỂM (MYSQL - LOCATION VALIDATION US-10)
+// LOCATION DIRECTORY & JOURNEY VALIDATION
 // ========================================================
 
-// 1. Lấy danh sách địa điểm hợp lệ (trong vùng phục vụ London) để gợi ý
+/**
+ * Fetch supported London service-area locations for autocomplete suggestions.
+ *
+ * [US-10] Supported location directory.
+ *
+ * @param PDO $pdo
+ * @return array
+ */
 function getSupportedLocations($pdo)
 {
     $stmt = $pdo->query("SELECT id, label, keywords FROM locations WHERE is_supported = 1 ORDER BY label ASC");
     return $stmt->fetchAll();
 }
 
-// 2. Chuẩn hóa chuỗi tìm kiếm địa điểm
+/**
+ * Normalize a location search query for matching.
+ *
+ * @param string $input
+ * @return string
+ */
 function normalizeLocationQuery($input)
 {
     $clean = trim((string)$input);
@@ -1264,7 +1587,13 @@ function normalizeLocationQuery($input)
     return strtolower($clean);
 }
 
-// 3. Tìm địa điểm khớp theo label hoặc keywords trong bảng locations
+/**
+ * Find a location record matching the query by exact label or partial label/keywords.
+ *
+ * @param PDO    $pdo
+ * @param string $input
+ * @return array|null
+ */
 function findLocationByQuery($pdo, $input)
 {
     $query = normalizeLocationQuery($input);
@@ -1272,7 +1601,7 @@ function findLocationByQuery($pdo, $input)
         return null;
     }
 
-    // Ưu tiên khớp chính xác label trước
+    // Prefer exact label match before falling back to partial keyword match.
     $exactStmt = $pdo->prepare("SELECT id, label, keywords, is_supported FROM locations WHERE LOWER(label) = ? LIMIT 1");
     $exactStmt->execute([$query]);
     $exact = $exactStmt->fetch();
@@ -1280,7 +1609,7 @@ function findLocationByQuery($pdo, $input)
         return $exact;
     }
 
-    // Tìm khớp linh hoạt theo label hoặc keywords
+    // Flexible match against label or keywords.
     $like = '%' . $query . '%';
     $likeStmt = $pdo->prepare("
         SELECT id, label, keywords, is_supported
@@ -1295,10 +1624,15 @@ function findLocationByQuery($pdo, $input)
     return $match ?: null;
 }
 
-// 3b. Kiểm tra các trường bắt buộc ở Step 2 theo từng loại dịch vụ (US-10 AC4/AC5).
-// Dùng chung cho GET Step 3 và POST thanh toán. Trả về true nếu đủ thông tin.
-// Kiểm tra số hành khách nhân viên Call Centre nhập (US-12b AC2/AC3: passenger limits).
-// Trả về '' nếu hợp lệ, ngược lại là thông báo lỗi.
+/**
+ * Validate passenger count entered by Call Centre staff against vehicle seat capacity.
+ *
+ * [US-12b AC2/AC3] Passenger count limits per vehicle.
+ *
+ * @param int|string $passengers
+ * @param array      $vehicle
+ * @return string Error message or '' if valid
+ */
 function getPassengerCountError($passengers, $vehicle)
 {
     $seats = max(1, (int)($vehicle['seats'] ?? 4));
@@ -1312,6 +1646,17 @@ function getPassengerCountError($passengers, $vehicle)
     return '';
 }
 
+/**
+ * Verify that all required Step 2 journey fields are populated for the selected service.
+ * Shared between GET Step 3 and POST payment submission.
+ *
+ * [US-10 AC4/AC5] Required journey fields per service type.
+ *
+ * @param string $service
+ * @param string $chauffeurType
+ * @param array  $fields
+ * @return bool
+ */
 function hasRequiredJourneyFields($service, $chauffeurType, $fields)
 {
     $get = function ($key) use ($fields) {
@@ -1338,7 +1683,19 @@ function hasRequiredJourneyFields($service, $chauffeurType, $fields)
     return false;
 }
 
-// 4. Kiểm tra hợp lệ điểm đón & điểm trả theo quy tắc US-10 AC3
+/**
+ * Validate pick-up and drop-off locations against the supported London service area
+ * and enforce distinct pick-up/drop-off for point-to-point Chauffeur journeys.
+ *
+ * [US-10 AC3] [US-12b AC3] Service area validation and distinct chauffeur endpoints.
+ *
+ * @param PDO    $pdo
+ * @param string $service
+ * @param string $chauffeurType
+ * @param string $pickupInput
+ * @param string $dropoffInput
+ * @return array{valid: bool, error: string, pickupLabel: string, dropoffLabel: string}
+ */
 function validateBookingLocations($pdo, $service, $chauffeurType, $pickupInput, $dropoffInput = '')
 {
     $pickupLoc = findLocationByQuery($pdo, $pickupInput);
@@ -1362,7 +1719,7 @@ function validateBookingLocations($pdo, $service, $chauffeurType, $pickupInput, 
 
     $dropoffClean = trim((string)$dropoffInput);
 
-    // Self-Drive hoặc Chauffeur Daily Hire cho phép bỏ trống điểm trả
+    // Self-Drive and Chauffeur Daily Hire allow an empty drop-off location.
     if ($dropoffClean === '') {
         if ($service === 'self_drive') {
             return [
@@ -1407,7 +1764,7 @@ function validateBookingLocations($pdo, $service, $chauffeurType, $pickupInput, 
         ];
     }
 
-    // Chauffeur Drive (trừ Daily Hire) không cho phép điểm đón và điểm trả trùng nhau
+    // Chauffeur Drive (except Daily Hire) disallows identical pick-up and drop-off locations.
     if ($service === 'chauffeur' && $chauffeurType !== 'daily' && (int)$pickupLoc['id'] === (int)$dropoffLoc['id']) {
         return [
             'valid' => false,
@@ -1426,16 +1783,29 @@ function validateBookingLocations($pdo, $service, $chauffeurType, $pickupInput, 
 }
 
 // ========================================================
-// TẦNG DỮ LIỆU CALL CENTRE (US-12a, US-24a, US-24b)
+// CALL CENTRE CUSTOMER LOOKUP, VERIFICATION & ONBOARDING
 // ========================================================
 
-// 1. Chuẩn hóa số điện thoại để so khớp linh hoạt (bỏ khoảng trắng, dấu gạch, ngoặc)
+/**
+ * Normalize a phone number by stripping spaces, hyphens, and parentheses.
+ *
+ * @param string $phone
+ * @return string
+ */
 function normalizePhoneNumber($phone)
 {
     return preg_replace('/[\s\-\(\)]+/', '', trim((string)$phone));
 }
 
-// 1b. Tìm user theo ID để lấy Customer Details cho Receipt (US-19 AC3)
+/**
+ * Find a user record by ID (used to populate Customer Details on receipts).
+ *
+ * [US-19 AC3] Customer details lookup for receipt rendering.
+ *
+ * @param PDO $pdo
+ * @param int $userId
+ * @return array|null
+ */
 function findUserById($pdo, $userId)
 {
     $id = (int)$userId;
@@ -1454,8 +1824,13 @@ function findUserById($pdo, $userId)
     return $user ?: null;
 }
 
-// 1c. Kiểm tra lại khách Call Centre đang mở (session acting_customer) còn tồn tại trong DB không.
-// Nếu khách đã bị xóa -> đóng hồ sơ và trả về false để controller báo cho nhân viên.
+/**
+ * Verify that the Call Centre's active acting_customer session still exists in DB
+ * and refresh its cached profile fields; clears the session if deleted.
+ *
+ * @param PDO $pdo
+ * @return bool
+ */
 function refreshActingCustomer($pdo)
 {
     if (empty($_SESSION['acting_customer']['id'])) {
@@ -1468,7 +1843,7 @@ function refreshActingCustomer($pdo)
         return false;
     }
 
-    // Đồng bộ thông tin mới nhất (phòng trường hợp hồ sơ được sửa ở nơi khác)
+    // Sync latest profile details in case the customer updated them elsewhere.
     $_SESSION['acting_customer']['full_name'] = $row['full_name'];
     $_SESSION['acting_customer']['email'] = $row['email'];
     $_SESSION['acting_customer']['phone'] = $row['phone'] ?? '';
@@ -1477,7 +1852,15 @@ function refreshActingCustomer($pdo)
     return true;
 }
 
-// 2. Tìm khách hàng theo Email hoặc Số điện thoại (US-12a)
+/**
+ * Find a customer account by email address or normalized phone number.
+ *
+ * [US-12a] Call Centre customer lookup.
+ *
+ * @param PDO    $pdo
+ * @param string $keyword
+ * @return array|null
+ */
 function findUserByEmailOrPhone($pdo, $keyword)
 {
     $clean = trim((string)$keyword);
@@ -1485,7 +1868,7 @@ function findUserByEmailOrPhone($pdo, $keyword)
         return null;
     }
 
-    // Ưu tiên tìm chính xác theo email nếu có dạng email hoặc khớp cột email
+    // Prioritize exact email match before falling back to normalized phone lookup.
     $stmt = $pdo->prepare("
         SELECT id, full_name, email, phone, address, dob, card_number, card_expiry, role, is_active, created_at
         FROM users
@@ -1498,7 +1881,7 @@ function findUserByEmailOrPhone($pdo, $keyword)
         return $user;
     }
 
-    // Tìm theo số điện thoại đã chuẩn hóa
+    // Fall back to normalized phone number comparison.
     $normalizedInput = normalizePhoneNumber($clean);
     if ($normalizedInput === '') {
         return null;
@@ -1518,7 +1901,16 @@ function findUserByEmailOrPhone($pdo, $keyword)
     return null;
 }
 
-// 3. Xác minh danh tính người gọi: Họ tên + Ngày sinh (US-24a AC2)
+/**
+ * Verify a caller's identity by matching Full Name and Date of Birth before unlocking their profile.
+ *
+ * [US-24a AC2] Two-factor caller identity verification.
+ *
+ * @param array|null $user
+ * @param string     $fullNameInput
+ * @param string     $secondaryInput
+ * @return bool
+ */
 function verifyCustomerIdentity($user, $fullNameInput, $secondaryInput)
 {
     if (!$user || empty($user['id'])) {
@@ -1543,7 +1935,11 @@ function verifyCustomerIdentity($user, $fullNameInput, $secondaryInput)
     return $storedDob !== '' && $inputDobIso !== '' && $inputDobIso === $storedDob;
 }
 
-// 4. Sinh mật khẩu mặc định đạt chuẩn bảo mật (8+ ký tự, có chữ hoa, số, ký tự đặc biệt)
+/**
+ * Generate a compliant default password (8+ chars, uppercase, lowercase, digit, special char).
+ *
+ * @return string
+ */
 function generateDefaultCustomerPassword()
 {
     $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -1567,7 +1963,16 @@ function generateDefaultCustomerPassword()
     return implode('', $chars);
 }
 
-// 5. Tạo nhanh tài khoản Active cho khách gọi điện chưa có tài khoản (US-24b)
+/**
+ * Quickly provision an active customer account for an unregistered phone caller,
+ * enforcing email/UK-phone uniqueness and issuing a temporary password.
+ *
+ * [US-24b AC2-AC6] Call Centre quick customer registration.
+ *
+ * @param PDO   $pdo
+ * @param array $data
+ * @return array
+ */
 function createQuickActiveUser($pdo, $data)
 {
     $fullName = trim((string)($data['full_name'] ?? ''));
@@ -1592,7 +1997,7 @@ function createQuickActiveUser($pdo, $data)
     if ($checkStmt->fetch()) {
         return ['ok' => false, 'error' => 'An account with this email already exists. Please search and verify the existing customer instead.'];
     }
-    // So khớp SĐT theo chuẩn UK: +44 / 0044 / 0 là cùng một số
+    // Normalize UK prefixes (+44 / 0044 / 0) so equivalent numbers are treated as duplicates.
     $ukPhone = function ($value) {
         return preg_replace('/^(\+44|0044)/', '0', normalizePhoneNumber($value));
     };
@@ -1616,7 +2021,7 @@ function createQuickActiveUser($pdo, $data)
 
     $newId = (int)$pdo->lastInsertId();
     try {
-        // Cột có sau khi import ecar_admin_staff.sql
+        // Column is added by database/ecar_admin_staff.sql.
         $pdo->prepare("UPDATE users SET must_change_password = 1 WHERE id = ?")->execute([$newId]);
     } catch (Throwable $e) {
     }

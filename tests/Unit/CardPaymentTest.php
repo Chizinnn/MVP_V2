@@ -4,12 +4,12 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-61 -> TC-70: Kiểm tra thông tin thẻ trước khi thanh toán (US-17a AC2).
- * Hàm được test nằm trong includes/DataFunction.php
+ * TC-61 -> TC-70: Card validation before checkout ([US-17a AC2]).
+ * Functions under test live in includes/DataFunction.php.
  */
 final class CardPaymentTest extends TestCase
 {
-    // Ngày hết hạn luôn ở tương lai để test không phụ thuộc ngày chạy
+    // Keep expiry in the future so tests are independent of execution date.
     private string $futureExpiry;
 
     protected function setUp(): void
@@ -49,7 +49,7 @@ final class CardPaymentTest extends TestCase
     #[TestDox('TC-64: Card brand other than VISA, Mastercard or Amex is rejected')]
     public function testTC64(): void
     {
-        // Discover card (hợp lệ theo Luhn nhưng không được chấp nhận)
+        // Discover card (passes Luhn but is not an accepted brand).
         $r = validateCardPayment('6011111111111117', $this->futureExpiry, '123');
 
         $this->assertFalse($r['valid']);

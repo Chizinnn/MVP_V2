@@ -4,15 +4,15 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-74 -> TC-76: Số lượng ghế trẻ em (US-09b AC2: tối đa 2 ghế, dùng được cho mọi dịch vụ).
- * Hàm được test: calculateRentalPrice() trong includes/DataFunction.php
+ * TC-74 -> TC-76: Child seat add-on quantity ([US-09b AC2]: max 2 seats, available for all services).
+ * Function under test: calculateRentalPrice() in includes/DataFunction.php.
  *
  * calculateRentalPrice($vehicle, $hours, $childSeat, $extraDriver, $applyDiscount, $extraOptions)
- * $childSeat có thể là số lượng (0, 1, 2)
+ * $childSeat accepts a quantity (0, 1, 2).
  */
 final class AddonQuantityTest extends TestCase
 {
-    // Xe mẫu: £20/giờ tự lái, £60/giờ có tài xế
+    // Sample vehicle: £20/h Self-Drive, £60/h Chauffeur.
     private array $car = ['id' => 'toyota-camry', 'grossPrice' => 20.00, 'chauffeurPrice' => 60.00];
 
     private const DELTA = 0.001;
@@ -38,7 +38,7 @@ final class AddonQuantityTest extends TestCase
     #[TestDox('TC-76: Child seats are also available for Hire with Driver')]
     public function testTC76(): void
     {
-        // £60 x 3h = 180 + 2 ghế (£10) = 190 -> giảm 15% = 161.50 -> VAT 20% = 32.30 -> tổng 193.80
+        // £60 x 3h = 180 + 2 seats (£10) = 190 -> 15% discount = 161.50 -> 20% VAT = 32.30 -> total 193.80.
         $p = calculateRentalPrice($this->car, 3, 2, false, true, ['service' => 'chauffeur']);
 
         $this->assertEqualsWithDelta(10.00, $p['addonsTotal'], self::DELTA);

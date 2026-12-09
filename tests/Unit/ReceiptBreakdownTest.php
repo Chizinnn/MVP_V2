@@ -4,8 +4,8 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-81 -> TC-86: Chi tiết hóa đơn (US-19 AC3/AC5) tính lại từ dữ liệu đơn, không giả định luôn có giảm giá.
- * Hàm được test: buildReceiptBreakdown() trong includes/DataFunction.php
+ * TC-81 -> TC-86: Receipt breakdown ([US-19 AC3/AC5]) recomputed from booking data without assuming discount.
+ * Function under test: buildReceiptBreakdown() in includes/DataFunction.php.
  */
 final class ReceiptBreakdownTest extends TestCase
 {

@@ -4,8 +4,8 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-71 -> TC-73: Số hành khách khi nhân viên Call Centre tạo đơn (US-12b AC2/AC3).
- * Hàm được test nằm trong includes/DataFunction.php
+ * TC-71 -> TC-73: Passenger count validation for Call Centre bookings ([US-12b AC2/AC3]).
+ * Functions under test live in includes/DataFunction.php.
  */
 final class PassengerCountTest extends TestCase
 {

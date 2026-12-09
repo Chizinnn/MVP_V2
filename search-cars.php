@@ -12,6 +12,7 @@ require_once __DIR__ . '/includes/vehicles.php';
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
+// [US-09a AC1] Under-17 customers may only browse Chauffeur vehicles.
 $activeSearchUser = !empty($_SESSION['acting_customer']) ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
 $isUnder17 = isCustomerUnder17($activeSearchUser);
 
@@ -53,7 +54,7 @@ if (!empty($activeCategory) && $activeCategory !== 'all') {
     });
 }
 
-// Filter by seats, brand, min_rating (US-09a AC2)
+// [US-09a AC2] Filter vehicles by seat count, brand, and minimum rating.
 $cars = filterVehicles($cars, [
     'seats' => $filterSeats,
     'brand' => $filterBrand,

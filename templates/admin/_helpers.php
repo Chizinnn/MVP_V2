@@ -1,6 +1,6 @@
 <?php
 /**
- * View helpers dùng chung cho các template back-office
+ * Shared view helpers for Back Office templates.
  */
 
 if (!function_exists('e')) {
@@ -45,7 +45,12 @@ function shortDate($value)
     return $ts ? date('d M Y', $ts) : (string)$value;
 }
 
-// Badge màu theo trạng thái (dùng chung cho booking / enquiry / vehicle / driver / staff)
+/**
+ * Return Tailwind badge HTML for booking, enquiry, vehicle, driver, or staff status.
+ *
+ * @param string $status
+ * @return string
+ */
 function statusBadge($status)
 {
     $map = [
@@ -82,7 +87,13 @@ function statusBadge($status)
     return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-bold whitespace-nowrap ' . $cls . '">' . e($label) . '</span>';
 }
 
-// Cảnh báo hạn MOT / TFL: đỏ nếu đã hết hạn, vàng nếu <= 30 ngày
+/**
+ * Render an MOT / TFL expiry badge (red when expired, amber within 30 days).
+ *
+ * @param string|null $date
+ * @param int         $daysLeft
+ * @return string
+ */
 function expiryBadge($date, $daysLeft)
 {
     if (empty($date)) {

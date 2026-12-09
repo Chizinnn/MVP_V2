@@ -1,7 +1,7 @@
 <?php
 /**
- * Chạy 1 lần trước khi PHPUnit chạy test.
- * Chỉ nạp các file chứa hàm logic của app - KHÔNG kết nối database.
+ * Runs once before PHPUnit executes the test suite.
+ * Loads only pure business-logic files without opening a database connection.
  */
 
 require __DIR__ . '/../vendor/autoload.php';

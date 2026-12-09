@@ -1,6 +1,6 @@
 <?php
 /**
- * Controller: Trang chi tiết xe (Car Details Page)
+ * Controller: Car Details Page.
  * Route: /car-detail.php?car_id=...
  */
 
@@ -27,6 +27,7 @@ $service = $_GET['service'] ?? 'self_drive';
 if (!in_array($service, ['self_drive', 'chauffeur'], true)) {
     $service = 'self_drive';
 }
+// [US-09a AC1] Block customers under 17 from viewing or booking Self-Drive vehicles.
 $activeDetailUser = !empty($_SESSION['acting_customer']) ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
 if (isCustomerUnder17($activeDetailUser) && $service === 'self_drive') {
     $redirectParams = $_GET;
@@ -41,7 +42,7 @@ if (!in_array($chauffeurType, ['airport', 'hotel', 'daily', 'long_journey'], tru
 }
 $fromPage = trim($_GET['from'] ?? '');
 
-// Chuỗi URL để giữ lại lịch trình khi quay về hoặc chuyển sang Step 2
+// Query string to preserve the selected schedule when returning or advancing to Step 2.
 $scheduleQueryParams = http_build_query([
     'service' => $service,
     'chauffeur_type' => $chauffeurType,
@@ -53,7 +54,7 @@ $scheduleQueryParams = http_build_query([
     'car_size' => $carSize,
 ]);
 
-// Tìm xe theo car_id từ MySQL (kèm thông tin tài xế nếu là Chauffeur)
+// Look up vehicle by car_id in MySQL (including assigned chauffeur details when applicable).
 $carId = trim($_GET['car_id'] ?? $_GET['id'] ?? '');
 $car = null;
 if ($carId !== '') {
@@ -63,7 +64,7 @@ if ($carId !== '') {
     }
 }
 
-// Nếu không tìm thấy xe hoặc xe không hỗ trợ loại dịch vụ đang chọn -> quay lại danh sách xe ở Step 1
+// Redirect to Step 1 vehicle list if the vehicle is missing or does not support the selected service.
 if (!$car || !vehicleSupportsService($car, $service)) {
     header('Location: booking.php?step=1&' . $scheduleQueryParams);
     exit;
@@ -71,7 +72,7 @@ if (!$car || !vehicleSupportsService($car, $service)) {
 
 $serviceLabel = getServiceLabel($service, $chauffeurType);
 
-// Kiểm tra lịch trình và trạng thái còn trống của xe
+// [US-09a AC4] [US-11a AC1/AC2] Check vehicle availability for the requested window and compute itemized pricing.
 $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
 $rentalHours = $schedule['valid'] ? (float)$schedule['hours'] : 3.0;
 
@@ -85,8 +86,8 @@ if ($schedule['valid']) {
     );
 }
 
-// Tính bảng giá theo đúng service (self_drive hoặc chauffeur)
+// Compute pricing for the selected service ('self_drive' or 'chauffeur').
 $pricing = calculateRentalPrice($car, $rentalHours, false, false, false, ['service' => $service]);
 
-// Hiển thị giao diện chi tiết xe
+// Render car details view.
 include __DIR__ . '/templates/car-detail.html.php';

@@ -36,8 +36,10 @@ function buildAuthActionUrl(string $mode, string $token, string $redirect): stri
 }
 
 /**
- * Gửi email kích hoạt thật (US-01a AC4/AC5). Nếu chưa bật SMTP thì dùng khung "Demo Email Inbox".
- * Trả về 'sent' | 'failed' | 'demo'. Khi gửi lỗi, không hiện link trên màn hình (chỉ chủ email mới kích hoạt được).
+ * Send account activation email via SMTP, or fall back to the MVP Demo Email Inbox.
+ * Returns 'sent' | 'failed' | 'demo'. On SMTP failure, never expose the link on screen.
+ *
+ * [US-01a AC4/AC5] Account activation email delivery.
  */
 function deliverActivationEmail(string $toEmail, string $fullName, string $relativeLink, string $demoTitle, ?array &$demoEmailNotice): string
 {
@@ -57,7 +59,7 @@ function deliverActivationEmail(string $toEmail, string $fullName, string $relat
 
 $redirect = sanitizeRedirect($_GET['redirect'] ?? $_POST['redirect'] ?? 'hero-ev.php');
 
-// Handle Logout
+// [US-02 AC6] Sign out and clear the entire session so Back cannot reopen protected pages.
 if (($_GET['action'] ?? '') === 'logout') {
     unset($_SESSION['user'], $_SESSION['staff'], $_SESSION['acting_customer']);
     header('Location: ' . $redirect);
@@ -70,7 +72,7 @@ if (!in_array($mode, $allowedModes, true)) {
     $mode = 'login';
 }
 
-// Đổi mật khẩu tạm ở lần đăng nhập đầu tiên (US-24b AC6 cho khách tạo qua Call Centre, US-36 cho staff mới)
+// [US-24b AC6] [US-36 AC2] Require changing temporary passwords on first login (Call Centre customers & new staff).
 $pwdChangeAccount = $_SESSION['staff'] ?? ($_SESSION['user'] ?? null);
 if ($mode === 'change_password' && empty($pwdChangeAccount)) {
     $mode = 'login';
@@ -86,13 +88,13 @@ if (!empty($_SESSION['staff']) && $mode !== 'change_password') {
     exit;
 }
 
-// Nếu đã đăng nhập rồi
+// Redirect already signed-in users away from the login page.
 if (!empty($_SESSION['user']) && $mode !== 'change_password') {
     $isActiveUser = isset($_SESSION['user']['is_active']) ? (int)$_SESSION['user']['is_active'] : 1;
     $isBookingPage = (strpos($redirect, 'booking.php') !== false || strpos($redirect, 'activities.php') !== false);
 
     if ($mode === 'activate' || $mode === 'activate_sent') {
-        // Giữ nguyên ở trang login để kích hoạt hoặc gửi lại email kích hoạt
+        // Keep unactivated users on the login page to activate or resend the activation email.
     } elseif ($mode === 'profile') {
         if (isUserProfileComplete($_SESSION['user']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
             header('Location: ' . $redirect);
@@ -139,11 +141,11 @@ if ($dobValue === '' && !empty($_SESSION['user']['dob'])) {
 
 $tokenParam = trim($_GET['token'] ?? $_POST['token'] ?? '');
 
-// Staff bị khóa trong lúc đang đăng nhập (US-36 AC6)
+// [US-36 AC6] Staff account suspended or deactivated mid-session.
 if (!empty($_GET['blocked'])) {
     $error = 'Your staff account has been suspended or deactivated. Please contact a System Admin.';
 }
-// Vai trò không có quyền đăng nhập Staff Portal (Manager / Operations)
+// Non-portal role (Manager / Operations) attempted to access Staff Portal.
 if (!empty($_GET['noaccess'])) {
     $error = 'Your staff role does not have access to the staff portal. Please contact a System Admin.';
 }
@@ -151,7 +153,7 @@ if (!empty($_GET['noaccess'])) {
 try {
     $pdo = getDbConnection();
 
-    // Handle GET activation link (US-01b: Open activation link in email)
+    // [US-01a AC4/AC6] Handle GET email activation link; already-used links do not re-activate or auto-sign in.
     if ($mode === 'activate' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         if ($tokenParam === '') {
             $error = 'Invalid or missing activation token.';
@@ -161,12 +163,12 @@ try {
             $user = $stmt->fetch();
 
             if ($user && (int)$user['is_active'] === 1) {
-                // Link đã dùng: không đăng nhập lại (US-01a AC6), chỉ báo tài khoản đã kích hoạt
+                // [US-01a AC6] Already-used activation link: do not sign in, only confirm the account is active.
                 $success = 'Your account is already activated. Please sign in.';
                 $emailValue = $user['email'];
                 $mode = 'login';
             } elseif ($user) {
-                // Giữ token để lần bấm lại link hiện thông báo "already activated" thay vì lỗi
+                // Preserve activation token so clicking the link again shows "already activated" instead of an error.
                 $upd = $pdo->prepare('UPDATE users SET is_active = 1 WHERE id = ?');
                 $upd->execute([$user['id']]);
                 unset($_SESSION['staff'], $_SESSION['acting_customer']);
@@ -190,7 +192,7 @@ try {
         }
     }
 
-    // Validate GET reset token (US-04)
+    // [US-04 AC3/AC6] Validate GET password reset token and 60-minute expiry.
     $resetTokenValid = false;
     if ($mode === 'reset') {
         if ($tokenParam !== '') {
@@ -209,23 +211,24 @@ try {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $postAction = $_POST['action'] ?? $mode;
 
+        // [US-02 AC1/AC2] Authenticate credentials without revealing whether email or password was wrong.
         if ($postAction === 'login') {
             $password = $_POST['password'] ?? '';
             if ($emailValue === '' || $password === '') {
                 $error = 'Please enter both email and password.';
             } else {
-                // SELECT * để đọc thêm staff_role / account_status khi đã import ecar_admin_staff.sql
+                // Use SELECT * to read staff_role / account_status when ecar_admin_staff.sql is installed.
                 $stmt = $pdo->prepare('SELECT * FROM users WHERE email = ? LIMIT 1');
                 $stmt->execute([$emailValue]);
                 $user = $stmt->fetch();
 
                 if ($user && password_verify($password, $user['password_hash'])) {
                     if (($user['role'] ?? 'customer') === 'staff' && ($user['account_status'] ?? 'Active') !== 'Active') {
-                        // Tài khoản staff bị Suspend / Deactivate không được đăng nhập (US-36 AC6)
+                        // [US-36 AC6] Block suspended or deactivated staff accounts from signing in.
                         $error = 'This staff account is ' . strtolower($user['account_status']) . '. Please contact a System Admin.';
                     } elseif (($user['role'] ?? 'customer') === 'staff' && adminTableExists($pdo, 'role_permissions')
                         && !roleHasPortalAccess($pdo, !empty($user['staff_role']) ? $user['staff_role'] : 'call_centre')) {
-                        // Manager / Operations chỉ là hồ sơ nhân viên, không đăng nhập
+                        // Manager / Operations are profile-only records without portal login.
                         $error = 'Your staff role does not have access to the staff portal. Please contact a System Admin.';
                     } elseif (($user['role'] ?? 'customer') === 'staff') {
                         unset($_SESSION['user'], $_SESSION['acting_customer']);
@@ -253,7 +256,7 @@ try {
                         header('Location: ' . $staffTarget);
                         exit;
                     } else {
-                        // Cho phép đăng nhập (kể cả khi chưa kích hoạt email - US-02 AC3)
+                        // [US-02 AC3] Allow sign-in even if email activation is still pending.
                         $isUserActive = isset($user['is_active']) ? (int)$user['is_active'] : 1;
                         unset($_SESSION['staff'], $_SESSION['acting_customer']);
                         $_SESSION['user'] = [
@@ -270,13 +273,13 @@ try {
                             'must_change_password' => (int)($user['must_change_password'] ?? 0),
                         ];
 
-                        // Tài khoản tạo qua Call Centre: bắt đổi mật khẩu mặc định trước (US-24b AC6)
+                        // [US-24b AC6] Force default password change for Call Centre-created customers.
                         if ($_SESSION['user']['must_change_password'] === 1) {
                             header('Location: login.php?mode=change_password&redirect=' . urlencode($redirect));
                             exit;
                         }
 
-                        // Nếu chưa kích hoạt mà vào thẳng trang đặt xe / My Bookings thì nhắc kích hoạt
+                        // Prompt activation if an unactivated user heads directly to booking or My Bookings.
                         $isBookingPage = (strpos($redirect, 'booking.php') !== false || strpos($redirect, 'activities.php') !== false);
                         if ($isUserActive !== 1 && $isBookingPage) {
                             header('Location: login.php?mode=activate_sent&redirect=' . urlencode($redirect));
@@ -295,6 +298,7 @@ try {
                     $error = 'Invalid email or password.';
                 }
             }
+        // [US-01a AC1/AC2/AC3/AC5] Register new customer account (5 fields, is_active=0) and send activation email.
         } elseif ($postAction === 'register') {
             $password = $_POST['password'] ?? '';
             $confirmPassword = $_POST['confirm_password'] ?? '';
@@ -345,6 +349,7 @@ try {
                         $success = 'Account created! Please open the activation link sent to your email before signing in.';
                     }
             }
+        // [US-01a AC5/AC6] Resend activation email while keeping the existing unused token valid.
         } elseif ($postAction === 'resend_activation') {
             $targetEmail = trim($_POST['email'] ?? '');
             if ($targetEmail === '' || !filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
@@ -363,8 +368,7 @@ try {
                     $emailValue = $user['email'];
                     $mode = 'login';
                 } else {
-                    // Giữ nguyên token chưa dùng để mọi email kích hoạt đã gửi đều còn hiệu lực
-                    // (tránh trường hợp bấm link trong email cũ bị lỗi sau khi Resend)
+                    // Keep the existing unused token so previously sent activation emails remain valid.
                     $newToken = (string)($user['activation_token'] ?? '');
                     if ($newToken === '') {
                         $newToken = bin2hex(random_bytes(16));
@@ -381,6 +385,7 @@ try {
                     }
                 }
             }
+        // [US-04 AC1/AC2] Request password reset email (returns "Account does not exist." if not found).
         } elseif ($postAction === 'forgot') {
             if ($emailValue === '' || !filter_var($emailValue, FILTER_VALIDATE_EMAIL)) {
                 $error = 'Please enter your registered email address.';
@@ -390,8 +395,8 @@ try {
                 $user = $stmt->fetch();
 
                 if ($user) {
-                    // Nếu link cũ còn hạn thì dùng lại token (mọi email reset đã gửi đều còn dùng được),
-                    // nhưng gia hạn thêm 60 phút kể từ lần yêu cầu mới nhất
+                    // Reuse an unexpired reset token so prior reset emails still work,
+                    // while extending its expiry by 60 minutes from the latest request.
                     $existingToken = (string)($user['reset_token'] ?? '');
                     $existingExpiry = (string)($user['reset_expires_at'] ?? '');
                     $tokenStillValid = $existingToken !== '' && $existingExpiry !== '' && strtotime($existingExpiry) >= time();
@@ -453,6 +458,7 @@ try {
                 header('Location: ' . $redirect);
                 exit;
             }
+        // [US-04 AC4/AC5] Validate and save new password, then invalidate the reset token.
         } elseif ($postAction === 'reset') {
             $newPassword = $_POST['new_password'] ?? '';
             $confirmPassword = $_POST['confirm_password'] ?? '';
@@ -472,6 +478,7 @@ try {
                 $success = 'Password updated. Please sign in.';
                 $mode = 'login';
             }
+        // [US-01b AC2/AC3/AC4/AC5] Complete required profile fields during booking and return to $redirect.
         } elseif ($postAction === 'profile' && !empty($_SESSION['user'])) {
             $profileEmailClean = trim((string)($_POST['email'] ?? ($_SESSION['user']['email'] ?? '')));
             $dobNormalized = normalizeDobToIso($dobValue);

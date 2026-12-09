@@ -1,8 +1,10 @@
 <?php
 /**
- * Pure PHP A4 PDF Receipt Generator (US-19 AC3 & AC4)
- * Generates a valid PDF 1.4 document sized to A4 (595.28 x 841.89 pt)
- * without external dependencies.
+ * Pure PHP A4 PDF Receipt Generator.
+ * Generates a valid PDF 1.4 A4 document (595.28 x 841.89 pt) without external libraries.
+ *
+ * [US-19 AC3/AC4] Generates an A4 PDF receipt with itemized pricing, 15% online discount,
+ * VAT, and payment details.
  */
 
 function pdfEncodeWinAnsi($text)

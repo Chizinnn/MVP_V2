@@ -1,17 +1,24 @@
 <?php
 /**
- * Tầng 2 (Staff Portal): Logic cho Admin & Staff theo docs/ECar_MVP_AC_Final.docx
- * Cần import database/ecar_admin_staff.sql trước (bảng staff_roles, role_permissions, customer_access_logs).
+ * Staff Portal Business Logic: Admin & Staff access control, staff management,
+ * customer access auditing, and chauffeur driver management.
+ * Requires database/ecar_admin_staff.sql (staff_roles, role_permissions, customer_access_logs).
  *
- * US-36  Manage Staff Accounts and Access (Admin)
- * US-12a Ghi lại lần staff mở hồ sơ khách (AC3)
+ * [US-36] Manage Staff Accounts and Access (Admin)
+ * [US-12a AC3] Audit logging when staff opens a customer profile
  */
 
 // ========================================================
-// 1. SCHEMA
+// SCHEMA READINESS
 // ========================================================
 
-// Kiểm tra bảng có tồn tại không (cache theo request)
+/**
+ * Check whether a table exists in the active database (request-cached).
+ *
+ * @param PDO    $pdo
+ * @param string $table
+ * @return bool
+ */
 function adminTableExists($pdo, $table)
 {
     static $cache = [];
@@ -23,7 +30,14 @@ function adminTableExists($pdo, $table)
     return $cache[$table];
 }
 
-// Kiểm tra cột có tồn tại không (cache theo request)
+/**
+ * Check whether a column exists on a given table (request-cached).
+ *
+ * @param PDO    $pdo
+ * @param string $table
+ * @param string $column
+ * @return bool
+ */
 function adminColumnExists($pdo, $table, $column)
 {
     static $cache = [];
@@ -36,7 +50,12 @@ function adminColumnExists($pdo, $table, $column)
     return $cache[$key];
 }
 
-// Staff portal chỉ chạy khi đã import file ecar_admin_staff.sql
+/**
+ * Verify that the Staff Portal schema extension (ecar_admin_staff.sql) has been applied.
+ *
+ * @param PDO $pdo
+ * @return bool
+ */
 function adminSchemaReady($pdo)
 {
     foreach (['staff_roles', 'role_permissions', 'customer_access_logs'] as $table) {
@@ -48,10 +67,14 @@ function adminSchemaReady($pdo)
 }
 
 // ========================================================
-// 2. VAI TRÒ & PHÂN QUYỀN (US-36 AC3, AC4, AC6)
+// ROLES & PERMISSIONS
 // ========================================================
 
-// Các chức năng của staff portal (dựng sidebar)
+/**
+ * Return Staff Portal navigation sections and metadata for the sidebar.
+ *
+ * @return array<string, array{label: string, hint: string, icon: string}>
+ */
 function adminSections()
 {
     return [
@@ -62,7 +85,14 @@ function adminSections()
     ];
 }
 
-// Danh sách vai trò staff (US-36 AC3)
+/**
+ * Fetch all defined staff roles ordered for display.
+ *
+ * [US-36 AC3] Available staff roles.
+ *
+ * @param PDO $pdo
+ * @return array<string, array>
+ */
 function getStaffRoles($pdo)
 {
     $rows = $pdo->query("SELECT code, label, description FROM staff_roles ORDER BY sort_order, label")->fetchAll();
@@ -73,7 +103,13 @@ function getStaffRoles($pdo)
     return $roles;
 }
 
-// Quyền của 1 vai trò: [section => can_edit]
+/**
+ * Load section permissions for a role as [section => can_edit].
+ *
+ * @param PDO    $pdo
+ * @param string $roleCode
+ * @return array<string, bool>
+ */
 function getRolePermissions($pdo, $roleCode)
 {
     $stmt = $pdo->prepare("SELECT section, can_edit FROM role_permissions WHERE role_code = ?");
@@ -85,7 +121,16 @@ function getRolePermissions($pdo, $roleCode)
     return $perms;
 }
 
-// Staff có được mở / chỉnh sửa chức năng này không (US-36 AC4)
+/**
+ * Check whether a staff member can view or edit a portal section.
+ *
+ * [US-36 AC4] Enforce role-based section access and edit permissions.
+ *
+ * @param array<string, bool> $permissions
+ * @param string              $section
+ * @param bool                $needEdit
+ * @return bool
+ */
 function staffCan($permissions, $section, $needEdit = false)
 {
     if (!array_key_exists($section, $permissions)) {
@@ -94,8 +139,15 @@ function staffCan($permissions, $section, $needEdit = false)
     return $needEdit ? $permissions[$section] : true;
 }
 
-// Vai trò có được đăng nhập Staff Portal không: chỉ vai trò có quyền trong role_permissions
-// (Manager / Operations chỉ là hồ sơ nhân viên, không có tài khoản đăng nhập)
+/**
+ * Determine whether a role has Staff Portal login access.
+ * Only roles with entries in role_permissions can sign in; non-portal roles
+ * (e.g. Manager / Operations) exist as staff records only.
+ *
+ * @param PDO    $pdo
+ * @param string $roleCode
+ * @return bool
+ */
 function roleHasPortalAccess($pdo, $roleCode)
 {
     static $cache = [];
@@ -108,19 +160,37 @@ function roleHasPortalAccess($pdo, $roleCode)
     return $cache[$roleCode];
 }
 
-// Các vai trò được đăng nhập (để hiện trên giao diện)
+/**
+ * Return role codes that are permitted to sign in to the Staff Portal.
+ *
+ * @param PDO $pdo
+ * @return string[]
+ */
 function getPortalRoleCodes($pdo)
 {
     return $pdo->query("SELECT DISTINCT role_code FROM role_permissions")->fetchAll(PDO::FETCH_COLUMN);
 }
 
-// Trang mặc định sau khi staff đăng nhập
+/**
+ * Return the default landing URL after staff sign-in based on their role.
+ *
+ * @param string|null $staffRole
+ * @return string
+ */
 function staffHomeUrl($staffRole)
 {
     return ($staffRole === 'call_centre' || $staffRole === '' || $staffRole === null) ? 'call-centre.php' : 'admin.php';
 }
 
-// Lấy lại hồ sơ staff mới nhất từ DB (để role/status thay đổi có hiệu lực ngay - US-36 AC6)
+/**
+ * Reload the latest staff account row from DB so role/status updates apply immediately.
+ *
+ * [US-36 AC6] Immediate enforcement of role or status changes on active sessions.
+ *
+ * @param PDO $pdo
+ * @param int $userId
+ * @return array|null
+ */
 function loadStaffAccount($pdo, $userId)
 {
     $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ? AND role = 'staff' LIMIT 1");
@@ -130,9 +200,19 @@ function loadStaffAccount($pdo, $userId)
 }
 
 // ========================================================
-// 3. US-12a AC3: GHI LẠI LẦN MỞ HỒ SƠ KHÁCH (staff ID, customer ID, thời điểm)
+// CUSTOMER ACCESS AUDIT LOGGING
 // ========================================================
 
+/**
+ * Record an audit entry when a staff member opens a customer profile.
+ *
+ * [US-12a AC3] Log staff_id, customer_id, and access timestamp.
+ *
+ * @param PDO $pdo
+ * @param int $staffId
+ * @param int $customerId
+ * @return void
+ */
 function logCustomerAccess($pdo, $staffId, $customerId)
 {
     try {
@@ -142,14 +222,21 @@ function logCustomerAccess($pdo, $staffId, $customerId)
         $pdo->prepare("INSERT INTO customer_access_logs (staff_id, customer_id) VALUES (?, ?)")
             ->execute([(int)$staffId, (int)$customerId]);
     } catch (Throwable $e) {
-        // Không chặn nghiệp vụ Call Centre nếu ghi lỗi
+        // Do not block Call Centre workflow if audit logging fails.
     }
 }
 
 // ========================================================
-// 4. OVERVIEW
+// PORTAL OVERVIEW
 // ========================================================
 
+/**
+ * Aggregate staff account counts by status for the portal overview.
+ *
+ * @param PDO   $pdo
+ * @param array $staff
+ * @return array{staffCounts: array<string, int>}
+ */
 function getPortalOverview($pdo, $staff)
 {
     $staffCounts = $pdo->query("SELECT account_status, COUNT(*) FROM users WHERE role = 'staff' GROUP BY account_status")->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -164,10 +251,18 @@ function getPortalOverview($pdo, $staff)
 }
 
 // ========================================================
-// 5. STAFF MANAGEMENT (US-36)
+// STAFF MANAGEMENT
 // ========================================================
 
-// AC1: danh sách tài khoản staff
+/**
+ * List staff accounts with optional role, status, and search filters.
+ *
+ * [US-36 AC1] View and filter staff account directory.
+ *
+ * @param PDO   $pdo
+ * @param array $filters
+ * @return array
+ */
 function listStaffAccounts($pdo, $filters = [])
 {
     $where = ["u.role = 'staff'"];
@@ -195,7 +290,17 @@ function listStaffAccounts($pdo, $filters = [])
     return $stmt->fetchAll();
 }
 
-// AC2: tạo tài khoản staff bằng tên, email và vai trò
+/**
+ * Create a new staff account with name, email, role, and a temporary password
+ * when the assigned role has portal sign-in access.
+ *
+ * [US-36 AC2/AC3] Staff account creation and role-based login provisioning.
+ *
+ * @param PDO   $pdo
+ * @param array $data
+ * @param array $roles
+ * @return array
+ */
 function createStaffAccount($pdo, $data, $roles)
 {
     $name = trim((string)($data['full_name'] ?? ''));
@@ -220,8 +325,8 @@ function createStaffAccount($pdo, $data, $roles)
         return ['ok' => false, 'error' => 'An account with this email already exists.'];
     }
 
-    // Vai trò có đăng nhập: mật khẩu tạm, bắt buộc đổi ở lần đăng nhập đầu tiên
-    // Vai trò không đăng nhập (Manager / Operations): chỉ lưu hồ sơ, không có mật khẩu
+    // Portal-enabled roles receive a temporary password requiring change on first login;
+    // non-portal roles (Manager / Operations) are stored as profile-only records without a password.
     $canSignIn = roleHasPortalAccess($pdo, $role);
     $tempPassword = $canSignIn ? generateDefaultCustomerPassword() : '';
     $stmt = $pdo->prepare("
@@ -233,14 +338,27 @@ function createStaffAccount($pdo, $data, $roles)
     return ['ok' => true, 'id' => (int)$pdo->lastInsertId(), 'email' => $email, 'role_label' => $roles[$role]['label'], 'temp_password' => $tempPassword, 'can_sign_in' => $canSignIn];
 }
 
-// AC3 / AC5: đổi vai trò hoặc trạng thái (Active / Deactivated / Suspended)
+/**
+ * Update a staff member's role or account status (Active / Deactivated / Suspended).
+ * Prevents admins from modifying their own role or status.
+ *
+ * [US-36 AC3/AC5/AC6] Role reassignment and account status enforcement.
+ *
+ * @param PDO    $pdo
+ * @param array  $actor
+ * @param int    $targetId
+ * @param string $field
+ * @param string $value
+ * @param array  $roles
+ * @return array
+ */
 function updateStaffAccount($pdo, $actor, $targetId, $field, $value, $roles)
 {
     $target = loadStaffAccount($pdo, $targetId);
     if (!$target) {
         return ['ok' => false, 'error' => 'Staff account not found.'];
     }
-    // Không cho admin tự khóa / tự hạ quyền chính mình
+    // Prevent admins from locking or demoting themselves.
     if ((int)$target['id'] === (int)$actor['id']) {
         return ['ok' => false, 'error' => 'You cannot change your own role or status.'];
     }
@@ -257,12 +375,12 @@ function updateStaffAccount($pdo, $actor, $targetId, $field, $value, $roles)
         $getsLogin = roleHasPortalAccess($pdo, $value);
         $tempPassword = '';
         if ($getsLogin && !$hadLogin) {
-            // Hồ sơ không đăng nhập -> vai trò có đăng nhập: cấp mật khẩu tạm
+            // Promoting from a non-portal role to a portal role: issue a temporary password.
             $tempPassword = generateDefaultCustomerPassword();
             $pdo->prepare("UPDATE users SET staff_role = ?, password_hash = ?, must_change_password = 1 WHERE id = ?")
                 ->execute([$value, password_hash($tempPassword, PASSWORD_DEFAULT), $target['id']]);
         } elseif (!$getsLogin) {
-            // Vai trò không đăng nhập: xóa mật khẩu
+            // Demoting to a non-portal role: clear credentials.
             $pdo->prepare("UPDATE users SET staff_role = ?, password_hash = '', must_change_password = 0 WHERE id = ?")
                 ->execute([$value, $target['id']]);
         } else {
@@ -288,10 +406,15 @@ function updateStaffAccount($pdo, $actor, $targetId, $field, $value, $roles)
 }
 
 // ========================================================
-// 6. DRIVERS: hồ sơ tài xế (không có tài khoản đăng nhập)
+// DRIVERS (PROFILE-ONLY RECORDS, NO PORTAL LOGIN)
 // ========================================================
 
-// Tất cả xe có dịch vụ tài xế (chauffeur / both) + tài xế đang lái (nếu có)
+/**
+ * List active chauffeur-capable vehicles along with their currently assigned driver.
+ *
+ * @param PDO $pdo
+ * @return array
+ */
 function listAssignableCars($pdo)
 {
     return $pdo->query("
@@ -303,7 +426,14 @@ function listAssignableCars($pdo)
     ")->fetchAll();
 }
 
-// Số chuyến Hire with Driver sắp tới của 1 xe (không đổi / xóa tài xế khi còn chuyến)
+/**
+ * Count upcoming Hire with Driver bookings for a vehicle to guard against
+ * reassigning or deleting a driver with active commitments.
+ *
+ * @param PDO    $pdo
+ * @param string $carId
+ * @return int
+ */
 function countUpcomingChauffeurTrips($pdo, $carId)
 {
     $stmt = $pdo->prepare("
@@ -316,8 +446,15 @@ function countUpcomingChauffeurTrips($pdo, $carId)
     return (int)$stmt->fetchColumn();
 }
 
-// Kiểm tra xe chọn cho tài xế: phải là xe có dịch vụ tài xế; nếu xe đang có tài xế khác
-// thì tài xế đó sẽ bị bỏ xe (chỉ khi xe không còn chuyến sắp tới)
+/**
+ * Validate whether a vehicle can be assigned to a driver.
+ * Rejects vehicles with upcoming chauffeur trips assigned to another driver.
+ *
+ * @param PDO    $pdo
+ * @param string $carId
+ * @param int    $driverId
+ * @return array
+ */
 function checkVehicleForDriver($pdo, $carId, $driverId = 0)
 {
     foreach (listAssignableCars($pdo) as $car) {
@@ -333,7 +470,15 @@ function checkVehicleForDriver($pdo, $carId, $driverId = 0)
     return ['ok' => false, 'error' => 'Please choose a vehicle that offers Hire with Driver.'];
 }
 
-// Bỏ xe của tài xế đang lái xe này -> tài xế đó chuyển Off-duty (gọi trong transaction)
+/**
+ * Unassign the current driver from a vehicle and mark them Off-duty (unless Suspended).
+ * Must be called inside a database transaction.
+ *
+ * @param PDO    $pdo
+ * @param string $carId
+ * @param int    $exceptDriverId
+ * @return void
+ */
 function releaseVehicleFromDriver($pdo, $carId, $exceptDriverId = 0)
 {
     $pdo->prepare("
@@ -342,14 +487,25 @@ function releaseVehicleFromDriver($pdo, $carId, $exceptDriverId = 0)
     ")->execute([(string)$carId, (int)$exceptDriverId]);
 }
 
-// Số di động UK: 07xxx xxxxxx hoặc +44 7xxx xxxxxx
+/**
+ * Validate UK mobile phone format (07xxx xxxxxx or +44 7xxx xxxxxx).
+ *
+ * @param string $phone
+ * @return bool
+ */
 function isValidUkMobile($phone)
 {
     $digits = preg_replace('/[\s\-\(\)]+/', '', (string)$phone);
     return (bool)preg_match('/^(\+44|0044|0)7\d{9}$/', $digits);
 }
 
-// Kiểm tra thông tin tài xế khi Admin thêm tài xế
+/**
+ * Validate driver profile fields, TFL PHV badge uniqueness/expiry, and optional vehicle assignment.
+ *
+ * @param PDO   $pdo
+ * @param array $data
+ * @return array
+ */
 function validateDriverDetails($pdo, $data)
 {
     $name = trim((string)($data['full_name'] ?? ''));
@@ -414,7 +570,13 @@ function validateDriverDetails($pdo, $data)
     ];
 }
 
-// Admin thêm tài xế (chỉ hồ sơ, tài xế không đăng nhập)
+/**
+ * Create a chauffeur driver profile (profile-only; drivers do not sign in to the portal).
+ *
+ * @param PDO   $pdo
+ * @param array $data
+ * @return array
+ */
 function createDriverProfile($pdo, $data)
 {
     $driver = validateDriverDetails($pdo, $data);
@@ -424,11 +586,11 @@ function createDriverProfile($pdo, $data)
     $hasCar = $driver['car_id'] !== '';
     $pdo->beginTransaction();
     try {
-        // Xe đang có tài xế khác -> tài xế đó bỏ xe, chuyển Off-duty
+        // Release the vehicle from any previous driver and transition them to Off-duty.
         if ($hasCar) {
             releaseVehicleFromDriver($pdo, $driver['car_id']);
         }
-        // Có xe -> Available; chưa có xe -> Off-duty (không nhận chuyến)
+        // Assigned drivers start Available; unassigned drivers start Off-duty.
         $pdo->prepare("
             INSERT INTO drivers (car_id, full_name, phone, tfl_badge_no, tfl_expiry, experience_years, languages, bio, status)
             VALUES (?, ?, ?, ?, ?, ?, ?, '', ?)
@@ -450,7 +612,15 @@ function createDriverProfile($pdo, $data)
     ];
 }
 
-// Admin đổi / bỏ xe của tài xế. Có xe -> Available, không xe -> Off-duty
+/**
+ * Assign, change, or unassign a driver's vehicle.
+ * Drivers with a vehicle become Available (when previously Off-duty); unassigned drivers become Off-duty.
+ *
+ * @param PDO    $pdo
+ * @param int    $driverId
+ * @param string $carId
+ * @return array
+ */
 function assignDriverVehicle($pdo, $driverId, $carId)
 {
     $stmt = $pdo->prepare("SELECT d.*, c.name AS car_name FROM drivers d LEFT JOIN cars c ON c.id = d.car_id WHERE d.id = ? LIMIT 1");
@@ -464,7 +634,7 @@ function assignDriverVehicle($pdo, $driverId, $carId)
     if ($carId === $currentCar) {
         return ['ok' => false, 'error' => $driver['full_name'] . ' already has this vehicle.'];
     }
-    // Xe hiện tại còn chuyến Hire with Driver sắp tới -> không cho đổi
+    // Block vehicle changes while the current vehicle has upcoming chauffeur bookings.
     if ($currentCar !== '' && ($trips = countUpcomingChauffeurTrips($pdo, $currentCar)) > 0) {
         return ['ok' => false, 'error' => $driver['full_name'] . ' has ' . $trips . ' upcoming Hire with Driver booking(s) on the ' . $driver['car_name'] . '. Complete them before changing the vehicle.'];
     }
@@ -504,7 +674,13 @@ function assignDriverVehicle($pdo, $driverId, $carId)
     ];
 }
 
-// Admin xóa tài xế
+/**
+ * Delete a driver profile if they have no upcoming Hire with Driver bookings.
+ *
+ * @param PDO $pdo
+ * @param int $driverId
+ * @return array
+ */
 function deleteDriverProfile($pdo, $driverId)
 {
     $stmt = $pdo->prepare("
@@ -518,7 +694,7 @@ function deleteDriverProfile($pdo, $driverId)
         return ['ok' => false, 'error' => 'Driver not found. It may already have been deleted.'];
     }
 
-    // Không xóa khi xe của tài xế còn chuyến Hire with Driver sắp tới
+    // Prevent deletion while the driver's assigned vehicle has upcoming chauffeur bookings.
     if (!empty($driver['car_id'])) {
         $count = countUpcomingChauffeurTrips($pdo, $driver['car_id']);
         if ($count > 0) {
@@ -530,7 +706,13 @@ function deleteDriverProfile($pdo, $driverId)
     return ['ok' => true, 'name' => $driver['full_name'], 'car_name' => $driver['car_name']];
 }
 
-// Danh sách tài xế cho mục Drivers
+/**
+ * List driver profiles with optional search, status, vehicle, and TFL badge expiry filters.
+ *
+ * @param PDO   $pdo
+ * @param array $filters
+ * @return array
+ */
 function listDriverProfiles($pdo, $filters = [])
 {
     $where = [];
@@ -564,7 +746,12 @@ function listDriverProfiles($pdo, $filters = [])
     return $stmt->fetchAll();
 }
 
-// Số liệu nhanh cho mục Drivers
+/**
+ * Return summary counts for the Drivers management dashboard.
+ *
+ * @param PDO $pdo
+ * @return array<string, int>
+ */
 function getDriverSummary($pdo)
 {
     $row = $pdo->query("

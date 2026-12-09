@@ -259,6 +259,7 @@ $isSelfDrive = ($activeService === 'self_drive');
       <!-- SERVICE MODE SELECTOR (FLOATING CENTERED PILL STRADDLING TOP EDGE) -->
       <div class="absolute left-1/2 -translate-x-1/2 -top-6 z-30">
         <div class="inline-flex items-center gap-1 p-1.5 rounded-2xl bg-enterprise-black/95 backdrop-blur-md border border-white/15 shadow-2xl" role="tablist" aria-label="Booking service type">
+          <!-- [US-09a AC1] Hire without Driver tab is disabled for customers under 17 -->
           <button
             type="button"
             id="serviceBoxSelfDrive"
@@ -583,7 +584,8 @@ $isSelfDrive = ($activeService === 'self_drive');
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <?php foreach ($selfDriveFleet as $idx => $car): ?>
               <?php
-                $isTopRated = ($recommendedSelfDriveCar && $car['id'] === $recommendedSelfDriveCar['id']) || $idx === 0;
+                // [US-09a AC5] Flag the highest-rated recommended vehicle.
+            $isTopRated = ($recommendedSelfDriveCar && $car['id'] === $recommendedSelfDriveCar['id']) || $idx === 0;
                 $sdDetailUrl = 'car-detail.php?car_id=' . urlencode($car['id']) . '&service=self_drive&from=home&' . $homeScheduleQueryParams;
                 $sdBookUrl = 'booking.php?step=2&service=self_drive&car_id=' . urlencode($car['id']) . '&' . $homeScheduleQueryParams;
               ?>

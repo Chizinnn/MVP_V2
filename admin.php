@@ -1,9 +1,9 @@
 <?php
 /**
- * Controller: ECAR Staff Portal (Admin & Staff) - theo docs/ECar_MVP_AC_Final.docx
- * Route: /admin.php?section=dashboard|staff   (Call Centre Desk = call-centre.php)
+ * Controller: ECAR Staff Portal (Admin & Staff).
+ * Route: /admin.php?section=dashboard|staff|drivers (Call Centre Desk = call-centre.php)
  *
- * Yêu cầu: đã import database/ecar_admin_staff.sql
+ * Requires database/ecar_admin_staff.sql to be imported.
  */
 
 session_start();
@@ -21,27 +21,27 @@ if (empty($_SESSION['staff'])) {
 
 $pdo = getDbConnection();
 
-// Chưa import file SQL mở rộng -> hiện hướng dẫn thay vì báo lỗi SQL
+// Show setup instructions instead of a SQL error when the Staff Portal schema is missing.
 if (!adminSchemaReady($pdo)) {
     $staff = $_SESSION['staff'];
     include __DIR__ . '/templates/admin/setup.html.php';
     exit;
 }
 
-// Luôn đọc lại tài khoản từ DB: bị Suspend/Deactivate thì mất phiên ngay (US-36 AC6)
+// [US-36 AC6] Reload staff account on every request; terminate session immediately if suspended or deactivated.
 $account = loadStaffAccount($pdo, (int)($_SESSION['staff']['id'] ?? 0));
 if (!$account || ($account['account_status'] ?? 'Active') !== 'Active') {
     unset($_SESSION['staff'], $_SESSION['acting_customer'], $_SESSION['call_centre_lookup']);
     header('Location: login.php?blocked=1');
     exit;
 }
-// Vai trò không có quyền đăng nhập (Manager / Operations chỉ là hồ sơ) -> đăng xuất
+// Non-portal roles (Manager / Operations) are profile-only and cannot sign in.
 if (!roleHasPortalAccess($pdo, $account['staff_role'] ?: 'call_centre')) {
     unset($_SESSION['staff'], $_SESSION['acting_customer'], $_SESSION['call_centre_lookup']);
     header('Location: login.php?noaccess=1');
     exit;
 }
-// Mật khẩu tạm do Admin cấp phải được đổi ở lần đăng nhập đầu tiên
+// Force password change on first login for admin-issued temporary passwords.
 if ((int)($account['must_change_password'] ?? 0) === 1) {
     header('Location: login.php?mode=change_password');
     exit;
@@ -93,7 +93,7 @@ function adminUrl($params = [])
     return 'admin.php' . ($params ? '?' . http_build_query($params) : '');
 }
 
-// ---------- Section routing & access control (US-36 AC4) ----------
+// [US-36 AC4] Enforce role-based section access (e.g. Call Centre cannot access Staff Management).
 $section = (string)($_GET['section'] ?? 'dashboard');
 if (!isset($allSections[$section])) {
     $section = 'dashboard';
@@ -113,7 +113,7 @@ if ($section === 'call_centre') {
 $canEdit = staffCan($permissions, $section, true);
 
 // ========================================================
-// POST ACTIONS (PRG: luôn redirect lại sau khi xử lý)
+// POST ACTIONS (PRG: always redirect after processing)
 // ========================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['action'] ?? '');
@@ -124,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         adminRedirect($returnUrl);
     }
 
-    // Chỉ Admin được quản lý tài khoản & vai trò staff (US-36 AC6)
+    // [US-36 AC6] Server-side guard: only System Admin can manage staff accounts and roles.
     $actionSections = [
         'staff_create' => 'staff', 'staff_update' => 'staff',
         'driver_create' => 'drivers', 'driver_delete' => 'drivers', 'driver_vehicle' => 'drivers',
@@ -135,7 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     switch ($action) {
-        // AC2: tạo tài khoản staff
+        // [US-36 AC2] Create new staff account.
         case 'staff_create':
             $res = createStaffAccount($pdo, $_POST, $roles);
             if ($res['ok']) {
@@ -148,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             break;
 
-        // AC3 / AC5: đổi vai trò hoặc trạng thái
+        // [US-36 AC3/AC5] Update staff role or account status.
         case 'staff_update':
             $field = (string)($_POST['field'] ?? '');
             $res = updateStaffAccount($pdo, $staff, (int)($_POST['user_id'] ?? 0), $field, (string)($_POST['value'] ?? ''), $roles);
@@ -166,7 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             break;
 
-        // Mục Drivers: Admin thêm tài xế (tài xế không có tài khoản đăng nhập)
+        // Drivers section: create driver profile (profile-only, no portal login).
         case 'driver_create':
             $res = createDriverProfile($pdo, $_POST);
             if ($res['ok']) {
@@ -179,7 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             break;
 
-        // Mục Drivers: Admin đổi / bỏ xe của tài xế
+        // Drivers section: assign or unassign a driver's vehicle.
         case 'driver_vehicle':
             $res = assignDriverVehicle($pdo, (int)($_POST['driver_id'] ?? 0), (string)($_POST['car_id'] ?? ''));
             if ($res['ok']) {
@@ -191,7 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             break;
 
-        // Mục Drivers: Admin xóa tài xế
+        // Drivers section: delete a driver profile.
         case 'driver_delete':
             $res = deleteDriverProfile($pdo, (int)($_POST['driver_id'] ?? 0));
             if ($res['ok']) {
@@ -206,7 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ========================================================
-// GET: chuẩn bị dữ liệu cho từng chức năng
+// GET: Prepare view data for the active section
 // ========================================================
 $flashes = $_SESSION['admin_flash'] ?? [];
 unset($_SESSION['admin_flash']);

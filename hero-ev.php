@@ -12,6 +12,7 @@ require_once __DIR__ . '/includes/vehicles.php';
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
+// [US-09a AC1] Under-17 customers are restricted from Hire without Driver and may only use Chauffeur.
 $activeHomeUser = !empty($_SESSION['acting_customer']) ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
 $isUnder17 = isCustomerUnder17($activeHomeUser);
 
@@ -92,13 +93,20 @@ $homeScheduleQueryParams = http_build_query([
     'car_size' => $carSize,
 ]);
 
-// Hàm đơn giản: chọn tối đa $limit xe còn trống (ưu tiên các xe trong $preferredIds trước)
+/**
+ * Pick up to $limit available vehicles, prioritizing IDs in $preferredIds first.
+ *
+ * @param array $allAvailable
+ * @param array $preferredIds
+ * @param int   $limit
+ * @return array
+ */
 function pickAvailableCars($allAvailable, $preferredIds, $limit)
 {
     $result = [];
     $pickedIds = [];
 
-    // Bước 1: Lấy các xe ưu tiên nếu đang trống
+    // First pass: collect preferred vehicles that are currently available.
     foreach ($allAvailable as $car) {
         if (in_array($car['id'], $preferredIds, true)) {
             $result[] = $car;
@@ -106,7 +114,7 @@ function pickAvailableCars($allAvailable, $preferredIds, $limit)
         }
     }
 
-    // Bước 2: Nếu chưa đủ số lượng $limit thì lấy thêm xe trống khác bù vào
+    // Second pass: backfill remaining slots with other available vehicles.
     foreach ($allAvailable as $car) {
         if (count($result) >= $limit) {
             break;
@@ -120,18 +128,18 @@ function pickAvailableCars($allAvailable, $preferredIds, $limit)
     return array_slice($result, 0, $limit);
 }
 
-// 2 xe đề xuất trên trang chủ: 1 xe Self-Drive và 1 xe Chauffeur có rating cao nhất (US-09a AC5)
+// [US-09a AC5] Select the top-rated available vehicle for each service as homepage recommendations.
 $recommendedSelfDriveCar = getHighestRatedRecommendedCar($allAvailableSelfDrive);
 $recommendedChauffeurCar = getHighestRatedRecommendedCar($allAvailableChauffeur);
 
-// Danh sách xe tự lái còn trống hiển thị ở trang chủ (tối đa 4 xe, luôn ưu tiên xe rating cao nhất lên đầu)
+// Featured available Self-Drive vehicles on the homepage (up to 4, highest-rated first).
 $selfDriveIds = array_values(array_unique(array_filter(array_merge(
     $recommendedSelfDriveCar ? [$recommendedSelfDriveCar['id']] : [],
     ['polestar-2', 'tesla-model-y', 'lexus-es-300h', 'bmw-i5-edrive']
 ))));
 $selfDriveFleet = pickAvailableCars($allAvailableSelfDrive, $selfDriveIds, 4);
 
-// Danh sách xe có tài xế còn trống được yêu thích nhất (tối đa 3 xe, luôn ưu tiên xe rating cao nhất lên đầu)
+// Featured available Chauffeur vehicles on the homepage (up to 3, highest-rated first).
 $popularChauffeurIds = array_values(array_unique(array_filter(array_merge(
     $recommendedChauffeurCar ? [$recommendedChauffeurCar['id']] : [],
     ['mercedes-s-class', 'bmw-7-series', 'range-rover-autobiography']

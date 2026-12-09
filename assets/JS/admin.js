@@ -1,7 +1,7 @@
 /**
- * ECAR Back Office interactions (GSAP)
- * - Mọi hiệu ứng đều tắt khi người dùng bật "reduce motion" hoặc khi GSAP không tải được.
- * - Các thao tác chính (submit form, mở link) luôn hoạt động kể cả không có GSAP.
+ * ECAR Back Office interactions (GSAP).
+ * - All animations are disabled when prefers-reduced-motion is set or GSAP fails to load.
+ * - Core actions (form submissions, navigation links) always work without GSAP.
  */
 (function () {
   'use strict';
@@ -13,7 +13,7 @@
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
   // ------------------------------------------------------------
-  // 1. Intro timeline: sidebar → title → cards → rows
+  // 1. Intro timeline: sidebar -> title -> cards -> rows
   // ------------------------------------------------------------
   if (animate) {
     gsap.defaults({ ease: 'power3.out' });
@@ -36,7 +36,7 @@
       tl.from(bubbles, { y: 14, opacity: 0, scale: 0.97, duration: 0.45, stagger: 0.08 }, 0.5);
     }
 
-    // Hover nâng nhẹ cho KPI card
+    // Subtle hover lift for KPI cards.
     $$('.admin-card').forEach(function (card) {
       card.addEventListener('mouseenter', function () { gsap.to(card, { y: -4, boxShadow: '0 18px 40px -18px rgba(15,42,34,0.35)', duration: 0.3 }); });
       card.addEventListener('mouseleave', function () { gsap.to(card, { y: 0, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', duration: 0.3 }); });
@@ -76,7 +76,7 @@
   }
 
   // ------------------------------------------------------------
-  // 4. Toasts (flash messages) - tự ẩn sau 6s, hover để giữ lại
+  // 4. Toasts (flash messages) - auto-dismiss after 6s, pause on hover
   // ------------------------------------------------------------
   $$('.js-toast').forEach(function (toast, i) {
     const bar = $('.js-toast-bar', toast);
@@ -178,7 +178,7 @@
     openModal(confirmModal);
   }
 
-  // Nút submit có data-confirm
+  // Submit buttons with data-confirm attribute.
   $$('button[data-confirm]').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       if (btn.dataset.confirmed === '1') return;
@@ -190,7 +190,7 @@
     });
   });
 
-  // Select đổi trạng thái/vai trò: hỏi lại trước khi lưu, hủy thì trả về giá trị cũ
+  // Role/status select dropdowns: confirm before submitting; revert on cancel.
   $$('.js-status-select').forEach(function (select) {
     select.addEventListener('change', function () {
       if (select.value === select.dataset.original) return;
@@ -205,7 +205,7 @@
   });
 
   // ------------------------------------------------------------
-  // 8. Double-submit protection + loading label (AC6 trên nhiều story)
+  // 8. Double-submit protection & loading label
   // ------------------------------------------------------------
   $$('form.js-guarded-form').forEach(function (form) {
     form.addEventListener('submit', function (e) {

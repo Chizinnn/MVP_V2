@@ -368,7 +368,7 @@ foreach ($bookings ?? [] as $b) {
                   View &amp; Print Receipt
                 </a>
                 <?php
-                  // US-21 AC1/AC2: chỉ cho hủy online khi còn >= 24h trước giờ nhận xe
+                  // [US-21 AC1/AC2] Allow online self-cancellation only at least 24 hours before pick-up.
                   $cancelCheck = canSelfCancelBooking($item, (int)($serverNowTs ?? time()));
                   $cancelTooltip = $cancelCheck['reason'] === 'pickup_passed' ? 'Pick-up time has passed' : 'Within 24h: contact Call Centre';
                 ?>
@@ -426,7 +426,7 @@ foreach ($bookings ?? [] as $b) {
 
   <script src="assets/JS/hero-ev.js"></script>
   <script>
-    // Tìm tất cả đồng hồ đếm ngược 10 phút đang hiển thị trên trang
+    // [US-11a AC5] 10-minute vehicle hold countdown timers on My Bookings.
     const danhSachDongHo = document.querySelectorAll('.js-hold-countdown');
 
     if (danhSachDongHo.length > 0) {
@@ -455,12 +455,13 @@ foreach ($bookings ?? [] as $b) {
             dongHo.classList.remove('bg-amber-900', 'text-amber-100');
             dongHo.classList.add('bg-rose-900', 'text-rose-100');
 
-            // Khóa nút thanh toán lại vì đã hết 10 phút
+            // Disable retry payment button once the 10-minute hold expires.
             const card = dongHo.closest('[data-booking-card]');
             if (card) {
               const nutThanhToan = card.querySelector('.js-retry-pay-btn');
               if (nutThanhToan) {
-                nutThanhToan.disabled = true;
+                // [US-17a AC6] Disable Retry Payment button to prevent double submission.
+      nutThanhToan.disabled = true;
                 nutThanhToan.textContent = 'Hold Expired';
               }
               const nhanTrangThai = card.querySelector('.js-card-badge');

@@ -4,8 +4,8 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-77 -> TC-80: Giảm 15% cho MỌI đơn đặt online (US-11b AC2), không giảm cho Call Centre.
- * Hàm được test: isEligibleForFirstOnlineBookingDiscount() trong includes/DataFunction.php
+ * TC-77 -> TC-80: 15% discount on all online bookings ([US-11b AC2]); no discount for Call Centre.
+ * Function under test: isEligibleForFirstOnlineBookingDiscount() in includes/DataFunction.php.
  */
 final class OnlineDiscountTest extends TestCase
 {
@@ -14,7 +14,7 @@ final class OnlineDiscountTest extends TestCase
     #[TestDox('TC-77: Online booking by a customer with previous online bookings still gets 15% off')]
     public function testTC77(): void
     {
-        // Khách đã có đơn online CONFIRMED trước đó -> vẫn được giảm (không còn luật "lần đầu")
+        // Customer with prior CONFIRMED online bookings still receives the 15% online discount.
         $pdo = new PDO('sqlite::memory:');
         $pdo->exec("CREATE TABLE bookings (user_id INT, user_email TEXT, status TEXT)");
         $pdo->exec("INSERT INTO bookings VALUES (7, 'a@b.com', 'CONFIRMED'), (7, 'a@b.com', 'COMPLETED')");

@@ -1,6 +1,6 @@
 <?php
 /**
- * Controller: Xử lý đặt xe 3 bước cho cả Self-Drive và Chauffeur Drive (Tầng 3)
+ * Controller: 3-step booking flow for Self-Drive and Chauffeur Drive.
  * Route: /booking.php
  */
 
@@ -24,32 +24,33 @@ if (!empty($dbVehicles)) {
 $existingBookings = getBookingsForAvailability($pdo);
 $supportedLocations = getSupportedLocations($pdo);
 
-// Khách Call Centre đang mở đã bị xóa khỏi DB -> quay về Call Centre Desk
+// Close Call Centre session and return to Call Centre Desk if the acting customer was deleted.
 if (!empty($_SESSION['staff']) && !refreshActingCustomer($pdo)) {
     header('Location: call-centre.php');
     exit;
 }
 
-// Xác định chế độ Call Centre Staff (đặt hộ khách hàng qua điện thoại - US-12b)
+// [US-11b AC2] [US-12b AC1/AC4] Identify booking channel: Online (15% discount) vs. Call Centre (Standard Gross Tariff).
 $isStaffLoggedIn = !empty($_SESSION['staff']) && ($_SESSION['staff']['role'] ?? '') === 'staff';
 $isCallCentreMode = $isStaffLoggedIn && !empty($_SESSION['acting_customer']);
 $activeBookingUser = $isCallCentreMode ? $_SESSION['acting_customer'] : ($_SESSION['user'] ?? null);
 $applyOnlineDiscount = isEligibleForFirstOnlineBookingDiscount($pdo, $activeBookingUser, $isCallCentreMode);
 
-// Tài khoản tạo qua Call Centre phải đổi mật khẩu mặc định trước khi tự đặt xe (US-24b AC6)
+// [US-24b AC6] Customers created via Call Centre must change their default password before self-booking.
 if (!$isCallCentreMode && !empty($_SESSION['user']['must_change_password'])) {
     header('Location: login.php?mode=change_password&redirect=' . urlencode('booking.php?' . http_build_query($_GET)));
     exit;
 }
 
 // ========================================================
-// 1. XỬ LÝ KHI KHÁCH BẤM THANH TOÁN Ở STEP 3 (POST)
+// STEP 3 PAYMENT & CONFIRMATION SUBMISSION (POST)
+// [US-17a AC1] [US-17b AC1] [US-12b AC5] Process online payment or confirm Call Centre booking
 // ========================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'process_payment') {
     $service = ($_POST['service'] ?? 'self_drive') === 'chauffeur' ? 'chauffeur' : 'self_drive';
     $chauffeurType = trim($_POST['chauffeur_type'] ?? 'airport');
 
-    // Chốt chặn bảo mật: Phải đăng nhập (hoặc Staff đã chọn khách) & hoàn thiện hồ sơ (và đủ 17 tuổi nếu thuê xe tự lái)
+    // Security guard: require signed-in customer (or staff with selected customer), complete profile, and age >= 17 for Self-Drive.
     if ($isStaffLoggedIn && empty($_SESSION['acting_customer'])) {
         header('Location: call-centre.php');
         exit;
@@ -77,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         $selectedVehicle = findVehicleById($vehicles, $carId);
     }
 
-    // Xe không tồn tại hoặc không hỗ trợ dịch vụ đã chọn -> không cho thanh toán (không bao giờ dùng giá do client gửi lên)
+    // Reject unknown vehicles or unsupported service types (never trust client-submitted pricing).
     if (!$selectedVehicle || !vehicleSupportsService($selectedVehicle, $service)) {
         header('Location: booking.php?' . http_build_query([
             'step' => 1,
@@ -93,8 +94,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     }
     $vehName = $selectedVehicle['name'];
 
-    // Kiểm tra lại các trường bắt buộc và vùng phục vụ ở phía server (US-10 AC3/AC5).
-    // Nếu sai -> quay lại GET Step 3, nơi đó sẽ đưa khách về Step 2 kèm thông báo lỗi.
+    // [US-10 AC3/AC5] Re-validate required journey fields and supported service area server-side.
+    // On failure, redirect to GET Step 3 which bounces back to Step 2 with validation errors.
     $journeyFields = [
         'pickup' => trim($_POST['pickup'] ?? ''),
         'return_location' => trim($_POST['return_location'] ?? ''),
@@ -130,8 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         exit;
     }
 
-    // Xác định điểm đón & điểm trả theo từng loại dịch vụ
-    // Dùng tên địa điểm chuẩn từ bảng locations thay vì chuỗi client gửi lên
+    // Resolve canonical pick-up and drop-off labels from the locations directory rather than raw client input.
     $pickup = $locValidation['pickupLabel'];
     $returnLocation = $locValidation['dropoffLabel'];
     if ($service === 'chauffeur' && $chauffeurType === 'airport') {
@@ -144,14 +144,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $pickupTime = trim($_POST['pickup_time'] ?? '13:00');
     $returnDate = trim($_POST['return_date'] ?? date('Y-m-d', strtotime('+1 day')));
     $returnTime = trim($_POST['return_time'] ?? '10:00');
-    // Ghế trẻ em dùng được cho mọi dịch vụ, tối đa 2 ghế (US-09b AC2)
+    // [US-09b AC2/AC3] Cap child seats at 2; Meet & Greet is restricted to Chauffeur Airport and requires a sign name.
     $childSeatQty = max(0, min(2, (int)($_POST['addon_child_seat'] ?? 0)));
     $extraDriver = ($service === 'self_drive') && !empty($_POST['addon_extra_driver']);
-    // Số hành khách: nhân viên Call Centre phải nhập, không vượt quá số ghế của xe (US-12b AC2/AC3)
+    // [US-12b AC2/AC3] Call Centre staff must enter a passenger count within vehicle seat capacity.
     $passengers = max(0, (int)($_POST['passengers'] ?? 0));
     $passengerError = $isCallCentreMode ? getPassengerCountError($passengers, $selectedVehicle) : '';
     if ($passengerError !== '') {
-        // Quay lại GET Step 3 -> bị đẩy về Step 2 kèm thông báo lỗi
+        // Bounce through GET Step 3 to return to Step 2 with the validation message.
         header('Location: booking.php?' . http_build_query(array_merge($journeyFields, [
             'step' => 3,
             'service' => $service,
@@ -202,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     }
     $rentalHours = (float)$schedule['hours'];
 
-    // Tính lại tổng tiền ở phía server cho an toàn (Call Centre áp dụng Standard Gross Tariff - không giảm 15%)
+    // [US-11b AC1/AC2/AC4/AC5] Recompute fare, 15% online discount (0% for Call Centre), and 20% VAT server-side.
     $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeatQty, $extraDriver, $applyOnlineDiscount, $extraOptions);
     $totalPayable = $pricing['totalPayable'];
     $addonItems = $pricing['addonItems'] ?? [];
@@ -215,10 +215,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
 
     $serviceLabel = getServiceLabel($service, $chauffeurType);
     $bookingType = ($service === 'chauffeur') ? 'Executive Chauffeur Drive' : 'Self-Drive Car Rental';
-    // $paymentOutcome: 'success' | 'fail' (thẻ bị từ chối) | 'cancel' (khách hủy ở cửa sổ PayPal)
+    // $paymentOutcome: 'success' | 'fail' (card declined) | 'cancel' (cancelled in PayPal modal)
     $cardCheck = null;
     if ($isCallCentreMode) {
-        // US-12b AC4: phương thức thanh toán của đơn Call Centre luôn là Pay at Pickup (staff không chọn)
+        // [US-12b AC4] Call Centre bookings always use Pay at Pickup (no card selection).
         $paymentMethodKey = 'pay_at_pickup';
         $paymentMethod = 'Pay at Pickup';
         $paymentOutcome = 'success';
@@ -228,20 +228,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
 
         if ($paymentMethodKey === 'paypal') {
             $paymentMethod = 'PayPal (' . $userEmail . ')';
-            // US-17b AC3: chỉ trừ tiền khi khách đã bấm "Approve" trong cửa sổ PayPal; bấm Cancel -> không trừ tiền
+            // [US-17b AC3] Charge only when the customer approves in PayPal; Cancel leaves funds untouched.
             if ($rawOutcome === 'cancel' || ($_POST['paypal_authorised'] ?? '') !== '1') {
                 $paymentOutcome = 'cancel';
             } else {
                 $paymentOutcome = $rawOutcome === 'fail' ? 'fail' : 'success';
             }
         } else {
-            // US-17a AC2: kiểm tra số thẻ (VISA / Mastercard / Amex), ngày hết hạn và CVV trước khi thanh toán
+            // [US-17a AC2] Validate card number (VISA/Mastercard/Amex), expiry, and CVV before charging.
             $cardCheck = validateCardPayment($_POST['card_number'] ?? '', $_POST['card_expiry'] ?? '', $_POST['card_cvv'] ?? '');
             $paymentMethod = $cardCheck['brandLabel'] . ' •••• ' . $cardCheck['last4'];
             $paymentOutcome = $rawOutcome === 'fail' ? 'fail' : 'success';
 
-            // Thẻ test 4000 0000 0000 0002 và tài khoản demo fail@ecar.co.uk luôn bị từ chối
-            // để test luồng Hold 10 phút; khách có thể chuyển sang PayPal để thanh toán lại.
+            // Demo declined card (4000 0000 0000 0002) and fail@ecar.co.uk trigger bank decline
+            // to demonstrate the 10-minute payment hold and PayPal retry flow.
             if ($cardCheck['testDecline'] || strtolower($userEmail) === 'fail@ecar.co.uk') {
                 $paymentOutcome = 'fail';
             }
@@ -254,8 +254,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     $returnAtStr = $schedule['valid'] ? $schedule['returnStr'] : ($returnDate . ' ' . $returnTime);
     $holdRef = trim($_POST['hold_ref'] ?? '');
 
-    // Helper: dựng URL quay lại Step 3 khi thanh toán lỗi để hiện giao diện Payment Failed
-    // $refCode rỗng = chưa có đơn giữ xe (vd: nhập sai thông tin thẻ ngay lần đầu) -> quay lại Step 3 bình thường
+    // Build Step 3 retry URL for Payment Failed state (empty $refCode preserves existing form state without a hold).
     $buildStep3FailUrl = function ($refCode, $reason = 'declined') use (
         $service, $chauffeurType, $targetCarId, $pickup, $returnLocation,
         $pickupDate, $pickupTime, $returnDate, $returnTime,
@@ -292,8 +291,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         return 'booking.php?' . http_build_query($params);
     };
 
-    // Thông tin thẻ không hợp lệ -> chưa gửi đi thanh toán, quay lại Step 3 báo lỗi từng ô (US-17a AC2).
-    // Không tạo đơn mới; nếu đang có đơn giữ xe thì giữ nguyên.
+    // [US-17a AC2] Invalid card inputs: return to Step 3 with per-field errors without creating or modifying a hold.
     if ($cardCheck !== null && !$cardCheck['valid']) {
         $_SESSION['payment_form_error'] = [
             'errors' => $cardCheck['errors'],
@@ -304,7 +302,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         exit;
     }
 
-    // Trường hợp A: Khách đang thử thanh toán lại từ màn hình Payment Failed (đã có hold_ref)
+    // [US-11a AC5] [US-17a AC2/AC4] [US-17b AC4/AC6] Case A: Retry payment on an active 10-minute PENDING_PAYMENT hold.
     if ($holdRef !== '') {
         $existingHold = findBookingByRef($pdo, $holdRef);
         if (!$existingHold || (int)$existingHold['user_id'] !== $userId || $existingHold['status'] !== 'PENDING_PAYMENT' || (int)$existingHold['lockedUntilTs'] <= time()) {
@@ -313,7 +311,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         }
 
         if ($paymentOutcome !== 'success') {
-            // Vẫn lỗi / khách hủy PayPal -> giữ nguyên mốc khóa 10 phút cũ và báo lại ở Step 3
+            // Still failing or cancelled in PayPal: keep the original 10-minute hold deadline and re-render Step 3.
             $failUrl = $buildStep3FailUrl($holdRef, $failReason);
             $_SESSION['hold_resume_url'][$holdRef] = $failUrl;
             header('Location: ' . $failUrl);
@@ -339,8 +337,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         exit;
     }
 
-    // Trường hợp B: Khách bấm thanh toán lần đầu
-    // Bước 1: Kiểm tra lại xe còn trống không (tránh trường hợp người khác vừa đặt hoặc đang khóa 10p)
+    // [US-11a AC4/AC5] Case B: Initial payment attempt — re-verify vehicle availability right before creating/charging the booking.
     $freshBookings = getBookingsForAvailability($pdo);
     $isCarFree = true;
     if ($targetCarId !== '' && $schedule['valid']) {
@@ -362,14 +359,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         exit;
     }
 
-    // Bước 2: Xác định trạng thái đơn dựa theo kết quả thanh toán
+    // Determine initial booking status from payment outcome.
     if ($paymentOutcome !== 'success') {
-        // Thẻ bị từ chối hoặc khách hủy PayPal (không trừ tiền) -> khóa xe 10 phút (600 giây) để user thanh toán lại (US-11a AC5)
+        // [US-11a AC5] Card declined or PayPal cancelled: hold the vehicle for 10 minutes (600s) for retry.
         $status = 'PENDING_PAYMENT';
         $statusLabel = $paymentOutcome === 'cancel' ? 'Payment Pending (PayPal Cancelled · 10m Hold)' : 'Payment Pending (10m Hold)';
         $lockedUntil = date('Y-m-d H:i:s', time() + 600);
     } else {
-        // Thanh toán thành công -> chốt đơn luôn
+        // Payment succeeded: confirm the booking immediately.
         $status = 'CONFIRMED';
         if ($isCallCentreMode) {
             $statusLabel = 'Confirmed · ' . $paymentMethod;
@@ -391,7 +388,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
     }
     $vehiclePlate = !empty($selectedVehicle['registrationPlate']) ? $selectedVehicle['registrationPlate'] : 'LD26 ECV';
 
-    // Bước 3: Lưu đơn vào MySQL
+    // Persist booking record to MySQL.
     createBookingRecord($pdo, [
         'ref' => $ref,
         'user_id' => $userId,
@@ -419,15 +416,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
         'locked_until' => $lockedUntil,
     ]);
 
-    // Ghi kênh đặt xe (ONLINE / CALL_CENTRE) + nhân viên tạo đơn cho báo cáo Back Office (US-12b, US-32a)
+    // [US-12b AC5] [US-32a] Record booking channel (ONLINE / CALL_CENTRE) and creating staff ID for Back Office reporting.
     if ($isCallCentreMode && adminColumnExists($pdo, 'bookings', 'channel')) {
         $pdo->prepare("UPDATE bookings SET channel = 'CALL_CENTRE', created_by_staff_id = ? WHERE ref = ?")
             ->execute([(int)($_SESSION['staff']['id'] ?? 0), $ref]);
     }
 
-    // Bước 4: Nếu lỗi -> ở lại Step 3 hiện giao diện Payment Failed; nếu thành công -> gửi email xác nhận & sang trang Booking Confirmed (US-18a, US-19)
+    // [US-18a] [US-19] On failure stay on Step 3 (Payment Failed); on success send confirmation email and redirect to receipt.
     if ($paymentOutcome !== 'success') {
-        // Lưu lại URL Step 3 của đơn giữ xe để nút "Complete Payment" ở My Bookings đưa khách về đúng chỗ thanh toán lại
+        // Save Step 3 resume URL so "Complete Payment" in My Bookings returns to the exact checkout state.
         $failUrl = $buildStep3FailUrl($ref, $failReason);
         $_SESSION['hold_resume_url'][$ref] = $failUrl;
         header('Location: ' . $failUrl);
@@ -447,7 +444,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'proce
 }
 
 // ========================================================
-// 2. XỬ LÝ KHI HIỂN THỊ GIAO DIỆN CÁC BƯỚC (GET)
+// BOOKING STEP RENDERING (GET)
 // ========================================================
 $step = (int)($_GET['step'] ?? 1);
 if ($step < 1 || $step > 3) {
@@ -471,12 +468,12 @@ if (!in_array($chauffeurType, ['airport', 'hotel', 'daily', 'long_journey'], tru
 }
 $serviceLabel = getServiceLabel($service, $chauffeurType);
 
-// Lấy thông tin ngày giờ & địa điểm khách đã nhập (không tự điền sẵn pickup để bắt buộc khách nhập ở Step 2)
+// Read schedule and location inputs (leave pick-up empty by default so Step 2 enforces explicit entry).
 $pickupStation = trim($_GET['pickup'] ?? '');
 $returnLocation = trim($_GET['return_location'] ?? '');
 $effectiveReturnLocation = ($returnLocation !== '') ? $returnLocation : $pickupStation;
 
-// Thông tin riêng cho Chauffeur (Step 2 -> Step 3)
+// Chauffeur-specific journey inputs (Step 2 -> Step 3).
 $airport = trim($_GET['airport'] ?? 'Heathrow Airport (LHR)');
 $terminal = trim($_GET['terminal'] ?? 'Terminal 2');
 $gate = trim($_GET['gate'] ?? '');
@@ -519,13 +516,13 @@ if (!in_array($sort, ['default', 'rating_desc', 'price_asc', 'price_desc', 'seat
 }
 $availableBrands = getAvailableCarBrands($vehicles);
 
-// Kiểm tra ngày giờ hợp lệ
+// Validate rental schedule window.
 $schedule = parseRentalSchedule($pickupDate, $pickupTime, $returnDate, $returnTime);
 if (!$schedule['valid']) {
     $step = 1;
 }
 
-// Lọc danh sách xe còn trống trong khoảng thời gian này (kèm lọc theo Car Size, Seats, Brand, Rating)
+// [US-09a AC2/AC3] [US-11a AC1/AC3] Filter available vehicles, apply sorting, and suggest alternative slots if none are available.
 $availableVehicles = [];
 $alternativeSchedules = [];
 if ($schedule['valid']) {
@@ -558,13 +555,13 @@ if ($schedule['valid']) {
     }
 }
 
-// Tìm xe mà khách đã bấm chọn (nếu đang ở Step 2 hoặc Step 3)
+// Locate the selected vehicle for Step 2 or Step 3.
 $carId = trim($_GET['car_id'] ?? '');
 $holdRef = trim($_GET['hold_ref'] ?? '');
 $paymentFailed = !empty($_GET['payment_failed']);
-// 'declined' = thẻ bị từ chối, 'cancelled' = khách hủy ở cửa sổ PayPal (không bị trừ tiền)
+// 'declined' = card declined, 'cancelled' = PayPal cancelled by customer (not charged).
 $paymentFailReason = ($_GET['payment_failed'] ?? '') === 'cancelled' ? 'cancelled' : 'declined';
-// Lỗi nhập thẻ từ lần POST trước (chỉ hiện 1 lần)
+// One-time card validation errors from the previous POST attempt.
 $paymentFormError = $_SESSION['payment_form_error'] ?? null;
 unset($_SESSION['payment_form_error']);
 $activeHoldBooking = null;
@@ -588,7 +585,7 @@ if ($carId !== '') {
     }
 }
 
-// Nếu vào Step 2 hoặc 3 mà chưa chọn xe (hoặc xe đã bị đặt mất) -> quay về Step 1
+// Return to Step 1 if entering Step 2/3 without a valid available vehicle.
 $showUnavailableBanner = !empty($_GET['unavailable']);
 if ($step > 1) {
     $isStillAvailable = false;
@@ -622,9 +619,8 @@ if ($step > 1) {
     }
 }
 
-// Chỉnh lại thời điểm yêu cầu đăng nhập: khi khách bắt đầu đặt xe (Step >= 2)
-// Step 1 (duyệt & xem xe) không cần đăng nhập (US-06a).
-// Nếu là Staff tổng đài nhưng chưa chọn khách -> đưa về call-centre.php.
+// [US-06a] [US-09a AC6] [US-02 AC3/AC4] [US-01b AC2] Step 1 browsing is public;
+// Step >= 2 requires sign-in, email activation, and complete profile (or an active Call Centre customer).
 if ($step >= 2) {
     $currentBookingUrl = 'booking.php?' . http_build_query($_GET);
     if ($isStaffLoggedIn && empty($_SESSION['acting_customer'])) {
@@ -645,10 +641,10 @@ if ($step >= 2) {
     }
 }
 
-// Kiểm tra các phụ kiện khách chọn thêm
+// Read selected add-on options.
 $childSeatQty = max(0, min(2, (int)($_GET['addon_child_seat'] ?? 0)));
 $childSeat = $childSeatQty > 0;
-// Số hành khách (chỉ hỏi khi nhân viên Call Centre tạo đơn - US-12b AC2)
+// [US-12b AC2] Passenger count (collected only for Call Centre bookings).
 $passengers = max(0, (int)($_GET['passengers'] ?? 0));
 $extraDriver = ($service === 'self_drive') && isset($_GET['addon_extra_driver']);
 
@@ -659,19 +655,19 @@ $extraOptions = [
     'round_trip' => ($service === 'chauffeur' && $chauffeurType === 'long_journey' && $tripType === 'round_trip'),
 ];
 
-// Tính bảng giá cho xe đang chọn
+// Compute itemized pricing for the selected vehicle.
 $pricing = null;
 if ($selectedVehicle) {
     $rentalHours = $schedule['valid'] ? (float)$schedule['hours'] : 3.0;
     $pricing = calculateRentalPrice($selectedVehicle, $rentalHours, $childSeatQty, $extraDriver, $applyOnlineDiscount, $extraOptions);
 }
 
-// Điền sẵn số thẻ / ngày hết hạn đã lưu trong My Profile (CVV không bao giờ được lưu)
+// Pre-fill saved card number and expiry from My Profile (CVV is never stored).
 $cardFormErrors = $paymentFormError['errors'] ?? [];
 $cardNumberValue = $paymentFormError['card_number'] ?? trim((string)($activeBookingUser['card_number'] ?? ''));
 $cardExpiryValue = $paymentFormError['card_expiry'] ?? trim((string)($activeBookingUser['card_expiry'] ?? ''));
 
-// Chuỗi URL dùng chung để giữ ngày giờ & loại dịch vụ khi chuyển bước
+// Shared query string preserving schedule and service selection across steps.
 $scheduleQueryParams = http_build_query([
     'service' => $service,
     'chauffeur_type' => $chauffeurType,
@@ -688,7 +684,7 @@ $scheduleQueryParams = http_build_query([
     'sort' => $sort,
 ]);
 
-// Check Step 2 form, login status and age (>= 17) before proceeding to Step 3 (Payment)
+// [US-10 AC4/AC5] [US-12b AC3] Verify Step 2 required fields, service area, seat capacity, and age >= 17 before entering Step 3.
 $ageError = '';
 if ($step === 3) {
     $missingRequired = !hasRequiredJourneyFields($service, $chauffeurType, [
@@ -760,11 +756,10 @@ if ($step === 3) {
             $step = 2;
             $ageError = 'Customer must be at least 17 years old to rent a self-drive vehicle. Chauffeur Drive is still available.';
         }
-        // Hướng B: Không tự động khóa xe 10 phút khi vừa vào GET Step 3.
-        // Chỉ tạo PENDING_PAYMENT và khóa xe 10 phút khi khách bấm thanh toán bị lỗi (POST process_payment -> fail).
+        // Do not create a 10-minute hold on GET Step 3; PENDING_PAYMENT is created only when payment submission fails.
         }
     }
 }
 
-// Hiển thị giao diện
+// Render booking view.
 include __DIR__ . '/templates/booking.html.php';

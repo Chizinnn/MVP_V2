@@ -4,12 +4,12 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-23 -> TC-31: Kiểm tra lịch nhận / trả xe và nhãn thời lượng thuê.
- * Hàm được test nằm trong includes/DataFunction.php
+ * TC-23 -> TC-31: Pick-up/return schedule validation and duration label formatting.
+ * Functions under test live in includes/DataFunction.php.
  */
 final class ScheduleTest extends TestCase
 {
-    // "D+3" trong Excel = ngày sau hôm nay 3 ngày, để test không phụ thuộc giờ chạy
+    // "D+3" in the test matrix = 3 days from today so tests are independent of run date.
     private string $day;
 
     protected function setUp(): void

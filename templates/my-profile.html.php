@@ -48,7 +48,7 @@
         include __DIR__ . '/../includes/account-sidebar.php';
       ?>
 
-      <!-- RIGHT COLUMN: Chi tiết Account Information -->
+      <!-- RIGHT COLUMN: Account Information Details -->
       <div class="flex-1 w-full min-w-0 px-6 sm:px-10 lg:px-14 py-8 sm:py-12 space-y-6">
 
         <?php if ($successMessage !== ''): ?>
@@ -65,7 +65,7 @@
 
         <section class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs">
 
-          <!-- Header trong Card: Tiêu đề + Nút Edit bên trái, Số chuyến bên phải -->
+          <!-- Card Header: Title + Edit button on left, total trips on right -->
           <div class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-100">
             <div class="flex items-center gap-3">
               <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">
@@ -93,10 +93,10 @@
             </a>
           </div>
 
-          <!-- Nội dung bên trong Card: Avatar bên trái + Form chi tiết bên phải -->
+          <!-- Card Body: Avatar on left + Profile form on right -->
           <div class="mt-6 flex flex-col md:flex-row gap-8 items-start">
 
-            <!-- Khối Avatar bên trái (giống layout mẫu) -->
+            <!-- Left Avatar Block -->
             <div class="w-full md:w-52 shrink-0 flex flex-col items-center text-center space-y-3 pt-2">
               <?php $avatarInitial = strtoupper(substr($formData['full_name'] ?: 'M', 0, 1)); ?>
               <div class="w-32 h-32 rounded-full bg-[#EDF7F0] border-2 border-emerald-200 flex items-center justify-center text-5xl font-serif font-bold text-[#007A53]">
@@ -112,7 +112,7 @@
               </div> 
             </div>
 
-            <!-- Khối Form chi tiết bên phải -->
+            <!-- Right Profile Details Form -->
             <form action="my-profile.php" method="POST" id="profileForm" class="flex-1 w-full space-y-5">
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -261,7 +261,7 @@
                 </div>
               </div>
 
-              <!-- Nút Save và Cancel (chỉ hiện khi đang Edit) -->
+              <!-- Save and Cancel buttons (visible only in Edit mode) -->
               <div id="editActions" class="<?= $isEditing ? 'flex' : 'hidden' ?> items-center gap-3 pt-4 border-t border-slate-100">
                 <button
                   type="submit"
@@ -294,6 +294,7 @@
     const profileForm = document.getElementById('profileForm');
     const inputs = document.querySelectorAll('.profile-input');
 
+    // [US-01b AC1] Unlock editable profile fields on Edit click.
     btnEdit.addEventListener('click', function () {
       inputs.forEach(function (input) {
         input.disabled = false;
@@ -304,6 +305,7 @@
       document.getElementById('full_name').focus();
     });
 
+    // [US-01b AC3] Restore original values and re-lock fields on Cancel click.
     btnCancel.addEventListener('click', function () {
       inputs.forEach(function (input) {
         input.value = input.getAttribute('data-original') || '';
@@ -314,6 +316,7 @@
       btnEdit.classList.remove('hidden');
     });
 
+    // [US-01b AC6] Disable Save button on submit to prevent double submission.
     profileForm.addEventListener('submit', function () {
       btnSave.disabled = true;
       btnSave.textContent = 'Saving...';

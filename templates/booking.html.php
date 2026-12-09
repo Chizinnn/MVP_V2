@@ -565,6 +565,7 @@ $ratingFilterOptions = [
               <input type="hidden" name="chauffeur_type" value="<?= htmlspecialchars($chauffeurType) ?>">
               <input type="hidden" name="car_id" value="<?= htmlspecialchars($selectedVehicle['id']) ?>">
               <input type="hidden" name="car_size" value="<?= htmlspecialchars($carSize) ?>">
+              <!-- [US-10 AC1/AC2] Rental schedule passed as read-only hidden inputs on Step 2 -->
               <input type="hidden" name="pickup_date" value="<?= htmlspecialchars($pickupDate) ?>">
               <input type="hidden" name="pickup_time" value="<?= htmlspecialchars($pickupTime) ?>">
               <input type="hidden" name="return_date" value="<?= htmlspecialchars($returnDate) ?>">
@@ -863,6 +864,7 @@ $ratingFilterOptions = [
           </div>
           <div class="flex items-center gap-2 shrink-0 bg-amber-100 border border-amber-300 px-3.5 py-2 rounded-xl">
             <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-900">10m Hold</span>
+            <!-- [US-11a AC5] 10-minute vehicle hold countdown timer on payment failure or PayPal cancellation -->
             <span
               class="js-step3-hold-countdown font-mono text-sm sm:text-base font-black text-amber-950"
               data-locked-until-ts="<?= (int)$activeHoldBooking['lockedUntilTs'] ?>"
@@ -1262,7 +1264,7 @@ $ratingFilterOptions = [
       });
     }
 
-    // Đồng hồ đếm ngược 10 phút ngay tại màn hình Payment Failed (Step 3)
+    // 10-minute hold countdown timer on the Step 3 Payment Failed screen.
     const step3HoldEl = document.querySelector('.js-step3-hold-countdown');
     if (step3HoldEl) {
       const step3OpenMs = Date.now();
@@ -1404,7 +1406,7 @@ $ratingFilterOptions = [
       const isCard = currentPayMethod() === 'card';
       cardFields.classList.toggle('hidden', !isCard);
       if (paypalInfo) paypalInfo.classList.toggle('hidden', isCard);
-      // Không gửi thông tin thẻ khi khách chọn PayPal
+      // Omit card fields when PayPal is selected.
       [cardNumberInput, cardExpiryInput, cardCvvInput].forEach(function (el) {
         if (el) el.disabled = !isCard;
       });
@@ -1431,7 +1433,7 @@ $ratingFilterOptions = [
       return digits.length > 0 && sum % 10 === 0;
     }
 
-    // Cùng quy tắc với validateCardPayment() ở server
+    // Mirrors server-side validateCardPayment() rules.
     function validateCardClient() {
       const errors = {};
       const digits = (cardNumberInput.value || '').replace(/[\s-]+/g, '');
@@ -1506,6 +1508,7 @@ $ratingFilterOptions = [
     });
     syncPayMethod();
 
+    // [US-17a AC5/AC6] [US-17b AC5] [US-12b AC6] Disable Pay button and show Processing overlay to prevent double submission.
     if (step3Form && processingOverlay) {
       let isSubmittingPayment = false;
       let clickedOutcome = 'success';
@@ -1516,7 +1519,7 @@ $ratingFilterOptions = [
         });
       });
 
-      // Hiện màn hình Processing, khóa nút Pay để không thanh toán 2 lần (US-17a AC5/AC6, US-17b AC5)
+      // Show Processing overlay and disable Pay button to prevent duplicate charges.
       function startProcessing(mode) {
         isSubmittingPayment = true;
         if (outcomeInput) {
@@ -1565,7 +1568,7 @@ $ratingFilterOptions = [
             return;
           }
         } else if (method === 'paypal' && paypalModal) {
-          // US-17b AC3: khách phải tự xác nhận trong cửa sổ PayPal trước khi bị trừ tiền
+          // [US-17b AC3] Customer must approve inside the PayPal modal before being charged.
           paypalAuthorisedInput.value = '0';
           paypalModal.classList.remove('hidden');
           return;

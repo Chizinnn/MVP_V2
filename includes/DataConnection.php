@@ -1,14 +1,19 @@
 <?php
 /**
- * Tầng 1: Kết nối Database (MySQL qua PDO - XAMPP)
- * Tự động tạo các bảng users và bookings trong database ecar_mvp nếu chưa có.
+ * Database Connection & Schema Bootstrap (MySQL via PDO).
+ * Creates and migrates core tables (users, bookings, locations, cars, drivers) on demand.
  */
 
+/**
+ * Return a configured PDO connection and ensure core schema and seed data exist.
+ *
+ * @return PDO
+ */
 function getDbConnection()
 {
     $host = '127.0.0.1';
     $port = '3306';
-    // Có thể đổi DB để test bằng biến môi trường ECAR_DB_NAME (mặc định: ecar_mvp)
+    // Allow overriding the target database via ECAR_DB_NAME for isolated testing (default: ecar_mvp).
     $dbName = getenv('ECAR_DB_NAME') ?: 'ecar_mvp';
     $username = 'root';
     $password = '';
@@ -20,7 +25,7 @@ function getDbConnection()
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
 
-    // Tạo bảng users nếu chưa tồn tại
+    // Create users table if missing
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS users (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -42,7 +47,7 @@ function getDbConnection()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
-    // Tự động nâng cấp cột role & index phone cho bảng users nếu DB đã tồn tại từ trước
+    // Backfill role column and phone index for pre-existing users tables
     $roleCol = $pdo->query("SHOW COLUMNS FROM users LIKE 'role'")->fetch();
     if (!$roleCol) {
         $pdo->exec("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'customer' AFTER card_expiry");
@@ -52,7 +57,7 @@ function getDbConnection()
         $pdo->exec("ALTER TABLE users ADD INDEX idx_phone (phone)");
     }
 
-    // Tạo bảng bookings nếu chưa tồn tại (hỗ trợ khóa xe 10 phút khi thanh toán gặp sự cố)
+    // Create bookings table if missing (supports 10-minute payment hold via locked_until)
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS bookings (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -83,19 +88,19 @@ function getDbConnection()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
-    // Tự động nâng cấp cột addons_json cho bảng bookings nếu DB đã tồn tại từ trước
+    // Backfill addons_json column for pre-existing bookings tables
     $addonsCol = $pdo->query("SHOW COLUMNS FROM bookings LIKE 'addons_json'")->fetch();
     if (!$addonsCol) {
         $pdo->exec("ALTER TABLE bookings ADD COLUMN addons_json TEXT NULL DEFAULT NULL AFTER total_payable");
     }
 
-    // Số hành khách của đơn (Call Centre nhập khi tạo đơn qua điện thoại - US-12b AC2). 0 = không ghi nhận
+    // [US-12b AC2] Passenger count captured on Call Centre phone bookings (0 = not recorded)
     $passengersCol = $pdo->query("SHOW COLUMNS FROM bookings LIKE 'passengers'")->fetch();
     if (!$passengersCol) {
         $pdo->exec("ALTER TABLE bookings ADD COLUMN passengers INT NOT NULL DEFAULT 0 AFTER addons_json");
     }
 
-    // Tạo bảng locations nếu chưa tồn tại (danh bạ địa điểm nội bộ cho Location Validation US-10)
+    // [US-10] Create locations directory table for pick-up/drop-off service area validation
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS locations (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -105,7 +110,7 @@ function getDbConnection()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
-    // Seed dữ liệu địa điểm mẫu nếu chưa có (kiểm tra theo label để tự bổ sung nếu thêm mới)
+    // Seed sample locations (missing entries are appended by label)
     $seedLocations = [
         // Airports
         ['Heathrow Airport (LHR)', 'heathrow,lhr,airport,tw6,terminal 2,terminal 3,terminal 4,terminal 5', 1],
@@ -162,7 +167,7 @@ function getDbConnection()
         ['Bristol Temple Meads Station', 'bristol,temple meads,bs1', 0],
     ];
 
-    // Kiểm tra từng địa điểm, nếu chưa có trong bảng thì mới thêm vào
+    // Insert any seed locations not yet present in the table
     $checkLocStmt = $pdo->prepare("SELECT id FROM locations WHERE label = ? LIMIT 1");
     $insertLocStmt = $pdo->prepare("INSERT INTO locations (label, keywords, is_supported) VALUES (?, ?, ?)");
     foreach ($seedLocations as $loc) {
@@ -172,7 +177,7 @@ function getDbConnection()
         }
     }
 
-    // Tự động tạo tài khoản Demo (demo@ecar.co.uk / Password123@) và Staff (staff@ecar.co.uk / Password123@) nếu chưa có trong MySQL
+    // Seed default demo customer, payment-failure customer, and staff accounts if missing
     $demoAccounts = [
         [
             'Oliver Bennett',
@@ -231,7 +236,7 @@ function getDbConnection()
         }
     }
 
-    // Tạo bảng cars (chi tiết xe + phân loại dịch vụ self_drive / chauffeur / both)
+    // Create cars table with service classification (self_drive, chauffeur, or both)
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS cars (
             id VARCHAR(64) PRIMARY KEY,
@@ -260,7 +265,7 @@ function getDbConnection()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
-    // Tự động nâng cấp cột boot_litres cho bảng cars (thay thế bags bằng dung tích cốp tính bằng lít)
+    // Backfill boot_litres column (replaces legacy bag count with litre capacity)
     $bootCol = $pdo->query("SHOW COLUMNS FROM cars LIKE 'boot_litres'")->fetch();
     if (!$bootCol) {
         $pdo->exec("ALTER TABLE cars ADD COLUMN boot_litres INT NOT NULL DEFAULT 500 AFTER seats");
@@ -273,7 +278,7 @@ function getDbConnection()
         }
     }
 
-    // Tự động nâng cấp cột rating cho bảng cars (US-09a AC2 & AC5)
+    // [US-09a AC2/AC5] Backfill vehicle rating column and default fleet ratings
     $ratingCol = $pdo->query("SHOW COLUMNS FROM cars LIKE 'rating'")->fetch();
     if (!$ratingCol) {
         $pdo->exec("ALTER TABLE cars ADD COLUMN rating DECIMAL(3,2) NOT NULL DEFAULT 4.80 AFTER colour");
@@ -309,7 +314,7 @@ function getDbConnection()
         }
     }
 
-    // Tạo bảng drivers (tài xế gắn theo từng xe Chauffeur)
+    // Create drivers table (one assigned chauffeur profile per chauffeur-capable vehicle)
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS drivers (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -328,7 +333,7 @@ function getDbConnection()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
-    // Seed dữ liệu bảng cars nếu đang trống (lấy từ danh sách chuẩn 24 xe)
+    // Seed the 24-vehicle fleet when the cars table is empty
     $carCount = (int) $pdo->query("SELECT COUNT(*) FROM cars")->fetchColumn();
     if ($carCount === 0) {
         require __DIR__ . '/vehicles.php';
@@ -401,7 +406,7 @@ function getDbConnection()
             ]);
         }
     } else {
-        // Đồng bộ đơn giá theo giờ mới cho các DB đã seed giá ngày trước đó (US-11b)
+        // [US-11b] Sync hourly rates on databases previously seeded with daily rates
         $camryPrice = $pdo->query("SELECT gross_price FROM cars WHERE id = 'toyota-camry' LIMIT 1")->fetchColumn();
         if ($camryPrice !== false && (float) $camryPrice > 25.00) {
             require __DIR__ . '/vehicles.php';
@@ -414,7 +419,7 @@ function getDbConnection()
         }
     }
 
-    // Seed dữ liệu bảng drivers cho các xe hỗ trợ Chauffeur ('chauffeur' hoặc 'both')
+    // Seed chauffeur driver profiles for vehicles supporting chauffeur service
     $driverCount = (int) $pdo->query("SELECT COUNT(*) FROM drivers")->fetchColumn();
     if ($driverCount === 0) {
         $seedDrivers = [

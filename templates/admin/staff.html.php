@@ -49,7 +49,8 @@ $inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 tex
                   <span class="text-xs font-bold text-slate-700"><?= e($a['role_label'] ?? $a['staff_role']) ?></span>
                 <?php else: ?>
                   <form method="POST" action="admin.php?section=staff" class="js-guarded-form">
-                    <?= csrfField() ?><?= returnField() ?><input type="hidden" name="action" value="staff_update"><input type="hidden" name="user_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="field" value="staff_role">
+                    <!-- [US-36 AC3] Change staff role -->
+            <?= csrfField() ?><?= returnField() ?><input type="hidden" name="action" value="staff_update"><input type="hidden" name="user_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="field" value="staff_role">
                     <select name="value" class="js-status-select h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs font-bold" data-original="<?= e($a['staff_role']) ?>" data-confirm="<?= e('Change the role of ' . $a['full_name'] . '? Manager and Operations have no login (their password is removed). System Admin and Call Centre receive a temporary password.') ?>">
                       <?php foreach ($roles as $code => $role): ?><option value="<?= e($code) ?>" <?= $a['staff_role'] === $code ? 'selected' : '' ?>><?= e($role['label']) ?></option><?php endforeach; ?>
                     </select>
@@ -61,7 +62,8 @@ $inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 tex
                   <?= statusBadge($a['account_status']) ?>
                 <?php else: ?>
                   <form method="POST" action="admin.php?section=staff" class="js-guarded-form">
-                    <?= csrfField() ?><?= returnField() ?><input type="hidden" name="action" value="staff_update"><input type="hidden" name="user_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="field" value="account_status">
+                    <!-- [US-36 AC5] Change account status (Active / Suspended / Deactivated) -->
+            <?= csrfField() ?><?= returnField() ?><input type="hidden" name="action" value="staff_update"><input type="hidden" name="user_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="field" value="account_status">
                     <select name="value" class="js-status-select h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs font-bold" data-original="<?= e($a['account_status']) ?>" data-confirm="<?= e('Change account status for ' . $a['full_name'] . '? Suspended or deactivated staff are signed out and cannot sign in.') ?>">
                       <?php foreach (['Active', 'Suspended', 'Deactivated'] as $st): ?><option <?= $a['account_status'] === $st ? 'selected' : '' ?>><?= $st ?></option><?php endforeach; ?>
                     </select>

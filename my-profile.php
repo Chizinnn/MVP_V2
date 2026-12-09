@@ -1,6 +1,9 @@
 <?php
 /**
- * Controller: View and update customer profile (US-01b: My Profile)
+ * Controller: View and update customer profile.
+ * Route: /my-profile.php
+ *
+ * [US-01b] My Profile management.
  */
 
 session_start();
@@ -8,15 +11,16 @@ session_start();
 require_once __DIR__ . '/includes/DataConnection.php';
 require_once __DIR__ . '/includes/DataFunction.php';
 
+// [US-02 AC6] Prevent browser caching so Back after Sign Out cannot reopen the profile.
 sendNoCacheHeaders();
 
-// Redirect to login if not signed in (AC6)
+// [US-01b AC6] Only signed-in customers may view or edit their own profile.
 if (empty($_SESSION['user'])) {
     header('Location: login.php?redirect=my-profile.php');
     exit;
 }
 
-// Tài khoản tạo qua Call Centre phải đổi mật khẩu mặc định trước (US-24b AC6)
+// [US-24b AC6] Customers created via Call Centre must change their default password first.
 if (!empty($_SESSION['user']['must_change_password'])) {
     header('Location: login.php?mode=change_password&redirect=' . urlencode('my-profile.php'));
     exit;
@@ -62,7 +66,7 @@ $userBookings = getUserBookings($pdo, $userId, $userRow['email'] ?? '');
 $bookingCount = count($userBookings);
 $joinedDate = !empty($userRow['created_at']) ? date('d/m/Y', strtotime($userRow['created_at'])) : date('d/m/Y');
 
-// Handle profile update submission
+// [US-01b AC3/AC4/AC5] Validate contact details, check email uniqueness, and persist to DB and session.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $isEditing = true;
 

@@ -1,8 +1,8 @@
 <?php
 /**
- * Gửi email thật qua SMTP bằng PHPMailer.
- * Nếu chưa cấu hình (includes/mail-config.php không có hoặc enabled = false)
- * thì sendAppEmail() trả về ok = false và controller hiện link demo trên màn hình.
+ * SMTP Email Service (PHPMailer).
+ * When unconfigured (missing includes/mail-config.php or enabled = false),
+ * sendAppEmail() returns ok = false so controllers can display a demo link fallback.
  */
 
 use PHPMailer\PHPMailer\Exception as MailException;
@@ -27,7 +27,10 @@ function isMailEnabled(): bool
 }
 
 /**
- * Đổi đường dẫn tương đối (vd "login.php?mode=activate...") thành URL tuyệt đối để đặt vào email.
+ * Convert an application-relative path into an absolute URL for email links.
+ *
+ * @param string $relativePath
+ * @return string
  */
 function buildAbsoluteAppUrl(string $relativePath): string
 {
@@ -82,7 +85,14 @@ function sendAppEmail(string $toEmail, string $toName, string $subject, string $
 }
 
 /**
- * Email kích hoạt tài khoản (US-01a AC4/AC5).
+ * Send an account activation email with a single-use verification link.
+ *
+ * [US-01a AC4/AC5] Account activation email delivery.
+ *
+ * @param string $toEmail
+ * @param string $fullName
+ * @param string $activationUrl
+ * @return array{ok: bool, error: string}
  */
 function sendActivationEmail(string $toEmail, string $fullName, string $activationUrl): array
 {
@@ -111,7 +121,15 @@ HTML;
 }
 
 /**
- * Email đặt lại mật khẩu (US-04 AC2/AC3). Link hết hạn sau $validMinutes phút và chỉ dùng được một lần.
+ * Send a password reset email with a single-use expiring link.
+ *
+ * [US-04 AC2/AC3] Password reset link valid for $validMinutes minutes.
+ *
+ * @param string $toEmail
+ * @param string $fullName
+ * @param string $resetUrl
+ * @param int    $validMinutes
+ * @return array{ok: bool, error: string}
  */
 function sendPasswordResetEmail(string $toEmail, string $fullName, string $resetUrl, int $validMinutes = 60): array
 {
@@ -140,7 +158,15 @@ HTML;
 }
 
 /**
- * Email xác nhận đặt xe (US-18a AC1-AC4).
+ * Send a booking confirmation email with full trip breakdown, payment/Pay-at-Pickup
+ * total, and the 24-hour amendment/cancellation policy.
+ *
+ * [US-18a AC1-AC4] Booking confirmation email content and policy notice.
+ *
+ * @param array  $booking
+ * @param string $toEmail
+ * @param string $toName
+ * @return array{ok: bool, error: string}
  */
 function sendBookingConfirmationEmail(array $booking, string $toEmail, string $toName = ''): array
 {
@@ -157,7 +183,7 @@ function sendBookingConfirmationEmail(array $booking, string $toEmail, string $t
     $isCallCentre = in_array($booking['paymentMethod'] ?? '', ['Pay to Driver', 'Pay at Pickup'], true);
     $amountLabel = $isCallCentre ? 'Total Due (Pay at Pickup)' : 'Total Paid (incl. VAT)';
 
-    // Số hành khách (đơn Call Centre - US-12b AC2, US-18a AC3)
+    // [US-12b AC2] [US-18a AC3] Include passenger count for Call Centre bookings when recorded
     $passengerCount = (int)($booking['passengers'] ?? 0);
     $passengersLineHtml = $passengerCount > 0
         ? '<tr><td style="padding:6px 0;color:#475569">Passengers</td><td style="padding:6px 0;text-align:right;font-weight:bold">' . $passengerCount . '</td></tr>'
@@ -223,7 +249,15 @@ HTML;
 }
 
 /**
- * Email gửi thông tin đăng nhập + mật khẩu mặc định cho khách do Call Centre tạo (US-24b AC5/AC6).
+ * Send login credentials and temporary password to a customer registered by Call Centre.
+ *
+ * [US-24b AC5/AC6] Welcome email requiring password change on first sign-in.
+ *
+ * @param string $toEmail
+ * @param string $fullName
+ * @param string $defaultPassword
+ * @param string $loginUrl
+ * @return array{ok: bool, error: string}
  */
 function sendCallCentreWelcomeEmail(string $toEmail, string $fullName, string $defaultPassword, string $loginUrl): array
 {

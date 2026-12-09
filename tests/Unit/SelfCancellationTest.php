@@ -4,9 +4,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-87 -> TC-95: Khách tự hủy đơn online (US-21 AC1/AC2, US-16 AC3).
- * Hàm được test: canSelfCancelBooking(), isBookingPickupPassed(), cancelBookingRecord()
- * cancelBookingRecord() chạy trên SQLite in-memory (không cần MySQL).
+ * TC-87 -> TC-95: Online self-cancellation ([US-21 AC1/AC2], [US-16 AC3]).
+ * Functions under test: canSelfCancelBooking(), isBookingPickupPassed(), cancelBookingRecord().
+ * cancelBookingRecord() runs against an in-memory SQLite database (no MySQL required).
  */
 final class SelfCancellationTest extends TestCase
 {

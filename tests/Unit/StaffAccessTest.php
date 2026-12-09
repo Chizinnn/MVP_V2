@@ -4,10 +4,10 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-57 -> TC-60: Phân quyền staff theo vai trò.
- * Hàm được test nằm trong includes/AdminFunction.php
+ * TC-57 -> TC-60: Role-based staff access control.
+ * Function under test: staffCan() in includes/AdminFunction.php.
  *
- * $permissions có dạng [section => can_edit], ví dụ ['call_centre' => true]
+ * $permissions maps [section => can_edit], e.g. ['call_centre' => true].
  */
 final class StaffAccessTest extends TestCase
 {

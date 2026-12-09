@@ -4,12 +4,12 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-01 -> TC-22: Mật khẩu, ngày sinh, hồ sơ khách hàng, giới hạn tuổi.
- * Hàm được test nằm trong includes/DataFunction.php
+ * TC-01 -> TC-22: Password strength, Date of Birth, customer profile, and age eligibility.
+ * Functions under test live in includes/DataFunction.php.
  */
 final class AccountValidationTest extends TestCase
 {
-    // Hồ sơ khách hàng mẫu, đầy đủ thông tin (dùng cho TC-12 -> TC-15, TC-20, TC-21)
+    // Complete sample customer profile (used by TC-12 -> TC-15, TC-20, TC-21).
     private function user(array $override = []): array
     {
         return array_merge([
@@ -21,7 +21,7 @@ final class AccountValidationTest extends TestCase
         ], $override);
     }
 
-    // ---------- Mật khẩu: getPasswordValidationError() ----------
+    // ---------- Password: getPasswordValidationError() ----------
 
     #[TestDox('TC-01: Password shorter than 8 characters is rejected')]
     public function testTC01(): void
@@ -59,7 +59,7 @@ final class AccountValidationTest extends TestCase
         $this->assertSame('', getPasswordValidationError('Password123!'));
     }
 
-    // ---------- Ngày sinh: normalizeDobToIso() ----------
+    // ---------- Date of Birth: normalizeDobToIso() ----------
 
     #[TestDox('TC-07: UK date format DD/MM/YYYY is converted to ISO')]
     public function testTC07(): void
@@ -92,7 +92,7 @@ final class AccountValidationTest extends TestCase
         $this->assertSame('', normalizeDobToIso('abc'));
     }
 
-    // ---------- Hồ sơ: isUserProfileComplete() ----------
+    // ---------- Profile: isUserProfileComplete() ----------
 
     #[TestDox('TC-12: Profile with name, email, phone, address and DoB is complete')]
     public function testTC12(): void
@@ -118,7 +118,7 @@ final class AccountValidationTest extends TestCase
         $this->assertFalse(isUserProfileComplete(null));
     }
 
-    // ---------- Quy tắc mật khẩu dùng lại khi reset / đổi mật khẩu mặc định ----------
+    // ---------- Password policy reused for reset / temporary password change ----------
 
     #[TestDox('TC-16: New reset password must follow the registration rules')]
     public function testTC16(): void
@@ -132,7 +132,7 @@ final class AccountValidationTest extends TestCase
         $this->assertSame('Password must contain at least one special character.', getPasswordValidationError('Temp1234'));
     }
 
-    // ---------- Tuổi: isAtLeast17() / canProceedToSelfDrivePayment() ----------
+    // ---------- Age eligibility: isAtLeast17() / canProceedToSelfDrivePayment() ----------
 
     #[TestDox('TC-18: Customer turning 17 today is allowed')]
     public function testTC18(): void

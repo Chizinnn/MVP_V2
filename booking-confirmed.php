@@ -28,7 +28,7 @@ $ref = trim($_GET['ref'] ?? '');
 
 $booking = $ref !== '' ? findBookingByRef($pdo, $ref) : null;
 
-// Kiểm tra đơn có tồn tại, đúng chủ sở hữu và đã CONFIRMED chưa
+// [US-19 AC2] Only the owner of a CONFIRMED booking may view or download the receipt.
 if (
     !$booking ||
     ((int)$booking['user_id'] !== $userId && $booking['user_email'] !== $userEmail) ||
@@ -40,7 +40,7 @@ if (
 
 $recipientEmail = $booking['user_email'] !== '' ? $booking['user_email'] : $userEmail;
 
-// Lấy thông tin khách hàng cho Online Receipt (US-19 AC3)
+// [US-19 AC3] Fetch customer details for the Online Receipt.
 $dbCustomer = findUserById($pdo, (int)$booking['user_id']);
 $customerDetails = [
     'name' => trim((string)($dbCustomer['full_name'] ?? ($bookingOwner['full_name'] ?? ($bookingOwner['name'] ?? 'Valued Customer')))),
@@ -48,7 +48,7 @@ $customerDetails = [
     'phone' => trim((string)($dbCustomer['phone'] ?? ($bookingOwner['phone'] ?? ''))),
 ];
 
-// Xử lý bấm nút Resend Confirmation Email (POST + PRG để F5 không tự gửi lại - US-18a AC6)
+// [US-18a AC5/AC6] Handle Resend Confirmation Email using PRG so refreshing does not re-send.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'resend_email') {
     $mailRes = sendBookingConfirmationEmail($booking, $recipientEmail, $customerDetails['name']);
     $_SESSION['booking_email_status'][$booking['ref']] = [
@@ -71,8 +71,8 @@ $resendEmailFailed = !empty($_SESSION['resend_email_failed']);
 unset($_SESSION['resend_email_notice'], $_SESSION['resend_email_failed']);
 $emailStatus = $_SESSION['booking_email_status'][$booking['ref']] ?? ['sent' => true, 'error' => '', 'sent_at' => time()];
 
-// Tính lại chi tiết hóa đơn từ dữ liệu đơn (giá/giờ, số giờ, add-on, kênh đặt) - US-19 AC3/AC5
-// Online: -15% rồi +20% VAT; Call Centre: Standard Gross Tariff +20% VAT (không giả định luôn có giảm giá)
+// [US-19 AC3/AC5] Recompute itemized receipt breakdown from stored booking data and channel.
+// Online: -15% discount then +20% VAT; Call Centre: Standard Gross Tariff +20% VAT.
 $receiptBreakdown = buildReceiptBreakdown($booking, findVehicleWithDriverById($pdo, (string)$booking['car_id']));
 $totalPaid = $receiptBreakdown['totalPaid'];
 $subtotal = $receiptBreakdown['subtotal'];
@@ -82,7 +82,7 @@ $addons = $receiptBreakdown['addons'];
 $addonsTotal = $receiptBreakdown['addonsTotal'];
 $baseFare = $receiptBreakdown['baseFare'];
 
-// Nếu bấm "Download Receipt" -> xuất file PDF khổ A4 tên ECar_ReceiptID.pdf (US-19 AC4)
+// [US-19 AC4] Stream A4 PDF receipt named ECar_<ReceiptID>.pdf when requested.
 if (!empty($_GET['download'])) {
     $receiptId = $booking['receiptId'] ?? ('RCP-' . $booking['ref']);
     $safeReceiptId = preg_replace('/[^A-Za-z0-9_-]/', '', $receiptId);

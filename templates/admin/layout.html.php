@@ -39,7 +39,7 @@ $current = $allSections[$section];
 <div class="flex min-h-screen">
 
   <!-- ===================== SIDEBAR ===================== -->
-  <!-- Sidebar luôn hiển thị; màn hình hẹp (< md) thu gọn chỉ còn icon. Menu cuộn được khi dài. -->
+  <!-- Sidebar: always visible; collapses to icon-only on narrow (< md) screens and scrolls when tall -->
   <aside id="adminSidebar" class="admin-sidebar sticky top-0 left-0 z-40 h-screen w-20 md:w-72 shrink-0 bg-ecar-forest text-white flex flex-col">
     <div class="px-3 md:px-6 pt-6 pb-5 border-b border-white/10 shrink-0">
       <a href="hero-ev.php" class="flex items-center justify-center md:justify-start gap-3 group" title="ECAR Back Office">

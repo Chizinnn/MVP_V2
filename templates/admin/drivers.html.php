@@ -91,7 +91,7 @@ $cards = [
             </td>
             <td class="px-5 py-3">
               <?php if ($canManageDrivers): ?>
-                <!-- Đổi / bỏ xe: có xe -> Available, không xe -> Off-duty -->
+                <!-- Assign or unassign vehicle: assigned -> Available, unassigned -> Off-duty -->
                 <form method="POST" action="admin.php?section=drivers" class="js-guarded-form">
                   <?= csrfField() ?><?= returnField() ?>
                   <input type="hidden" name="action" value="driver_vehicle">
@@ -152,7 +152,7 @@ $cards = [
 </section>
 
 <?php if ($canManageDrivers): ?>
-<!-- Cửa sổ thêm tài xế -->
+<!-- Add driver modal -->
 <div id="addDriverModal" class="js-modal hidden fixed inset-0 z-[60] items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="addDriverTitle" <?= !empty($oldDriver) ? 'data-auto-open' : '' ?>>
   <div class="js-modal-backdrop absolute inset-0 bg-black/55 backdrop-blur-sm" data-modal-close></div>
   <div class="js-modal-panel relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">

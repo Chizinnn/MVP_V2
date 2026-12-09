@@ -4,17 +4,17 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-48 -> TC-56: Tính giá thuê, giảm 15% online, VAT 20%, phụ phí add-on.
- * Hàm được test: calculateRentalPrice() trong includes/DataFunction.php
+ * TC-48 -> TC-56: Rental pricing, 15% online discount, 20% VAT, and add-on surcharges.
+ * Function under test: calculateRentalPrice() in includes/DataFunction.php.
  *
  * calculateRentalPrice($vehicle, $hours, $childSeat, $extraDriver, $applyDiscount, $extraOptions)
  */
 final class PricingTest extends TestCase
 {
-    // Xe mẫu: £20/giờ tự lái, £60/giờ có tài xế
+    // Sample vehicle: £20/h Self-Drive, £60/h Chauffeur.
     private array $car = ['id' => 'toyota-camry', 'grossPrice' => 20.00, 'chauffeurPrice' => 60.00];
 
-    // Số tiền là số thập phân nên so sánh "gần bằng", lệch tối đa 0.001
+    // Monetary values use floating-point comparison within 0.001 tolerance.
     private const DELTA = 0.001;
 
     #[TestDox('TC-48: Online fare: net, 15% discount, VAT 20%, final amount')]

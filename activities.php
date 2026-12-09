@@ -12,6 +12,7 @@ require_once __DIR__ . '/includes/Mailer.php';
 
 sendNoCacheHeaders();
 
+// [US-02 AC3/AC6] Block unauthenticated or unactivated users from accessing My Bookings.
 if (empty($_SESSION['user'])) {
     header('Location: login.php?redirect=' . urlencode('activities.php'));
     exit;
@@ -21,7 +22,7 @@ if ((int)($_SESSION['user']['is_active'] ?? 1) !== 1) {
     exit;
 }
 
-// Tài khoản tạo qua Call Centre phải đổi mật khẩu mặc định trước (US-24b AC6)
+// [US-24b AC6] Customers created via Call Centre must change their default password first.
 if (!empty($_SESSION['user']['must_change_password'])) {
     header('Location: login.php?mode=change_password&redirect=' . urlencode('activities.php'));
     exit;
@@ -31,8 +32,8 @@ $pdo = getDbConnection();
 $userId = (int)($_SESSION['user']['id'] ?? 0);
 $userEmail = trim($_SESSION['user']['email'] ?? '');
 
-// Handle Retry Payment Action: đưa khách quay lại Step 3 để nhập thẻ / PayPal lại (US-17a, US-17b)
-// Không tự xác nhận đơn ở đây – chỉ booking.php mới chốt đơn sau khi thanh toán thành công.
+// [US-11a AC5] [US-17a AC2] [US-17b AC4] Retry payment on Step 3 for an active 10-minute PENDING_PAYMENT hold.
+// Never confirm the booking here; only booking.php finalizes confirmation after payment succeeds.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retry_payment') {
     $retryRef = trim($_POST['booking_ref'] ?? '');
     $booking = findBookingByRef($pdo, $retryRef);
@@ -47,10 +48,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retry
         exit;
     }
 
-    // Ưu tiên URL Step 3 đã lưu lúc thanh toán lỗi (giữ nguyên dịch vụ, địa điểm, add-on khách đã chọn)
+    // Prefer the Step 3 resume URL saved when payment failed (preserves service, locations, and add-ons).
     $resumeUrl = (string)($_SESSION['hold_resume_url'][$retryRef] ?? '');
     if ($resumeUrl === '' || strpos($resumeUrl, 'booking.php?') !== 0) {
-        // Dự phòng (vd: phiên đăng nhập mới): dựng lại Step 3 từ dữ liệu đơn
+        // Fallback (e.g. fresh login session): reconstruct Step 3 URL from the booking record.
         $pickupTs = strtotime((string)$booking['pickup_at']);
         $returnTs = strtotime((string)$booking['return_at']);
         $isChauffeur = stripos($booking['type'] ?? '', 'Chauffeur') !== false;
@@ -73,10 +74,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retry
     exit;
 }
 
-// Handle Cancel Action (US-13) / Release 10-minute hold
+// [US-13] [US-21 AC1/AC2] Self-cancel a booking online (24-hour rule enforced server-side) or release a 10-minute hold.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel') {
     $cancelRef = trim($_POST['booking_ref'] ?? '');
-    // Luật 24h được kiểm tra lại ở server ngay lúc xác nhận hủy (US-21 AC1/AC2)
+    // Re-verify the 24-hour cancellation rule server-side at confirmation time.
     $cancelled = cancelBookingRecord($pdo, $cancelRef, $userId);
     header('Location: activities.php?' . ($cancelled ? 'cancelled=1' : 'cancel_error=1'));
     exit;
@@ -93,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
 // Load user bookings from MySQL (auto-expires stale >10m locks)
 $allUserBookings = getUserBookings($pdo, $userId, $userEmail);
 
-// Lọc danh sách đơn đặt xe theo ô tìm kiếm hoặc tab đang chọn
+// Filter bookings by search reference or active status tab.
 $filter = $_GET['filter'] ?? 'ALL';
 $searchRef = trim($_GET['ref'] ?? '');
 $bookings = [];
@@ -101,7 +102,7 @@ $bookings = [];
 foreach ($allUserBookings as $item) {
     $st = $item['status'] ?? '';
 
-    // Nếu người dùng gõ mã đơn vào ô tìm kiếm
+    // Match by booking reference when a search query is provided.
     if ($searchRef !== '') {
         $maDon = strtoupper($item['ref'] ?? '');
         $tuKhoa = strtoupper($searchRef);
@@ -111,9 +112,9 @@ foreach ($allUserBookings as $item) {
         continue;
     }
 
-    // Ngược lại, lọc theo từng tab
+    // Otherwise filter by the selected status tab.
     if ($filter === 'UPCOMING') {
-        // Đơn đã qua giờ nhận xe không còn hiển thị ở Upcoming (US-21)
+        // [US-21] Bookings past their pick-up time are no longer shown under Upcoming.
         if (($st === 'CONFIRMED' || $st === 'PENDING_PAYMENT') && !isBookingPickupPassed($item)) {
             $bookings[] = $item;
         }
@@ -130,7 +131,7 @@ foreach ($allUserBookings as $item) {
             $bookings[] = $item;
         }
     } else {
-        // Tab ALL: lấy tất cả
+        // 'all' tab: include all bookings.
         $bookings[] = $item;
     }
 }

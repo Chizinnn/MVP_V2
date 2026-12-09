@@ -88,7 +88,8 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
           <p class="text-xs text-slate-500 text-center">
             Please sign in to enter your journey route and complete your booking.
           </p>
-        <?php elseif ($mode === 'profile'): ?>
+        <!-- [US-01b AC2] Required profile completion screen when booking with an incomplete profile -->
+      <?php elseif ($mode === 'profile'): ?>
           <p class="text-xs text-slate-500 text-center">
             Please complete your contact details before entering your journey route.
           </p>
@@ -134,6 +135,7 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
         </div>
       <?php endif; ?>
 
+      <!-- [US-01a AC1/AC3] [US-02 AC1/AC5] Sign In / Register form with submit loading state -->
       <?php if ($mode === 'login' || $mode === 'register'): ?>
         <form action="login.php?mode=<?= htmlspecialchars($mode) ?>" method="POST" class="space-y-4" onsubmit="var b=this.querySelector('button[type=submit]'); if(b){b.disabled=true; b.textContent='<?= $mode === 'register' ? 'Creating account...' : 'Signing in...' ?>';}">
           <input type="hidden" name="action" value="<?= htmlspecialchars($mode) ?>">
@@ -294,6 +296,7 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
           </div>
         <?php endif; ?>
 
+      <!-- [US-01a AC5] [US-02 AC3] Account activation reminder & resend email screen -->
       <?php elseif ($mode === 'activate_sent' || $mode === 'activate'): ?>
         <form action="login.php" method="POST" class="space-y-4">
           <input type="hidden" name="action" value="resend_activation">
@@ -329,6 +332,7 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
           </a>
         </div>
 
+      <!-- [US-04 AC1/AC2] Forgot password link request form -->
       <?php elseif ($mode === 'forgot'): ?>
         <form action="login.php?mode=forgot" method="POST" class="space-y-4">
           <input type="hidden" name="action" value="forgot">
@@ -364,6 +368,7 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
           </a>
         </div>
 
+      <!-- [US-04 AC3/AC6] New password form (shown only when reset token is valid; otherwise offers requesting a new link) -->
       <?php elseif ($mode === 'reset'): ?>
         <?php if ($resetTokenValid): ?>
           <form action="login.php?mode=reset" method="POST" class="space-y-4">
@@ -437,7 +442,7 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
         <?php endif; ?>
 
       <?php elseif ($mode === 'change_password'): ?>
-        <!-- Đổi mật khẩu tạm ở lần đăng nhập đầu tiên (US-24b AC6) -->
+        <!-- [US-24b AC6] Force temporary password change on first sign-in -->
         <form action="login.php?mode=change_password" method="POST" class="space-y-4" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
           <input type="hidden" name="action" value="change_password">
           <input type="hidden" name="mode" value="change_password">
@@ -477,6 +482,7 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
           </p>
         </form>
 
+      <!-- [US-01b AC2] Required profile completion screen when booking with an incomplete profile -->
       <?php elseif ($mode === 'profile'): ?>
         <form action="login.php?mode=profile" method="POST" class="space-y-4">
           <input type="hidden" name="action" value="profile">
@@ -619,7 +625,8 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
   </main>
 
   <script>
-    function togglePassword(inputId, btn) {
+    // [US-01a AC3] [US-04 AC3] Toggle password visibility.
+  function togglePassword(inputId, btn) {
       const input = document.getElementById(inputId);
       if (!input) return;
       if (input.type === 'password') {

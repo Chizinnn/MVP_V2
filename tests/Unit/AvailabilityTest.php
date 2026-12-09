@@ -4,12 +4,12 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * TC-32 -> TC-47: Tìm xe, lọc, sắp xếp, kiểm tra xe trống, giữ xe 10 phút, gợi ý giờ khác.
- * Hàm được test nằm trong includes/DataFunction.php
+ * TC-32 -> TC-47: Vehicle search, filtering, sorting, availability checks, 10-minute holds, and alternative slots.
+ * Functions under test live in includes/DataFunction.php.
  */
 final class AvailabilityTest extends TestCase
 {
-    // Khung giờ khách yêu cầu: D+3 từ 10:00 đến 13:00
+    // Requested rental window: D+3 from 10:00 to 13:00.
     private int $start;
     private int $end;
 
@@ -19,7 +19,7 @@ final class AvailabilityTest extends TestCase
         $this->end   = $this->start + 3 * 3600;
     }
 
-    // Đội xe mẫu: 3 xe
+    // Sample 3-vehicle fleet.
     private function fleet(): array
     {
         return [
@@ -32,7 +32,7 @@ final class AvailabilityTest extends TestCase
         ];
     }
 
-    // Tạo 1 đơn đặt xe giả
+    // Build a synthetic booking fixture.
     private function booking(string $carId, int $from, int $to, string $status = 'CONFIRMED', array $extra = []): array
     {
         return array_merge([
@@ -49,7 +49,7 @@ final class AvailabilityTest extends TestCase
         return array_column($vehicles, 'id');
     }
 
-    // ---------- Tìm & lọc xe ----------
+    // ---------- Search & filter vehicles ----------
 
     #[TestDox('TC-32: Hire without Driver only lists self-drive or dual-service cars')]
     public function testTC32(): void
@@ -92,7 +92,7 @@ final class AvailabilityTest extends TestCase
         $this->assertSame('Harrison Cole', $car['driver']['fullName']);
     }
 
-    // ---------- Kiểm tra xe trống ----------
+    // ---------- Vehicle availability checks ----------
 
     #[TestDox('TC-37: Hire with Driver needs a driver who is Available')]
     public function testTC37(): void
@@ -129,7 +129,7 @@ final class AvailabilityTest extends TestCase
         $this->assertTrue(isVehicleAvailable('camry', $this->start, $this->end, $bookings));
     }
 
-    // ---------- Giữ xe 10 phút khi chờ thanh toán ----------
+    // ---------- 10-minute PENDING_PAYMENT hold ----------
 
     #[TestDox('TC-42: Car held by Pending Payment (within 10 minutes) is unavailable')]
     public function testTC42(): void
@@ -165,7 +165,7 @@ final class AvailabilityTest extends TestCase
         $this->assertTrue(isVehicleAvailable('camry', $this->start, $this->end, $bookings, 'REF-camry'));
     }
 
-    // ---------- Gợi ý khung giờ khác ----------
+    // ---------- Alternative time-slot suggestions ----------
 
     #[TestDox('TC-46: Fully booked slot suggests alternative nearby times')]
     public function testTC46(): void

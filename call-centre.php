@@ -18,7 +18,7 @@ if (empty($_SESSION['staff']) || ($_SESSION['staff']['role'] ?? '') !== 'staff')
     exit;
 }
 
-// Phân quyền theo vai trò (US-36 AC4) - chỉ áp dụng khi đã import ecar_admin_staff.sql
+// [US-36 AC4] Enforce role-based portal access when ecar_admin_staff.sql has been imported.
 $hasBackOffice = false;
 $pdoGuard = getDbConnection();
 if (adminSchemaReady($pdoGuard)) {
@@ -41,6 +41,7 @@ if (adminSchemaReady($pdoGuard)) {
     }
 }
 
+// [US-12a AC4] [US-24a AC6] Close active customer profile and return contact details to masked state.
 if (($_GET['action'] ?? '') === 'clear_customer') {
     unset($_SESSION['acting_customer'], $_SESSION['call_centre_lookup'], $_SESSION['call_centre_notice']);
     header('Location: call-centre.php');
@@ -59,7 +60,7 @@ if (($_GET['action'] ?? '') === 'start_booking') {
 $staff = $_SESSION['staff'];
 $pdo = getDbConnection();
 
-// Khách đang mở đã bị xóa khỏi DB -> tự đóng hồ sơ
+// Automatically close the customer profile if the record was deleted from DB.
 $actingCustomerRemoved = !refreshActingCustomer($pdo);
 
 $searchKeyword = trim($_POST['search_keyword'] ?? '');
@@ -74,7 +75,7 @@ $quickCreateValues = [
     'dob' => '',
 ];
 
-// Helper: mask email/phone for unverified lookup card
+// [US-12a AC4] [US-24a AC1] Mask email and phone number until caller identity is verified.
 $maskEmail = function (string $email): string {
     $parts = explode('@', $email);
     if (count($parts) !== 2) return $email;
@@ -92,7 +93,7 @@ $maskPhone = function (string $phone): string {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $postAction = $_POST['action'] ?? '';
 
-    // US-12a: Search caller by email or phone
+    // [US-12a AC1/AC2] Search caller by email or phone; open Quick Register if not found.
     if ($postAction === 'search_caller') {
         unset($_SESSION['acting_customer'], $_SESSION['call_centre_lookup'], $_SESSION['call_centre_notice']);
 
@@ -118,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
-    // US-24a: Verify caller identity (Name + DoB / Address / Phone)
+    // [US-24a AC2/AC4/AC5] [US-12a AC3] Verify caller Full Name + DoB, unlock profile, and log access.
     elseif ($postAction === 'verify_caller') {
         $lookup = $_SESSION['call_centre_lookup'] ?? null;
         $verifyName = trim($_POST['verify_name'] ?? '');
@@ -155,12 +156,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ];
                 unset($_SESSION['call_centre_lookup'], $_SESSION['call_centre_notice']);
                 $success = 'Caller identity verified. Profile and booking history unlocked.';
-                // US-12a AC3: ghi lại staff ID, customer ID và thời điểm mở hồ sơ
+                // [US-12a AC3] Record staff ID, customer ID, and access timestamp.
                 logCustomerAccess($pdo, (int)($_SESSION['staff']['id'] ?? 0), (int)$candidate['id']);
             }
         }
     }
-    // US-24b: Quick-create Active customer account with default password
+    // [US-24b AC1-AC5] Quick-create an Active customer account, enforce unique email/phone, and email default password.
     elseif ($postAction === 'quick_create_customer') {
         $showQuickCreate = true;
         $quickCreateValues = [
@@ -187,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'card_expiry' => '',
                 'is_active' => 1,
             ];
-            // US-24b AC5: gửi email đăng nhập + mật khẩu mặc định cho khách (SMTP tắt -> giả lập trên màn hình)
+            // [US-24b AC5] Email login details and temporary password (falls back to on-screen notice when SMTP is off).
             if (isMailEnabled()) {
                 $mailRes = sendCallCentreWelcomeEmail(
                     $newUser['email'],
@@ -204,7 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'email' => $newUser['email'],
                 'phone' => $newUser['phone'],
                 'delivery' => $deliveryMode,
-                // Chỉ hiện mật khẩu cho nhân viên khi chưa gửi được email (demo / lỗi) để đọc cho khách qua điện thoại
+                // Reveal temporary password to staff only when email delivery fails so it can be read over the phone.
                 'default_password' => $deliveryMode === 'sent' ? '' : $res['default_password'],
             ];
             unset($_SESSION['call_centre_lookup']);

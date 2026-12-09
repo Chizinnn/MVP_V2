@@ -162,6 +162,7 @@
         </p>
 
         <form method="POST" action="call-centre.php" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+          <!-- [US-24a AC2] Caller identity verification form (Full Name + DoB) -->
           <input type="hidden" name="action" value="verify_caller">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1.5">Caller Full Name *</label>
@@ -207,6 +208,7 @@
         </div>
 
         <form method="POST" action="call-centre.php" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- [US-24b AC1/AC2] Quick-create Active customer account form for new callers -->
           <input type="hidden" name="action" value="quick_create_customer">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1.5">Full Name *</label>
