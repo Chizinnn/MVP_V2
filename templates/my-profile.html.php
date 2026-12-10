@@ -45,7 +45,7 @@
       <!-- LEFT COLUMN: Full-height Sidebar (My Profile | My Bookings) -->
       <?php
         $activeTab = 'profile';
-        include __DIR__ . '/../includes/account-sidebar.php';
+        include __DIR__ . '/partials/account-sidebar.html.php';
       ?>
 
       <!-- RIGHT COLUMN: Account Information Details -->
