@@ -201,7 +201,7 @@ CREATE TABLE `users` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
   KEY `idx_phone` (`phone`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -210,7 +210,7 @@ CREATE TABLE `users` (
 
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
-INSERT INTO `users` VALUES (1,'Oliver Bennett','demo@ecar.co.uk','+44 7700 900123','221B Baker Street, London','1995-05-15','NW1 6XE','4242','12/28','customer','$2y$10$7miSiOXUW4otffbL2rmRBOR3SP6i83MtXhFlnh8d2cMDgrnMpDpHy',1,'','','','2026-11-25 01:02:11'),(2,'Sophia Clarke','fail@ecar.co.uk','+44 7700 900456','10 Downing Street, Westminster, London','1992-08-20','','0002','01/27','customer','$2y$10$7miSiOXUW4otffbL2rmRBOR3SP6i83MtXhFlnh8d2cMDgrnMpDpHy',1,'','','','2026-11-25 16:06:53'),(3,'Liam Carter','staff@ecar.co.uk','020 7946 0990','ECAR Call Centre, Canary Wharf, London','1990-01-10','','','','staff','$2y$10$7miSiOXUW4otffbL2rmRBOR3SP6i83MtXhFlnh8d2cMDgrnMpDpHy',1,'','','','2026-11-25 17:23:36');
+INSERT INTO `users` VALUES (1,'Oliver Bennett','demo@ecar.co.uk','+44 7700 900123','221B Baker Street, London','1995-05-15','NW1 6XE','4242','12/28','customer','$2y$10$7miSiOXUW4otffbL2rmRBOR3SP6i83MtXhFlnh8d2cMDgrnMpDpHy',1,'','','','2026-11-25 01:02:11'),(2,'Sophia Clarke','fail@ecar.co.uk','+44 7700 900456','10 Downing Street, Westminster, London','1992-08-20','','0002','01/27','customer','$2y$10$7miSiOXUW4otffbL2rmRBOR3SP6i83MtXhFlnh8d2cMDgrnMpDpHy',1,'','','','2026-11-25 16:06:53'),(3,'Liam Carter','staff@ecar.co.uk','020 7946 0990','ECAR Call Centre, Canary Wharf, London','1990-01-10','','','','staff','$2y$10$7miSiOXUW4otffbL2rmRBOR3SP6i83MtXhFlnh8d2cMDgrnMpDpHy',1,'','','','2026-11-25 17:23:36'),(4,'Leo Morgan','under17@ecar.co.uk','+44 7700 900789','42 Oxford Street, London','2012-06-15','W1D 1AN','4242','12/28','customer','$2y$10$7miSiOXUW4otffbL2rmRBOR3SP6i83MtXhFlnh8d2cMDgrnMpDpHy',1,'','','','2026-12-10 09:35:00');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 
