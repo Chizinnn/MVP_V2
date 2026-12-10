@@ -289,13 +289,6 @@ $cardTitle = $pageTitles[$mode] ?? 'Sign in';
           <?php endif; ?>
         </div>
 
-        <?php if ($mode === 'login'): ?>
-          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[11px] text-emerald-900 font-mono">
-            <strong>Demo Account:</strong> demo@ecar.co.uk / Password123@<br>
-            <strong>Staff:</strong> admin@ecar.co.uk · staff@ (Password123@)
-          </div>
-        <?php endif; ?>
-
       <!-- [US-01a AC5] [US-02 AC3] Account activation reminder & resend email screen -->
       <?php elseif ($mode === 'activate_sent' || $mode === 'activate'): ?>
         <form action="login.php" method="POST" class="space-y-4">
