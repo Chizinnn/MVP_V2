@@ -76,7 +76,7 @@
         <a href="activities.php" class="hover:text-white transition-colors">
           Activities & Bookings
         </a>
-        <a href="hero-ev.php#reviewsSection" class="hover:text-white transition-colors">
+        <a href="why-ecar.php" class="hover:text-white transition-colors">
           Why ECAR
         </a>
       </nav>

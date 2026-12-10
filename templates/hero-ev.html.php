@@ -97,7 +97,7 @@ $isSelfDrive = ($activeService === 'self_drive');
       <!-- Right Actions: Why ECAR, Special Offers, Register & Sign In (or Staff Desk) -->
       <div class="flex items-center gap-3 shrink-0">
         <?php if (!$isStaffHeader): ?>
-          <a href="hero-ev.php#reviewsSection" class="hidden md:inline-block text-xs font-semibold tracking-wider text-slate-300 hover:text-white transition-colors pr-2">
+          <a href="why-ecar.php" class="hidden md:inline-block text-xs font-semibold tracking-wider text-slate-300 hover:text-white transition-colors pr-2">
             Why ECAR
           </a>
 
